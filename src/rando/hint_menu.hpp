@@ -5,10 +5,11 @@
 // No game access here: hint_host.hpp feeds it the controller and the number of
 // seeds and places its stars on the map; tests drives it on a PC.
 #include <cstdint>
+#include <initializer_list>
 #include "hints.hpp"
 #include "ui_lists.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
 struct HintWorld {                  // the moment the page opens
     Run* run;
@@ -346,4 +347,4 @@ private:
     uint8_t m_List[HintBook::kTargets] = {};
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

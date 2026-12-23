@@ -15,7 +15,7 @@
 #include "settings.hpp"
 #include "version.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 inline constexpr uint16_t kNoItem = 0xFFFF;
 
@@ -357,4 +357,4 @@ inline int FindItem(uint32_t nameHash) {
     return -1;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

@@ -40,7 +40,7 @@
 #include "version.hpp"
 #include "keywords.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 // The hints bought in this run (hints.hpp). A target is a shrine (0 - 119), a
 // Divine Beast (120 - 123) or an item (128 and up, in the order of Hints::kItems).
@@ -230,4 +230,4 @@ inline LoadResult DeserializeRun(const uint8_t* data, uint32_t size, Run& r) {
     return t.version == mine ? LoadResult::Ok : t.version < mine ? LoadResult::OkOlder : LoadResult::OkNewer;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

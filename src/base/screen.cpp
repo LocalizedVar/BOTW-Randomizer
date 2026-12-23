@@ -85,6 +85,7 @@ unsigned g_FrameCount = 0, g_ReadyCount = 0;
 
 enum class Stage { New, Works, Broken };
 Stage g_Stage = Stage::New;
+bool g_HasTexture = false;
 CommandBuffer* g_Commands = nullptr;                           // only while a picture is being drawn
 unsigned g_Turn = 0;
 size_t g_Used = 0;
@@ -276,8 +277,10 @@ void Draw(const Vertex* vertices, unsigned count) {
 bool SetTexture(const uint8_t* pixels) {
     if (g_Stage == Stage::Broken) return false;
     __builtin_memcpy(g_TextureMemory, pixels, sizeof(g_TextureMemory));
+    g_HasTexture = true;
     return true;
 }
+bool HasTexture() { return g_HasTexture; }
 
 uint8_t* Scratch() { return g_Scratch; }
 

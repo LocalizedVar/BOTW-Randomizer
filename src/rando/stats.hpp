@@ -25,7 +25,7 @@
 #include "gear_table.hpp"
 #include "placement.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Stats {
+namespace Rando::Stats {
 
 using GearTable::kRowCount;
 using GearTable::kRows;
@@ -128,4 +128,4 @@ private:
     uint16_t m_Slot[kSlots];
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::Stats
+}  // namespace Rando::Stats

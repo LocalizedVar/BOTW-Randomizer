@@ -4,7 +4,7 @@
 // Ability (own_items.hpp). On the safe side: whatever could be of use.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::NeedsTable {
+namespace Rando::NeedsTable {
 
 inline constexpr uint32_t kHit = 0x80000000;     // something to hit with: the weapon or the bow
 // The runes, from this bit on: Bombs, Magnesis, Stasis, Cryonis. The shrines they are in.
@@ -56,4 +56,4 @@ inline constexpr uint32_t kGate[124] = {
     0xdfb18, 0xdfb18, 0xdfb18, 0xdfb18,
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::NeedsTable
+}  // namespace Rando::NeedsTable

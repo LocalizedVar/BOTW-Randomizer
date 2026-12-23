@@ -10,10 +10,13 @@
 // SaveSystem::getSlotInfoByRecency (0x914dc8 / 0xd4ecc0) says which slot that
 // is: it returns this + 0x40 + slot * 0x308.
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "run_state.hpp"
 
-namespace WiiXLaunch::BotW::Rando::SlotSeed {
+namespace Rando::SlotSeed {
 
 inline constexpr unsigned kSlots = 8;
 inline Str<36> g_Seed[kSlots];         // "" = no randomizer data
@@ -46,63 +49,59 @@ inline uint32_t RunIdOf(const uint8_t* file, uint32_t size) {
     return rd.U32();
 }
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
 inline bool g_InSlot = false;          // the game thread is filling in a slot ...
 inline int g_Slot = -1;                // ... namely this one
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(SlotInfoHook) {
-    static uintptr_t Callback(uintptr_t saves, uint32_t rank, bool c) {
-        const uintptr_t r = Orig(saves, rank, c);
-        if (g_InSlot) {
-            const uintptr_t off = r - saves - 0x40;     // wraps for the game's "no such slot"
-            g_Slot = off % 0x308 == 0 && off / 0x308 < kSlots ? static_cast<int>(off / 0x308) : -1;
-        }
-        return r;
+inline base::Hook<uintptr_t(uintptr_t saves, uint32_t rank, bool c)> SlotInfoHook;
+inline uintptr_t OnSlotInfo(uintptr_t saves, uint32_t rank, bool c) {
+    const uintptr_t r = SlotInfoHook.original(saves, rank, c);
+    if (g_InSlot) {
+        const uintptr_t off = r - saves - 0x40;     // wraps for the game's "no such slot"
+        g_Slot = off % 0x308 == 0 && off / 0x308 < kSlots ? static_cast<int>(off / 0x308) : -1;
     }
-};
+    return r;
+}
 
 struct TextBuffer { uintptr_t vtable; char* s; int32_t cap; };   // sead::BufferedSafeString
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(FormatDateHook) {
-    static void Callback(void* time, TextBuffer* out) {
-        Orig(time, out);
-        if (!g_InSlot || g_Slot < 0 || !out || !out->s || !g_Seed[g_Slot].n) return;
-        Str<48> t; t.Add("  Seed ").Add(g_Seed[g_Slot].s);
-        int n = 0;
-        while (n < out->cap && out->s[n]) ++n;
-        for (unsigned i = 0; i < t.n && n + 1 < out->cap; ++i) out->s[n++] = t.s[i];
-        if (n < out->cap) out->s[n] = '\0';
-        static unsigned s_Logged = 0;
-        if (s_Logged < 12) { ++s_Logged; WIIXL_LOG("Saves: slot %d shows '%s'", g_Slot, out->s); }
-    }
-};
+inline base::Hook<void(void* time, TextBuffer* out)> FormatDateHook;
+inline void OnFormatDate(void* time, TextBuffer* out) {
+    FormatDateHook.original(time, out);
+    if (!g_InSlot || g_Slot < 0 || !out || !out->s || !g_Seed[g_Slot].n) return;
+    Str<48> t; t.Add("  Seed ").Add(g_Seed[g_Slot].s);
+    int n = 0;
+    while (n < out->cap && out->s[n]) ++n;
+    for (unsigned i = 0; i < t.n && n + 1 < out->cap; ++i) out->s[n++] = t.s[i];
+    if (n < out->cap) out->s[n] = '\0';
+    static unsigned s_Logged = 0;
+    if (s_Logged < 12) { ++s_Logged; base::Log("Saves: slot %d shows '%s'", g_Slot, out->s); }
+}
 
 template <typename F> void InSlot(F orig, void* screen, uint32_t row) {
     g_Slot = -1; g_InSlot = true;
     orig(screen, row);
     g_InSlot = false;
 }
-WIIXL_HOOK_DEFINE_TRAMPOLINE(SlotPanesHook) {
-    static void Callback(void* screen, uint32_t row) { InSlot([](void* s, uint32_t r) { Orig(s, r); }, screen, row); }
-};
-WIIXL_HOOK_DEFINE_TRAMPOLINE(SlotButtonHook) {
-    static void Callback(void* screen, uint32_t row) { InSlot([](void* s, uint32_t r) { Orig(s, r); }, screen, row); }
-};
+inline base::Hook<void(void* screen, uint32_t row)> SlotPanesHook;
+inline void OnSlotPanes(void* screen, uint32_t row) { InSlot([](void* s, uint32_t r) { SlotPanesHook.original(s, r); }, screen, row); }
+inline base::Hook<void(void* screen, uint32_t row)> SlotButtonHook;
+inline void OnSlotButton(void* screen, uint32_t row) { InSlot([](void* s, uint32_t r) { SlotButtonHook.original(s, r); }, screen, row); }
 
 }  // namespace impl
 
 inline void Init() {
-    impl::SlotInfoHook::Install(0x00914dc8, 0);
-    impl::FormatDateHook::Install(0x00a9e034, 0);
-    impl::SlotPanesHook::Install(0x00a684cc, 0);
-    impl::SlotButtonHook::Install(0x00a6889c, 0);
+    impl::SlotInfoHook.Set(game::SaveSystem_getSlotInfoByRecency, impl::OnSlotInfo);
+    impl::FormatDateHook.Set(game::formatDate, impl::OnFormatDate);
+    impl::SlotPanesHook.Set(game::ScreenSystemWindow01_setSaveSlotInfoPanes, impl::OnSlotPanes);
+    impl::SlotButtonHook.Set(game::ScreenSystemWindow01_setSaveSlotButtonInfoPanes, impl::OnSlotButton);
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::SlotSeed
+}  // namespace Rando::SlotSeed

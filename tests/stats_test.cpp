@@ -7,7 +7,7 @@
 #include "rando/run_state.hpp"
 #include "rando/stats.hpp"
 
-using namespace WiiXLaunch::BotW::Rando;
+using namespace Rando;
 using namespace Stats;
 
 static int g_Fails = 0;

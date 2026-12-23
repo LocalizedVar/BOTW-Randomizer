@@ -12,7 +12,7 @@
 #include "chest_table.hpp"
 #include "text_util.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 using namespace ChestTable;
 
@@ -116,4 +116,4 @@ inline const char16_t* FindText(const char* label) {
     return nullptr;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

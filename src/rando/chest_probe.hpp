@@ -1,5 +1,5 @@
 #pragma once
-// Chest probe (build with -DWIIXL_CHEST_PROBE). Read-only: hooks
+// Chest probe. Read-only: hooks
 // uking::ai::TreasureBox::loadParams_ and, after the game's own code has run,
 // logs what the randomizer would key on, so it can be compared with the
 // offline table (datagen/out/chests_190.json):
@@ -15,9 +15,12 @@
 //                   actor; and Actor+0x640 (1.5.0 Actor::mHashId).
 // Every pointer is validated before it is followed. Logs the first 400 chests.
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 
-namespace WiiXLaunch::BotW::Rando::ChestProbe {
+namespace Rando::ChestProbe {
 
 namespace impl {
 
@@ -33,42 +36,41 @@ inline const char* SafeStr(uintptr_t safeString) {
     return reinterpret_cast<const char*>(s);
 }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(TreasureBoxLoadParamsHook) {
-    static void Callback(void* self) {
-        Orig(self);
-        static unsigned s_Count = 0;
-        if (s_Count >= 400) return;
-        ++s_Count;
+inline base::Hook<void(void* self)> TreasureBoxLoadParamsHook;
+inline void OnTreasureBoxLoadParams(void* self) {
+    TreasureBoxLoadParamsHook.original(self);
+    static unsigned s_Count = 0;
+    if (s_Count >= 400) return;
+    ++s_Count;
 
-        const uintptr_t ai = reinterpret_cast<uintptr_t>(self);
-        const char* drop = SafeStr(ai + 0x40);
-        const uintptr_t actor = Plausible(ai) ? *reinterpret_cast<const uintptr_t*>(ai + 8) : 0;
+    const uintptr_t ai = reinterpret_cast<uintptr_t>(self);
+    const char* drop = SafeStr(ai + 0x40);
+    const uintptr_t actor = Plausible(ai) ? *reinterpret_cast<const uintptr_t*>(ai + 8) : 0;
 
-        const char* name = "?";
-        unsigned preHash = 0, actorHash = 0, preOk = 0;
-        if (Plausible(actor)) {
-            const uintptr_t top = *reinterpret_cast<const uintptr_t*>(actor + 0x10);
-            if (top == actor + 0x1c) name = reinterpret_cast<const char*>(top);
-            actorHash = *reinterpret_cast<const uint32_t*>(actor + 0x640);
-            const uintptr_t pre = *reinterpret_cast<const uintptr_t*>(actor + 0x7c8);
-            if (Plausible(pre) && *reinterpret_cast<const uintptr_t*>(pre + 0x38) == actor) {
-                preOk = 1;
-                preHash = *reinterpret_cast<const uint32_t*>(pre + 0x58);
-            }
+    const char* name = "?";
+    unsigned preHash = 0, actorHash = 0, preOk = 0;
+    if (Plausible(actor)) {
+        const uintptr_t top = *reinterpret_cast<const uintptr_t*>(actor + 0x10);
+        if (top == actor + 0x1c) name = reinterpret_cast<const char*>(top);
+        actorHash = *reinterpret_cast<const uint32_t*>(actor + 0x640);
+        const uintptr_t pre = *reinterpret_cast<const uintptr_t*>(actor + 0x7c8);
+        if (Plausible(pre) && *reinterpret_cast<const uintptr_t*>(pre + 0x38) == actor) {
+            preOk = 1;
+            preHash = *reinterpret_cast<const uint32_t*>(pre + 0x58);
         }
-        WIIXL_LOG("ChestProbe #%u: %s drop=%s pre=%u hash=%u a640=%u",
-                  s_Count, name, drop, preOk, preHash, actorHash);
     }
-};
+    base::Log("ChestProbe #%u: %s drop=%s pre=%u hash=%u a640=%u",
+              s_Count, name, drop, preOk, preHash, actorHash);
+}
 
 }  // namespace impl
 
 inline void Init() {
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
     // 1.5.0 reference offset; module_port.hpp maps it per build.
-    impl::TreasureBoxLoadParamsHook::Install(0x005ce4a0, 0);
-    WIIXL_LOG("ChestProbe: TreasureBox::loadParams_ hook requested");
+    impl::TreasureBoxLoadParamsHook.Set(game::TreasureBox_loadParams, impl::OnTreasureBoxLoadParams);
+    base::Log("ChestProbe: TreasureBox::loadParams_ hook requested");
 #endif
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::ChestProbe
+}  // namespace Rando::ChestProbe

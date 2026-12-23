@@ -14,7 +14,7 @@
 #include <vector>
 #include "rando/spoiler.hpp"
 
-using namespace WiiXLaunch::BotW::Rando;
+using namespace Rando;
 
 static int g_Fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); ++g_Fails; } } while (0)

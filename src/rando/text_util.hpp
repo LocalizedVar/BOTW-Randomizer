@@ -3,7 +3,7 @@
 // code. No libc formatting: everything here also runs inside the game module.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 inline unsigned Len(const char* s) { unsigned n = 0; while (s && s[n]) ++n; return n; }
 
@@ -69,4 +69,4 @@ struct SplitMix64 {
     uint32_t Below(uint32_t n) { return static_cast<uint32_t>(Next() % n); }
 };
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

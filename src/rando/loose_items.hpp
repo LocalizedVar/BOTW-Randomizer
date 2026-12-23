@@ -14,7 +14,7 @@
 #include "enemies.hpp"
 #include "loose_table.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Loose {
+namespace Rando::Loose {
 
 using namespace LooseTable;
 
@@ -126,4 +126,4 @@ inline Wield WildWeapon(const Values& v, uint64_t seed, const Spot& s) {
     return s.flags & kHangs ? Wield::Hang : OnCliff(s) ? Wield::Pin : Wield::Lift;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Loose
+}  // namespace Rando::Loose

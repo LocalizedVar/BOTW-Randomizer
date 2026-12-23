@@ -3,7 +3,7 @@
 // Do not edit by hand.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::ChestTable {
+namespace Rando::ChestTable {
 
 enum : uint16_t { kFixed = 1, kParaglider = 2, kShrine = 4, kBeast = 8, kBreakable = 16, kAbility = 32, kFirst = 64, kWarm = 128, kNeedsArmor = 256,
                  kDlc = 512, kMaster = 1024, kTrial = 2048 };
@@ -2038,4 +2038,4 @@ inline constexpr Entry kChests[kChestCount] = {
     { 4293934302u, 257, 32, 255 },  // A-5_Dynamic (-4392,622,836) PutRupee_Silver
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::ChestTable
+}  // namespace Rando::ChestTable

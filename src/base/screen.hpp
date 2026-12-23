@@ -26,6 +26,7 @@ void Draw(const Vertex* vertices, unsigned count);
 
 // The texture: kTextureWidth x kTextureHeight pixels of r, g, b, a. They are copied.
 bool SetTexture(const uint8_t* pixels);
+bool HasTexture();
 
 // Memory for unpacking files, for use on the drawing thread only.
 uint8_t* Scratch();

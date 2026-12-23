@@ -66,7 +66,7 @@ def main():
 // The map square outside each entrance: shrines 0 - 119, then the Divine Beasts.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::EntranceTable {{
+namespace Rando::EntranceTable {{
 
 inline constexpr const char* kBeastMaps[4] = {{{', '.join(f'"{b}"' for b in BEASTS)}}};
 // The Great Plateau: {', '.join(n for _, n in PLATEAU)}.
@@ -80,7 +80,7 @@ inline constexpr Gate kBeastGates[4] = {{
 {beast_rows}
 }};
 
-}}  // namespace WiiXLaunch::BotW::Rando::EntranceTable
+}}  // namespace Rando::EntranceTable
 ''')
     print('ok', len(gates))
 

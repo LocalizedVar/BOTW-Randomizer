@@ -24,10 +24,14 @@
 // invokeSoundLink2Event_ does it. A name that doesn't resolve there is tried
 // through ksys::snd::UiSoundMgr::playSound under its system sound name.
 #include <cstdint>
-#include <wiixlaunch.hpp>
-#include <wiixlaunch/time.hpp>
-#include "../game/controller.hpp"
-#include "../graphics/nvn.hpp"
+#include "../base/files.hpp"
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
+#include "../base/pad.hpp"
+#include "../base/screen.hpp"
+#include "../base/system.hpp"
 #include "challenges.hpp"
 #include "dlc.hpp"
 #include "enemies.hpp"
@@ -38,15 +42,15 @@
 #include "spoiler.hpp"
 #include "stats_hooks.hpp"
 
-namespace WiiXLaunch::BotW::Rando::TitleMenu {
+namespace Rando::TitleMenu {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
 using Chests::impl::PlainSafeString;
 using Chests::impl::Plausible;
-using Chests::impl::kSafeStringVtableSlot;
+using base::pad::Button;
 
 // ---- shared ---------------------------------------------------------------
 
@@ -60,18 +64,14 @@ inline volatile uint32_t g_DrawTicks = 0;  // proves the draw callback runs
 inline Ui::Menu g_Menu;
 inline Ui::Canvas g_Canvas;
 inline Ui::Fonts g_Fonts;
-inline NVN::TextureHandle g_Texture = 0;
+inline bool g_Texture = false;              // the letters are there, so menus can be drawn
 
 // The menus opened while playing share the canvas: only one at a time.
 inline uint32_t g_ScreenTaken = 0;
 inline bool ClaimScreen() { return !__atomic_exchange_n(&g_ScreenTaken, 1u, __ATOMIC_ACQ_REL); }
 inline void ReleaseScreen() { __atomic_store_n(&g_ScreenTaken, 0u, __ATOMIC_RELEASE); }
 
-inline uint64_t Tick() { return static_cast<uint64_t>(WiiXLaunch::Time::GetMonotonicTicks()); }
-inline bool Is190() {
-    const char* n = WiiXLaunch::GameVersion::Name();
-    return n && __builtin_strcmp(n, "1.9.0") == 0;
-}
+inline uint64_t Tick() { return base::Ticks(); }
 
 // The randomizer file of the loaded save when this build can't use it (damaged,
 // or from a newer format). Saving writes it back unchanged, so opening a save
@@ -102,17 +102,16 @@ inline char g_FileText[kPresetFileMax];
 
 inline void LoadPresets() {
     size_t n = 0;
-    const bool ok = FS::ReadFile(kPresetPath, g_FileText, sizeof(g_FileText) - 1, &n) ||
-                    FS::ReadFile(kOldPresetPath, g_FileText, sizeof(g_FileText) - 1, &n);
+    const bool ok = base::ReadWhole(kPresetPath, g_FileText, sizeof(g_FileText) - 1, n);
     ParsePresets(g_FileText, ok ? static_cast<unsigned>(n) : 0, g_Menu.presets);
-    WIIXL_LOG("Menu: %u preset(s) read from %s%s", g_Menu.presets.count, kPresetPath, ok ? "" : " (no file yet)");
+    base::Log("Menu: %u preset(s) read from %s%s", g_Menu.presets.count, kPresetPath, ok ? "" : " (no file yet)");
 }
 inline void SavePresets() {
     const unsigned n = WritePresets(g_Menu.presets, g_FileText, sizeof(g_FileText));
-    FS::MakeDir(kFolder);
-    const bool ok = n && FS::WriteFile(kPresetPath, g_FileText, n);
+    base::MakeFolder(kFolder);
+    const bool ok = n && base::WriteWhole(kPresetPath, g_FileText, n);
     if (!ok) g_Menu.Note("Could not save presets to the SD card", true);
-    WIIXL_LOG("Menu: presets %s (%u bytes)", ok ? "saved" : "NOT saved", n);
+    base::Log("Menu: presets %s (%u bytes)", ok ? "saved" : "NOT saved", n);
 }
 
 // ---- spoiler log ----------------------------------------------------------
@@ -123,18 +122,21 @@ inline uint32_t g_SpoilerAsked = 0;
 inline void AskSpoiler() { __atomic_store_n(&g_SpoilerAsked, 1u, __ATOMIC_RELEASE); }
 
 // The game's English names, read once. They point into the same scratch memory
-// as the font (OnNvnReady), which nothing else uses after that; its first part
+// as the font (LoadFont), which nothing else uses after that; its first part
 // holds the game's file while they are read, later the spoiler log.
 inline Spoiler::Names g_Names;
-inline bool ScratchFree() { return !NVN::impl::g_MeshDepthTextureReady; }
+// One of the game's own files; path as the game names it, from the top.
+inline bool ReadGameFile(const char* path, uint8_t* to, uint32_t most, size_t& n) {
+    return base::ReadWhole(Str<128>().Add("content:/").Add(path).s, to, most, n);
+}
 inline void EnsureNames() {
     static bool s_Tried = false;
-    if (s_Tried || !ScratchFree()) return;
+    if (s_Tried) return;
     s_Tried = true;
-    uint8_t* pack = NVN::impl::g_MeshDepthPoolMemory;
+    uint8_t* pack = base::screen::Scratch();
     for (const auto& p : Spoiler::kPacks) {
         size_t n = 0;
-        if (!FS::ReadFile(p[0], pack, Spoiler::kPackMax, &n) || n <= 16 || n >= Spoiler::kPackMax) continue;
+        if (!ReadGameFile(p[0], pack, Spoiler::kPackMax, n) || n <= 16 || n >= Spoiler::kPackMax) continue;
         if (Spoiler::LoadNames(g_Names, {pack, static_cast<uint32_t>(n)}, p[1], pack + Spoiler::kPackMax, Spoiler::kMessageMax)) break;
     }
 }
@@ -145,77 +147,65 @@ inline void WriteSpoiler() {
     if (!r.active) return;
     const Str<128> file = Spoiler::FileName(r);
     if (Eq(file.s, s_Last.s)) return;
-    namespace N = NVN::impl;
-    if (!ScratchFree()) { WIIXL_LOG("Spoiler: no scratch memory - not written"); return; }
     EnsureNames();
     // The names are read; what they were unpacked from makes room for the text.
-    char* text = reinterpret_cast<char*>(N::g_MeshDepthPoolMemory);
+    char* text = reinterpret_cast<char*>(base::screen::Scratch());
     const uint32_t n = Spoiler::Write(r, g_Names, text, Spoiler::kPackMax);
     Str<192> path; path.Add(kSpoilerFolder);
-    FS::MakeDir(kFolder); FS::MakeDir(path.s);
+    base::MakeFolder(kFolder); base::MakeFolder(path.s);
     path.Ch('/').Add(file.s);
-    const bool ok = n && FS::WriteFile(path.s, text, n);
+    const bool ok = n && base::WriteWhole(path.s, text, n);
     if (ok) s_Last = file;
-    WIIXL_LOG("Spoiler: %s %s (%u bytes, names %s)", path.s, ok ? "written" : "NOT written", n, g_Names.ok ? "from the game" : "internal");
+    base::Log("Spoiler: %s %s (%u bytes, names %s)", path.s, ok ? "written" : "NOT written", n, g_Names.ok ? "from the game" : "internal");
 }
 
 // ---- drawing --------------------------------------------------------------
 
-inline void OnNvnReady() {
-    // The 10 MB behind NVN::DrawMesh's depth buffer is scratch until the first
-    // mesh is drawn (this build draws none): file, archive, then atlas.
-    namespace N = NVN::impl;
+// As soon as the game's files can be read: file, archive and atlas are unpacked in the scratch memory.
+inline void LoadFont() {
     constexpr uint32_t kFileMax = 1u << 20, kArcMax = 5u << 20;
-    if (N::g_MeshDepthTextureReady) { WIIXL_LOG("Menu: no scratch memory for the font - menu off"); return; }
-    uint8_t* mem = N::g_MeshDepthPoolMemory;
-    static_assert(sizeof(N::g_MeshDepthPoolMemory) >= kFileMax + kArcMax + Ui::kAtlasW * Ui::kAtlasH * 4);
+    static_assert(base::screen::kScratchSize >= kFileMax + kArcMax + Ui::kAtlasW * Ui::kAtlasH * 4);
+    static_assert(base::screen::kTextureWidth == Ui::kAtlasW && base::screen::kTextureHeight == Ui::kAtlasH);
+    uint8_t* mem = base::screen::Scratch();
     size_t n = 0;
     const char* files[2] = {"Font/Font_US.sbfarc", "Font/Font_EU.sbfarc"};
     bool ok = false;
-    for (int i = 0; i < 2 && !ok; ++i) ok = FS::ReadFile(files[i], mem, kFileMax, &n) && n > 16 && n < kFileMax;
+    for (int i = 0; i < 2 && !ok; ++i) ok = ReadGameFile(files[i], mem, kFileMax, n) && n > 16 && n < kFileMax;
     uint8_t* atlas = mem + kFileMax + kArcMax;
     Ui::BuildAtlas(g_Fonts, atlas, mem, ok ? static_cast<uint32_t>(n) : 0, mem + kFileMax, kArcMax);
-    g_Texture = NVN::CreateTextureRaw(atlas, Ui::kAtlasW * Ui::kAtlasH * 4, Ui::kAtlasW, Ui::kAtlasH, NVN::Format::RGBA8,
-                                      NVN::Filter::Linear, NVN::Filter::Linear);
-    WIIXL_LOG("Menu: font %s (%u bytes), icons %u, texture %s", g_Fonts.fromGame ? "from the game" : "BUILT-IN FALLBACK",
+    g_Texture = base::screen::SetTexture(atlas);
+    base::Log("Menu: font %s (%u bytes), icons %u, texture %s", g_Fonts.fromGame ? "from the game" : "BUILT-IN FALLBACK",
               static_cast<unsigned>(n), g_Fonts.icons ? 1u : 0u, g_Texture ? "ready" : "FAILED");
 }
 
 inline Ui::Pad ReadPad() {
-    float x, y; Controller::GetLeftStick(x, y);
-    auto b = [](Button k) { return Controller::IsPressed(k); };
+    float x, y; base::pad::LeftStick(x, y);
+    auto b = [](Button k) { return base::pad::Held(k); };
     Ui::Pad p{};
-    p.up = b(Button::DUp) || y > 0.6f; p.down = b(Button::DDown) || y < -0.6f;
-    p.left = b(Button::DLeft) || x < -0.6f; p.right = b(Button::DRight) || x > 0.6f;
+    p.up = b(Button::Up) || y > 0.6f; p.down = b(Button::Down) || y < -0.6f;
+    p.left = b(Button::Left) || x < -0.6f; p.right = b(Button::Right) || x > 0.6f;
     p.a = b(Button::A); p.b = b(Button::B); p.x = b(Button::X); p.y = b(Button::Y);
     p.l = b(Button::L) || b(Button::ZL); p.r = b(Button::R) || b(Button::ZR);
     p.plus = b(Button::Plus); p.minus = b(Button::Minus);
     return p;
 }
 
-inline void Flush(NVN::CommandBuffer* cmd, void* dst) {
-    constexpr unsigned kChunk = 1800 * 6;  // DrawQuads takes at most a quarter of its ring
-    static_assert(sizeof(Ui::Vertex) == sizeof(NVN::TextureVertex));
-    static_assert(kChunk * sizeof(Ui::Vertex) <= sizeof(NVN::impl::g_SpriteDataMemory) / 4);
-    const NVN::TextureVertex* v = reinterpret_cast<const NVN::TextureVertex*>(g_Canvas.Data());
-    for (unsigned i = 0; i < g_Canvas.Count(); i += kChunk) {
-        const unsigned left = g_Canvas.Count() - i;
-        NVN::DrawQuads(cmd, dst, g_Texture, v + i, left < kChunk ? left : kChunk);
-    }
-}
+inline void Flush() { base::screen::Draw(g_Canvas.Data(), g_Canvas.Count()); }
 
-inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
+inline void OnDraw(base::screen::Size) {
     g_DrawTicks = g_DrawTicks + 1;
+    static bool s_FontTried = false;
+    if (!s_FontTried && base::FilesReady()) { s_FontTried = true; LoadFont(); }
     if (!g_Texture) return;
     if (Phase() == kOpen) {
-        Controller::HoldInputCapture(16);
+        base::pad::HideAll(16);
         const Ui::Result r = g_Menu.Tick(ReadPad(), Tick());
         const Ui::Sfx s = g_Menu.TakeSound();
         if (s != Ui::Sfx::None) __atomic_store_n(&g_Sound, static_cast<uint32_t>(s), __ATOMIC_RELEASE);
         if (g_Menu.presetsDirty) { g_Menu.presetsDirty = false; SavePresets(); }
         g_Canvas.Begin(&g_Fonts);
         g_Menu.Draw(g_Canvas);
-        Flush(cmd, dst);
+        Flush();
         if (r != Ui::Result::Open) SetPhase(r == Ui::Result::Start ? kStart : kBack);
         return;
     }
@@ -223,7 +213,7 @@ inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
     if (Challenges::GameOverShown()) {
         g_Canvas.Begin(&g_Fonts);
         Ui::DrawToast(g_Canvas, "Permadeath", "This run is over. Both choices lead to the title screen.", 1.0f, true);
-        Flush(cmd, dst);
+        Flush();
         return;
     }
     const uint32_t left = __atomic_load_n(&g_ToastLeft, __ATOMIC_ACQUIRE);
@@ -234,7 +224,7 @@ inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
     s_LastSeq = seq;
     g_Canvas.Begin(&g_Fonts);
     Ui::DrawToast(g_Canvas, g_Toast.title.s, g_Toast.line.s, left < 30 ? static_cast<float>(left) / 30.0f : 1.0f, g_Toast.warn);
-    Flush(cmd, dst);
+    Flush();
     uint32_t expect = left;                // a new message may have replaced this one
     __atomic_compare_exchange_n(&g_ToastLeft, &expect, left - 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
 }
@@ -256,39 +246,25 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
     if (!i || i >= sizeof(kNames) / sizeof(kNames[0])) return;
     static bool s_Logged[sizeof(kNames) / sizeof(kNames[0])] = {};
     bool ui = false, sys = false;
-    if (Is190()) {
-        // eui::Screen::invokeSoundLink2Event_ (0xde0888): user = *(*(screen+0xf0) + 8).
-        const uintptr_t link = screen ? *reinterpret_cast<const uintptr_t*>(screen + 0xf0) : 0;
-        const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + 8) : 0;
-        if (Plausible(user)) {
-            using EmitFn = SoundHandle (*)(uintptr_t, const char*);
-            const SoundHandle h = reinterpret_cast<EmitFn>(WiiXLaunch::ResolveTargetRaw(0xf4405c))(user, kNames[i].ui);
-            ui = h.event != nullptr;
-        }
-        const uintptr_t fn = WiiXLaunch::ResolveTarget(0x0105d330), slot = WiiXLaunch::ResolveTarget(kSafeStringVtableSlot);
-        if (!ui && fn && slot) {
-            const uintptr_t inst = *reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1e95920));
-            const uintptr_t mgr = Plausible(inst) ? *reinterpret_cast<const uintptr_t*>(inst + 0x40) : 0;
-            const PlainSafeString name{*reinterpret_cast<const uintptr_t*>(slot) + 0x10, kNames[i].system};
-            using PlayFn = bool (*)(uintptr_t, const PlainSafeString*, void*);
-            if (Plausible(mgr)) sys = reinterpret_cast<PlayFn>(fn)(mgr, &name, nullptr);
-        }
+    // eui::Screen::invokeSoundLink2Event_ (0xde0888): user = *(*(screen+0xf0) + 8).
+    const uintptr_t link = screen ? *reinterpret_cast<const uintptr_t*>(screen + 0xf0) : 0;
+    const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + 8) : 0;
+    if (Plausible(user)) ui = base::Call<SoundHandle(uintptr_t, const char*)>(game::emitUiSound)(user, kNames[i].ui).event != nullptr;
+    if (!ui) {
+        const uintptr_t inst = base::Variable<uintptr_t>(game::var_UiSoundMgr);
+        const uintptr_t mgr = Plausible(inst) ? *reinterpret_cast<const uintptr_t*>(inst + 0x40) : 0;
+        const PlainSafeString name = Chests::impl::MakeString(kNames[i].system);
+        if (Plausible(mgr)) sys = base::Call<bool(uintptr_t, const PlainSafeString*, void*)>(game::UiSoundMgr_playSound)(mgr, &name, nullptr);
     }
     if (!s_Logged[i]) {
         s_Logged[i] = true;
-        WIIXL_LOG("Menu: sound '%s' %s", ui ? kNames[i].ui : kNames[i].system, ui ? "ok" : sys ? "ok (system)" : "did not resolve");
+        base::Log("Menu: sound '%s' %s", ui ? kNames[i].ui : kNames[i].system, ui ? "ok" : sys ? "ok (system)" : "did not resolve");
     }
 }
 
 // ---- the title screen -----------------------------------------------------
 
-struct TitleLayout { uint32_t done, state, slot, state2; };
-inline const TitleLayout* Layout() {
-    static constexpr TitleLayout k150{0x3638, 0x363c, 0x3640, 0x3680};
-    static constexpr TitleLayout k190{0x3650, 0x3654, 0x3658, 0x3698};
-    if (WiiXLaunch::Port::IsReferenceBuild()) return &k150;
-    return Is190() ? &k190 : nullptr;
-}
+constexpr uint32_t kDoneAt = 0x3650, kSlotAt = 0x3658;       // in the screen; 1.5.0: 0x3638, 0x3640
 
 // The windows New Game is chosen in. After "Yes" the game leaves them open,
 // invisible under the loading screen, still taking the buttons:
@@ -304,7 +280,7 @@ inline constexpr NewGameWindow kNewGameWindows[] = {
 };
 inline uintptr_t WindowScreen(uint32_t index) {
     // As ScreenTitle::onUpdate finds them (0xe5f4a0): ScreenMgr count +0x28, screens +0x30.
-    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1e374b8));
+    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
     if (!Plausible(mgr) || *reinterpret_cast<const uint32_t*>(mgr + 0x28) <= index) return 0;
     const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + 0x30);
     const uintptr_t screen = Plausible(list) ? reinterpret_cast<const uintptr_t*>(list)[index] : 0;
@@ -322,7 +298,7 @@ inline void CloseNewGameWindows() {
         if (w.mayClose) *reinterpret_cast<uint8_t*>(screen + w.mayClose) = 1;
         using CloseFn = void (*)(uintptr_t, int);      // vtable +0x30, called with -1 as for "No"
         reinterpret_cast<CloseFn>((*reinterpret_cast<const uintptr_t* const*>(screen))[0x30 / 8])(screen, -1);
-        WIIXL_LOG("Menu: closing the %s (state %u)", w.name, state);
+        base::Log("Menu: closing the %s (state %u)", w.name, state);
     }
 }
 inline bool NewGameWindowsClosed() {
@@ -345,7 +321,7 @@ inline void WatchDrawing() {
     const uint32_t t = g_DrawTicks;
     if (t == g_DrawSeen) ++g_NoDraw; else { g_NoDraw = 0; g_DrawSeen = t; }
 }
-inline bool CanShow() { return g_Texture && Layout() && g_DrawTicks && g_NoDraw < 60; }
+inline bool CanShow() { return g_Texture && g_DrawTicks && g_NoDraw < 60; }
 
 inline void StartRun(const Values& v, const char* seed) {
     BuildRun(SpareRun(), v, seed, static_cast<uint32_t>(Mix64(Tick() ^ Fnv64(seed))));
@@ -361,10 +337,10 @@ inline void StartRun(const Values& v, const char* seed) {
     const Run& r = CurrentRun();
     AskSpoiler();
     const int p = r.placement.paragliderChest;
-    WIIXL_LOG("Run: NEW GAME version %s, seed '%s', race code %s", VersionText(r.version).s, r.seedText, RaceCode(r.values, r.seed).s);
-    WIIXL_LOG("Run: Paraglider %s (chest %u), Old Man gives %s", p >= 0 ? "in a chest" : "with the Old Man",
+    base::Log("Run: NEW GAME version %s, seed '%s', race code %s", VersionText(r.version).s, r.seedText, RaceCode(r.values, r.seed).s);
+    base::Log("Run: Paraglider %s (chest %u), Old Man gives %s", p >= 0 ? "in a chest" : "with the Old Man",
               p >= 0 ? kChests[p].hash : 0u, r.placement.oldMan < kItemCount ? kItemNames[r.placement.oldMan] : "(vanilla)");
-    for (unsigned i = 0; i < kSettingCount; ++i) WIIXL_LOG("Run:   %s = %d", kSettings[i].key, r.values.v[i]);
+    for (unsigned i = 0; i < kSettingCount; ++i) base::Log("Run:   %s = %d", kSettings[i].key, r.values.v[i]);
 }
 
 inline void OpenMenu() {
@@ -375,95 +351,83 @@ inline void OpenMenu() {
     SetPhase(kOpen);
 }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(ResetForNewGameHook) {
-    static void Callback(bool hard) {
-        if (g_InTitle && CanShow()) { g_Caught = true; g_HardMode = hard; return; }
-        if (g_InTitle) {
-            WIIXL_LOG("Menu: can't be shown (texture %u) - starting with the last used settings", g_Texture ? 1u : 0u);
-            LoadPresets();
-            DlcCheck::Update();
-            g_Menu.Open(Tick());
-            StartRun(g_Menu.edit, g_Menu.seed.s);
-        }
-        Orig(hard);
+inline base::Hook<void(bool hard)> ResetForNewGameHook;
+inline void OnResetForNewGame(bool hard) {
+    if (g_InTitle && CanShow()) { g_Caught = true; g_HardMode = hard; return; }
+    if (g_InTitle) {
+        base::Log("Menu: can't be shown (texture %u) - starting with the last used settings", g_Texture ? 1u : 0u);
+        LoadPresets();
+        DlcCheck::Update();
+        g_Menu.Open(Tick());
+        StartRun(g_Menu.edit, g_Menu.seed.s);
     }
-};
+    ResetForNewGameHook.original(hard);
+}
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(TitleUpdateHook) {
-    static void Callback(void* screen) {
-        const uintptr_t s = reinterpret_cast<uintptr_t>(screen);
-        const TitleLayout* L = Layout();
-        const uint32_t phase = Phase();
-        static unsigned s_Release = 0;
-        WatchDrawing();
+inline base::Hook<void(void* screen)> TitleUpdateHook;
+inline void OnTitleUpdate(void* screen) {
+    const uintptr_t s = reinterpret_cast<uintptr_t>(screen);
+    const uint32_t phase = Phase();
+    static unsigned s_Release = 0;
+    WatchDrawing();
 
-        const uint32_t snd = __atomic_exchange_n(&g_Sound, 0u, __ATOMIC_ACQ_REL);
-        if (snd) PlaySound(s, static_cast<Ui::Sfx>(snd));
+    const uint32_t snd = __atomic_exchange_n(&g_Sound, 0u, __ATOMIC_ACQ_REL);
+    if (snd) PlaySound(s, static_cast<Ui::Sfx>(snd));
 
-        if (phase == kOpen) {
-            Controller::HoldInputCapture(16);
-            if (g_NoDraw < 180) return;
-            WIIXL_LOG("Menu: drawing stopped - closing");
-            SetPhase(kBack);
-            return;
-        }
-        if (phase == kStart && L) {
-            SetPhase(kClosed);
-            StartRun(g_Menu.edit, g_Menu.seed.s);
-            ResetForNewGameHook::Orig(g_HardMode);
-            *reinterpret_cast<int32_t*>(s + L->slot) = 0;
-            *reinterpret_cast<uint8_t*>(s + L->done) = 1;   // seen by the title state before the next onUpdate
-            return;
-        }
-        if (phase == kBack && L) {
-            SetPhase(kClosed);
-            s_Release = 120;
-            if (Is190()) {
-                CloseNewGameWindows();
-                reinterpret_cast<void (*)(void*)>(WiiXLaunch::ResolveTargetRaw(0xe5e7c0))(screen);
-            } else {
-                const uintptr_t group = *reinterpret_cast<const uintptr_t*>(s + 0x38);
-                if (Plausible(group)) *reinterpret_cast<uint32_t*>(group + 0x38) |= 2;
-                *reinterpret_cast<int32_t*>(s + L->state) = -1;
-                *reinterpret_cast<int32_t*>(s + L->state2) = -1;
-            }
-            WIIXL_LOG("Menu: closed, back to the title screen");
-        }
-        if (s_Release) {                   // no input for the title until the press and the window are gone
-            const Ui::Pad p = ReadPad();
-            const bool closed = !Is190() || NewGameWindowsClosed();
-            const bool wait = p.a || p.b || p.plus || !closed;
-            if (!wait || s_Release == 1) WIIXL_LOG("Menu: title screen has control again (window %s)", closed ? "closed" : "STILL OPEN");
-            s_Release = wait ? s_Release - 1 : 0;
-            if (s_Release) Controller::HoldInputCapture(4);
-        }
-
-        g_NewGame = false; g_AtTitle = true;   // whatever ran before is over
-        Challenges::OnTitle();
-        g_InTitle = true; g_Caught = false;
-        Orig(screen);
-        g_InTitle = false;
-        if (g_Caught && L) {
-            *reinterpret_cast<uint8_t*>(s + L->done) = 0;
-            *reinterpret_cast<int32_t*>(s + L->slot) = -1;
-            WIIXL_LOG("Menu: New Game chosen (master mode %u) - holding it, menu open", g_HardMode ? 1u : 0u);
-            OpenMenu();
-        }
+    if (phase == kOpen) {
+        base::pad::HideAll(16);
+        if (g_NoDraw < 180) return;
+        base::Log("Menu: drawing stopped - closing");
+        SetPhase(kBack);
+        return;
     }
-};
+    if (phase == kStart) {
+        SetPhase(kClosed);
+        StartRun(g_Menu.edit, g_Menu.seed.s);
+        ResetForNewGameHook.original(g_HardMode);
+        *reinterpret_cast<int32_t*>(s + kSlotAt) = 0;
+        *reinterpret_cast<uint8_t*>(s + kDoneAt) = 1;   // seen by the title state before the next onUpdate
+        return;
+    }
+    if (phase == kBack) {
+        SetPhase(kClosed);
+        s_Release = 120;
+        CloseNewGameWindows();
+        base::Call<void(void*)>(game::ScreenTitle_newGameCancelled)(screen);
+        base::Log("Menu: closed, back to the title screen");
+    }
+    if (s_Release) {                   // no input for the title until the press and the window are gone
+        const Ui::Pad p = ReadPad();
+        const bool closed = NewGameWindowsClosed();
+        const bool wait = p.a || p.b || p.plus || !closed;
+        if (!wait || s_Release == 1) base::Log("Menu: title screen has control again (window %s)", closed ? "closed" : "STILL OPEN");
+        s_Release = wait ? s_Release - 1 : 0;
+        if (s_Release) base::pad::HideAll(4);
+    }
+
+    g_NewGame = false; g_AtTitle = true;   // whatever ran before is over
+    Challenges::OnTitle();
+    g_InTitle = true; g_Caught = false;
+    TitleUpdateHook.original(screen);
+    g_InTitle = false;
+    if (g_Caught) {
+        *reinterpret_cast<uint8_t*>(s + kDoneAt) = 0;
+        *reinterpret_cast<int32_t*>(s + kSlotAt) = -1;
+        base::Log("Menu: New Game chosen (master mode %u) - holding it, menu open", g_HardMode ? 1u : 0u);
+        OpenMenu();
+    }
+}
 
 }  // namespace impl
 
 inline void Init() {
-    Controller::Init();
-    NVN::OnInitialized(impl::OnNvnReady);
-    NVN::RegisterDrawCallback(impl::OnDraw);
-    impl::ResetForNewGameHook::Install(0x00a6b178, 0);
-    impl::TitleUpdateHook::Install(0x00a6a3f0, 0);
+    base::screen::OnFrame(impl::OnDraw);
+    impl::ResetForNewGameHook.Set(game::resetSaveSystemForNewGame, impl::OnResetForNewGame);
+    impl::TitleUpdateHook.Set(game::ScreenTitle_onUpdate, impl::OnTitleUpdate);
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::TitleMenu
+}  // namespace Rando::TitleMenu

@@ -31,7 +31,7 @@
 #include "needs_table.hpp"
 #include "placement.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 static_assert(kAbilityCount <= NeedsTable::kFirstRune);
 inline constexpr uint32_t Bit(Ability a) { return 1u << static_cast<unsigned>(a); }
@@ -117,4 +117,4 @@ inline void Generate(const Values& vals, uint64_t seed, Placement& out) {
     AddHintItems(vals, seed, out);
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

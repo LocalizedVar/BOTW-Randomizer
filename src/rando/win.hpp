@@ -11,7 +11,7 @@
 #include "notice.hpp"
 #include "run_state.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Win {
+namespace Rando::Win {
 
 inline constexpr unsigned kConditions = 4;
 struct Condition { int bit; const char* name; int need; };
@@ -52,17 +52,18 @@ inline bool Forbidden(const float* at) {
 // In front of the Shrine of Resurrection, where the game's own map point StartPoint_Start is.
 inline constexpr float kOutside[3] = {-1102.17f, 235.49f, 1880.04f};
 
-}  // namespace WiiXLaunch::BotW::Rando::Win
+}  // namespace Rando::Win
 
-#if WIIXL_SWITCH
-#include <wiixlaunch.hpp>
+#if SWITCH_BUILD
+#include "../base/log.hpp"
+#include "../base/pad.hpp"
 #include "debug_host.hpp"
 #include "hint_host.hpp"
 #endif
 
-namespace WiiXLaunch::BotW::Rando::Win {
+namespace Rando::Win {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
@@ -83,7 +84,7 @@ inline Progress Look() {
 }
 
 inline void SendAway(uintptr_t player, bool travel) {
-    Controller::HoldInputCapture(20);
+    base::pad::HideAll(20);
     if (!travel || !DebugHost::impl::Travel(kOutside)) DebugHost::impl::MoveAndHold(player, kOutside, 90);
 }
 
@@ -103,7 +104,7 @@ inline void OnTick(uintptr_t player) {
         for (unsigned i = 0; i < kConditions; ++i) more |= Needs(r.values, i) && p.have[i] > s_Now.have[i];
         if (more && index == s_Run) {
             Notice::Show(Met(r.values, p) ? "The way to Ganon is open." : "You are one step closer to Ganon.", Describe(r.values, p).s, 240);
-            WIIXL_LOG("Win: %d %d %d %d", p.have[0], p.have[1], p.have[2], p.have[3]);
+            base::Log("Win: %d %d %d %d", p.have[0], p.have[1], p.have[2], p.have[3]);
         }
         s_Run = index; s_Look = 0; s_Now = p;
     }
@@ -120,18 +121,18 @@ inline void OnTick(uintptr_t player) {
     s_Quiet = 240;
     s_From = d2;
     s_Tell = 45;
-    WIIXL_LOG("Win: sent away from the Sanctum (%d %d %d %d of what is needed)", s_Now.have[0], s_Now.have[1], s_Now.have[2], s_Now.have[3]);
+    base::Log("Win: sent away from the Sanctum (%d %d %d %d of what is needed)", s_Now.have[0], s_Now.have[1], s_Now.have[2], s_Now.have[3]);
     SendAway(player, !again);
 }
 
 }  // namespace impl
 
 inline void Init() {
-    if (TitleMenu::impl::Is190()) PosHud::impl::g_OnTick[3] = impl::OnTick;
+    PosHud::impl::g_OnTick[3] = impl::OnTick;
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::Win
+}  // namespace Rando::Win

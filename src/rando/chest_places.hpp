@@ -3,7 +3,7 @@
 // Where each chest is, in the order the spoiler log lists them.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::ChestPlaces {
+namespace Rando::ChestPlaces {
 
 // 0-14: the area of tower "Tower01".."Tower15"; 15: the Divine Beasts.
 inline constexpr unsigned kRegionCount = 16, kBeastRegion = 15;
@@ -2076,4 +2076,4 @@ inline constexpr Heart kHearts[9] = {
     { 4017597731u, 1 },
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::ChestPlaces
+}  // namespace Rando::ChestPlaces

@@ -7,7 +7,7 @@
 #include "ui_draw.hpp"
 #include "version.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
 struct Pad { bool up, down, left, right, a, b, x, y, l, r, plus, minus; };
 
@@ -245,4 +245,4 @@ protected:
     Str<24> m_Field;
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

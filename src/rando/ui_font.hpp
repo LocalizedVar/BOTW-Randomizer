@@ -17,7 +17,7 @@
 #include "font5x7.hpp"
 #include "text_util.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
 inline constexpr int kAtlasW = 1024, kAtlasH = 512;
 
@@ -320,4 +320,4 @@ inline void BuildAtlas(Fonts& f, uint8_t* atlas, const uint8_t* sbfarc, uint32_t
         if (!CopyGlyph(ex, kIconCode[i], atlas, static_cast<int>(i) * 52, 392, 1, f.icon[i])) f.icons = false;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

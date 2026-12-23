@@ -13,7 +13,7 @@
 //                       Bump it only for a change old readers can't skip.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 struct Version { uint8_t major, minor, patch; };
 inline constexpr Version kRandomizerVersion{1, 0, 0};
@@ -27,4 +27,4 @@ inline constexpr Version Unpack(uint32_t v) {
     return {static_cast<uint8_t>(v >> 16), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v)};
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

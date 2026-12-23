@@ -12,7 +12,7 @@
 #include <cstdint>
 #include "settings.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 inline constexpr unsigned kPresetNameMax = 20;
 inline constexpr unsigned kMaxPresets = 24;
@@ -22,7 +22,6 @@ inline constexpr const char* kFolder = "sd:/BOTW Randomizer";
 inline constexpr const char* kSpoilerFolder = "sd:/BOTW Randomizer/Spoiler Logs";
 inline constexpr const char* kPresetPath = "sd:/BOTW Randomizer/presets.txt";
 // Up to 0.18.0. Still read as long as there is no new file.
-inline constexpr const char* kOldPresetPath = "sd:/WiiXLaunch/BotwRandomizer/presets.txt";
 // Reserved name: what the player last started a game with.
 inline constexpr const char* kLastUsedName = "*last used*";
 
@@ -117,4 +116,4 @@ inline unsigned WritePresets(const PresetList& l, char* out, unsigned cap) {
     return n;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

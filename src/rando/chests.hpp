@@ -1,5 +1,5 @@
 #pragma once
-// Chest randomizer (build with -DWIIXL_RANDO). Gives each chest the item the
+// Chest randomizer. Gives each chest the item the
 // current run says it holds (run_state.hpp; worked out in placement.hpp).
 // Does nothing while no run is active.
 //
@@ -18,11 +18,14 @@
 // piece of jewellery instead (kStandIn), and pickups.hpp makes it the real
 // thing when it is handed over.
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "chest_table.hpp"
 #include "run_state.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Chests {
+namespace Rando::Chests {
 
 namespace impl {
 
@@ -38,19 +41,11 @@ inline bool StrEq(const char* a, const char* b) {
     return false;
 }
 
-// GOT slot holding &vtable for sead::SafeStringBase<char> (1.5.0 reference;
-// module_port.hpp maps it). The address point is +0x10.
-inline constexpr uptr kSafeStringVtableSlot = 0x02578db0;
-
 struct PlainSafeString { uintptr_t vtable; const char* top; };
 
-// A sead::SafeString naming s; false if this build's vtable isn't known.
-inline bool MakeString(PlainSafeString& out, const char* s) {
-    const uintptr_t slot = WiiXLaunch::ResolveTarget(kSafeStringVtableSlot);
-    if (!slot) return false;
-    out = {*reinterpret_cast<const uintptr_t*>(slot) + 0x10, s};
-    return true;
-}
+// A sead::SafeString naming s. (A vtable's functions start at +0x10.)
+inline PlainSafeString MakeString(const char* s) { return {base::Variable<uintptr_t>(game::slot_SafeStringVtable) + 0x10, s}; }
+inline bool MakeString(PlainSafeString& out, const char* s) { out = MakeString(s); return true; }
 // *value = s, the way the game fills it: SafeString's virtual operator=.
 inline bool Assign(uintptr_t value, const char* s) {
     PlainSafeString tmp;
@@ -71,61 +66,60 @@ inline uint32_t HashOf(uintptr_t actor) { return *reinterpret_cast<const uint32_
 inline constexpr const char* kStandIn = "Obj_Head_024";
 
 }  // namespace impl
-}  // namespace WiiXLaunch::BotW::Rando::Chests
+}  // namespace Rando::Chests
 
 #include "enemy_hooks.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Chests {
+namespace Rando::Chests {
 namespace impl {
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(RootAiGetMapUnitStringHook) {
-    static bool Callback(void* rootAi, void* value, const void* key) {
-        const bool ok = Orig(rootAi, value, key);
-        if (const int e = EnemyHooks::OnMapParam(reinterpret_cast<uintptr_t>(rootAi), reinterpret_cast<uintptr_t>(value),
-                                                 reinterpret_cast<uintptr_t>(key), ok); e >= 0) return e != 0;
-        const Run& run = CurrentRun();
-        if (!ok || !run.active) return ok;
+inline base::Hook<bool(void* rootAi, void* value, const void* key)> RootAiGetMapUnitStringHook;
+inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key) {
+    const bool ok = RootAiGetMapUnitStringHook.original(rootAi, value, key);
+    if (const int e = EnemyHooks::OnMapParam(reinterpret_cast<uintptr_t>(rootAi), reinterpret_cast<uintptr_t>(value),
+                                             reinterpret_cast<uintptr_t>(key), ok); e >= 0) return e != 0;
+    const Run& run = CurrentRun();
+    if (!ok || !run.active) return ok;
 
-        const uintptr_t k = reinterpret_cast<uintptr_t>(key);
-        const uintptr_t v = reinterpret_cast<uintptr_t>(value);
-        const uintptr_t ai = reinterpret_cast<uintptr_t>(rootAi);
-        if (!Plausible(k) || !Plausible(v) || !Plausible(ai)) return ok;
-        const char* keyStr = *reinterpret_cast<const char* const*>(k + 8);
-        if (!keyStr || !StrEq(keyStr, "DropActor")) return ok;
+    const uintptr_t k = reinterpret_cast<uintptr_t>(key);
+    const uintptr_t v = reinterpret_cast<uintptr_t>(value);
+    const uintptr_t ai = reinterpret_cast<uintptr_t>(rootAi);
+    if (!Plausible(k) || !Plausible(v) || !Plausible(ai)) return ok;
+    const char* keyStr = *reinterpret_cast<const char* const*>(k + 8);
+    if (!keyStr || !StrEq(keyStr, "DropActor")) return ok;
 
-        const uintptr_t actor = ActorOf(ai);
-        if (!actor) return ok;
-        const uint32_t hash = HashOf(actor);
-        const int idx = FindChest(hash);
-        if (idx < 0) return ok;
+    const uintptr_t actor = ActorOf(ai);
+    if (!actor) return ok;
+    const uint32_t hash = HashOf(actor);
+    const int idx = FindChest(hash);
+    if (idx < 0) return ok;
 
-        static unsigned s_Logged = 0;
-        const char* cur = *reinterpret_cast<const char* const*>(v + 8);
-        const char* vanilla = kItemNames[kChests[idx].item];
-        if (!cur || !StrEq(cur, vanilla)) {
-            if (s_Logged++ < 200) WIIXL_LOG("Rando: chest %u read '%s', table says '%s' - left alone", hash, cur ? cur : "(null)", vanilla);
-            return ok;
-        }
-        const uint16_t item = run.placement.item[idx];
-        if (item == kChests[idx].item) return ok;
-
-        if (!Assign(v, NeedsStandIn(item) ? kStandIn : kItemNames[item])) return ok;
-
-        if (s_Logged++ < 200) {
-            const char* now = *reinterpret_cast<const char* const*>(v + 8);
-            WIIXL_LOG("Rando: chest %u %s -> %s (now '%s')", hash, vanilla, kItemNames[item], now ? now : "(null)");
-        }
+    static unsigned s_Logged = 0;
+    const char* cur = *reinterpret_cast<const char* const*>(v + 8);
+    const char* vanilla = kItemNames[kChests[idx].item];
+    if (!cur || !StrEq(cur, vanilla)) {
+        if (s_Logged++ < 200) base::Log("Rando: chest %u read '%s', table says '%s' - left alone", hash, cur ? cur : "(null)", vanilla);
         return ok;
     }
-};
+    const uint16_t item = run.placement.item[idx];
+    if (item == kChests[idx].item) return ok;
+
+    if (!Assign(v, NeedsStandIn(item) ? kStandIn : kItemNames[item])) return ok;
+
+    if (s_Logged++ < 200) {
+        const char* now = *reinterpret_cast<const char* const*>(v + 8);
+        base::Log("Rando: chest %u %s -> %s (now '%s')", hash, vanilla, kItemNames[item], now ? now : "(null)");
+    }
+    return ok;
+}
 
 }  // namespace impl
 
 inline void Init() {
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
     // 1.5.0 reference offset; module_port.hpp maps it per build.
-    impl::RootAiGetMapUnitStringHook::Install(0x00d66508, 0);
+    impl::RootAiGetMapUnitStringHook.Set(game::RootAi_getMapUnitParam_string, impl::OnRootAiGetMapUnitString);
 #endif
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Chests
+}  // namespace Rando::Chests

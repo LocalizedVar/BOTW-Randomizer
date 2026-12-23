@@ -98,7 +98,7 @@ def main():
            '// `like`: the row whose stats this one always shares (itself for most). Armor:',
            '// the first level of the same piece; `level` counts its upgrades.',
            '#include <cstdint>', '',
-           'namespace WiiXLaunch::BotW::Rando::GearTable {', '',
+           'namespace Rando::GearTable {', '',
            'enum Kind : uint8_t { Sword, TwoHanded, Spear, Bow, Shield, Armor, kKindCount };',
            'struct Row { const char* name; uint16_t like; uint8_t kind, level; int16_t attack, guard, defence, life; };', '',
            'inline constexpr Row kRows[] = {']
@@ -113,7 +113,7 @@ def main():
     out += ['};', 'inline constexpr unsigned kRowCount = sizeof(kRows) / sizeof(kRows[0]);',
             f'inline constexpr unsigned kMasterSword = {at["Weapon_Sword_070"]};',
             f'inline constexpr int kMasterSwordGlow = {master["masterSwordTrueFormAttackPower"] - master["attackPower"]};      // extra power near Malice', '',
-            '}  // namespace WiiXLaunch::BotW::Rando::GearTable', '']
+            '}  // namespace Rando::GearTable', '']
     open(dst, 'w', newline='\n').write('\n'.join(out))
     fam = defaultdict(list)
     for n in rows:

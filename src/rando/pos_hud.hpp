@@ -5,7 +5,7 @@
 // so +0x3a4 / +0x3b4 / +0x3c4). On 1.9.0 the aligned-use vote keeps all three
 // (64% / 79% / 66%, tools/fieldmap.py), as Actor+0x640 was kept.
 // The player pointer comes from the per-frame Player::updateMtxFromPhysics hook
-// (player.hpp, port row 0x873374): it is read on the game thread inside that
+// (1.5.0 0x873374, 1.9.0 0xcdd7bc): it is read on the game thread inside that
 // hook and copied out; the draw callback only reads the copy. If the hook has
 // not run for a while (loading, title screen) the readout hides itself.
 //
@@ -24,21 +24,24 @@
 // with (mtx, true, true), the arguments Player::respawnAtRestartPos uses; it is
 // called through the vtable and only if that slot is the ported address.
 #include <cstdint>
-#include <wiixlaunch.hpp>
-#include "../graphics/text.hpp"
-#include "../game/player.hpp"
-#include "../game/controller.hpp"
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
+#include "../base/screen.hpp"
 #include "challenges.hpp"
 #include "entrance_hooks.hpp"
 #include "events.hpp"
 #include "settings.hpp"
+#include "small_text.hpp"
 
-namespace WiiXLaunch::BotW::Rando::PosHud {
+namespace Rando::PosHud {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
+inline uintptr_t g_Player = 0;                 // from the last frame Link had
 inline float g_Pos[3] = {};
 inline volatile uint32_t g_TickSeq = 0;
 inline bool g_Valid = false;
@@ -54,17 +57,7 @@ inline volatile uint32_t g_StatusFrames = 0;
 inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 
 inline uintptr_t TriggerParam() {
-    uintptr_t mgr = 0;
-    if (WiiXLaunch::Port::IsReferenceBuild()) {
-        const uintptr_t got = WiiXLaunch::ResolveTargetRaw(0x2578fe0);
-        const uintptr_t var = *reinterpret_cast<const uintptr_t*>(got);
-        if (!Ptr(var)) return 0;
-        mgr = *reinterpret_cast<const uintptr_t*>(var);
-    } else {
-        const char* n = WiiXLaunch::GameVersion::Name();
-        if (!n || __builtin_strcmp(n, "1.9.0") != 0) return 0;
-        mgr = *reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1e3b188));
-    }
+    const uintptr_t mgr = base::Variable<uintptr_t>(game::var_GdtManager);
     if (!Ptr(mgr)) return 0;
     const uintptr_t ref = *reinterpret_cast<const uintptr_t*>(mgr + 0xbe0);
     if (!Ptr(ref)) return 0;
@@ -111,7 +104,7 @@ inline unsigned ReadMarkers(float (*out)[3], unsigned max) {
 using PlayerSetMtxFn = void (*)(void* player, const float* mtx34, bool setActorMtx, bool resetPhysics);
 
 inline bool SetPlayerMtx(void* player, const float* mtx, bool reset) {
-    const uintptr_t want = WiiXLaunch::ResolveTarget(0x00867838);  // uking::act::Player::setMtx
+    const uintptr_t want = base::At(game::Player_setMtx);  // uking::act::Player::setMtx
     const uintptr_t vt = *reinterpret_cast<const uintptr_t*>(player);
     if (!want || !Ptr(vt)) return false;
     const uintptr_t fn = *reinterpret_cast<const uintptr_t*>(vt + 85 * 8);
@@ -130,9 +123,7 @@ inline void SetStatus(const char* msg) {
 // The in-game menus' share of the frame: debug_host.hpp, hint_host.hpp, abilities.hpp, win.hpp.
 inline void (*g_OnTick[4])(uintptr_t player) = {};
 
-inline void OnPlayerTick() {
-    const uintptr_t p = reinterpret_cast<uintptr_t>(::WiiXLaunch::BotW::impl::RawPlayerRef());
-    if (!p) return;
+inline void Tick(uintptr_t p) {
     const float x = *reinterpret_cast<const float*>(p + 0x3a4);
     const float y = *reinterpret_cast<const float*>(p + 0x3b4);
     const float z = *reinterpret_cast<const float*>(p + 0x3c4);
@@ -157,11 +148,19 @@ inline void AppendFixed1(char* buf, int& n, float v) {
     buf[n++] = static_cast<char>('0' + tenths % 10);
 }
 
-inline void OnDraw(NVN::CommandBuffer* cmdBuf, void* dst, int width, int height) {
+inline base::Hook<void(uintptr_t player)> PlayerUpdateHook;
+inline void OnPlayerUpdate(uintptr_t player) {
+    PlayerUpdateHook.original(player);
+    if (!player) return;
+    g_Player = player;
+    Tick(player);
+}
+
+inline void OnDraw(base::screen::Size size) {
     static uint32_t s_LastSeq = 0, s_Stale = 0;
     const uint32_t seq = g_TickSeq;
     if (seq != s_LastSeq) { s_LastSeq = seq; s_Stale = 0; } else if (s_Stale < 1000) ++s_Stale;
-    if (s_Stale > 30 || !g_Valid || !Text::Ready()) return;
+    if (s_Stale > 30 || !g_Valid || !base::screen::HasTexture()) return;
     const bool showPos = Active(Id::PositionHud) != 0;
     if (!showPos && !g_StatusFrames) return;
 
@@ -172,34 +171,31 @@ inline void OnDraw(NVN::CommandBuffer* cmdBuf, void* dst, int width, int height)
         AppendFixed1(line, n, g_Pos[i]);
     }
     line[n] = '\0';
-    const float scale = height >= 1000 ? 4.0f : 3.0f;
-    if (showPos) Text::DrawShadowed(cmdBuf, dst, width, height, 24.0f, 24.0f, line, scale, 1.0f, 0.92f, 0.45f);
+    const float scale = size.height >= 1000 ? 4.0f : 3.0f;
+    if (showPos) SmallText::Draw(size, 24.0f, 24.0f, line, scale, 1.0f, 0.92f, 0.45f);
     if (g_StatusFrames) {
         g_StatusFrames = g_StatusFrames - 1;
-        Text::DrawShadowed(cmdBuf, dst, width, height, 24.0f, 24.0f + 11.0f * scale, g_Status, scale * 0.75f,
+        SmallText::Draw(size, 24.0f, 24.0f + 11.0f * scale, g_Status, scale * 0.75f,
                            0.6f, 0.9f, 1.0f);
     }
 
     static bool s_Logged = false;
     if (!s_Logged) {
         s_Logged = true;
-        WIIXL_LOG("PosHud: first readout '%s' (%dx%d)", line, width, height);
+        base::Log("PosHud: first readout '%s' (%dx%d)", line, size.width, size.height);
     }
 }
 
 }  // namespace impl
 
 inline void Init() {
-    Text::Init();
-    Player::Init();
-    Controller::Init();
-    ::WiiXLaunch::BotW::impl::TickCallbackRef() = impl::OnPlayerTick;
-    NVN::RegisterDrawCallback(impl::OnDraw);
-    WIIXL_LOG("PosHud: player tick + draw callback registered");
+    impl::PlayerUpdateHook.Set(game::Player_updateMtxFromPhysics, impl::OnPlayerUpdate);
+    base::screen::OnFrame(impl::OnDraw);
+    base::Log("PosHud: player tick + draw callback registered");
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::PosHud
+}  // namespace Rando::PosHud

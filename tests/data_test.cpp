@@ -10,7 +10,7 @@
 #include "rando/run_state.hpp"
 #include "rando/presets.hpp"
 #include "rando/fallen.hpp"
-using namespace WiiXLaunch::BotW::Rando;
+using namespace Rando;
 int fails=0;
 #define CHECK(c) do{ if(!(c)){ printf("FAIL %d: %s\n",__LINE__,#c); ++fails; } }while(0)
 static Run a,b; static uint8_t buf[kRunFileMax+64], buf2[kRunFileMax+64]; static char txt[kPresetFileMax]; static PresetList pl,pl2;

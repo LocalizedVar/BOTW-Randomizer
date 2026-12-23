@@ -31,15 +31,18 @@
 // Our own texts are looked up by their label, which own_item_hooks.hpp answers.
 #include <atomic>
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "events.hpp"
 #include "notice.hpp"
 #include "own_items.hpp"
 #include "talk_table.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Talk {
+namespace Rando::Talk {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
@@ -186,8 +189,8 @@ inline void OnLoad(uintptr_t file) {
         for (; lo < TalkTable::kRowCount && CompareName(name, TalkTable::kRows[lo].flow) == 0; ++lo) {
             Slot* s = nullptr;
             for (Slot& at : g_Slots) if (!at.file) { s = &at; break; }
-            if (!s) { WIIXL_LOG("Talk: too many flows loaded - %s left alone", TalkTable::kRows[lo].flow); break; }
-            if (!Prepare(*s, fc, lo)) { WIIXL_LOG("Talk: %s is not what was expected - left alone", TalkTable::kRows[lo].flow); continue; }
+            if (!s) { base::Log("Talk: too many flows loaded - %s left alone", TalkTable::kRows[lo].flow); break; }
+            if (!Prepare(*s, fc, lo)) { base::Log("Talk: %s is not what was expected - left alone", TalkTable::kRows[lo].flow); continue; }
             s->file = file;
             s->on = false;
             s->held = 0;
@@ -210,14 +213,13 @@ inline unsigned Hold(uintptr_t builder, int by) {
     if (n) Settle();
     return n;
 }
-WIIXL_HOOK_DEFINE_TRAMPOLINE(BuildHook) {
-    static bool Callback(uintptr_t builder, void* result, void* context, void* allocate) {
-        const bool any = Plausible(builder) && Hold(builder, 1) != 0;
-        const bool ok = Orig(builder, result, context, allocate);
-        if (any) Hold(builder, -1);
-        return ok;
-    }
-};
+inline base::Hook<bool(uintptr_t builder, void* result, void* context, void* allocate)> BuildHook;
+inline bool OnBuild(uintptr_t builder, void* result, void* context, void* allocate) {
+    const bool any = Plausible(builder) && Hold(builder, 1) != 0;
+    const bool ok = BuildHook.original(builder, result, context, allocate);
+    if (any) Hold(builder, -1);
+    return ok;
+}
 
 // Message files handed out, by where they are in memory: the address, and its place in
 // kFiles in the upper 16 bits. Asked for again before every text, so it stays right.
@@ -233,20 +235,19 @@ inline int FindHash(const uint32_t* list, unsigned count, uint32_t h) {
     return lo < count && list[lo] == h ? static_cast<int>(lo) : -1;
 }
 inline constexpr char kOurSet = 0;
-WIIXL_HOOK_DEFINE_TRAMPOLINE(SetHook) {
-    static const void* Callback(uintptr_t mgr, const Chests::impl::PlainSafeString* name) {
-        const char* file = name ? name->top : nullptr;
-        if (file && Eq(file, Notice::kFile)) return &kOurSet;       // notice.hpp's texts are in no file
-        const void* set = Orig(mgr, name);
-        if (!set || !file) return set;
-        const uintptr_t p = reinterpret_cast<uintptr_t>(set);
-        const int at = StartsWith(file, "EventFlowMsg/") ? FindHash(TalkTable::kFiles, TalkTable::kFileCount, Fnv32(file + 13)) : -1;
-        std::atomic<uint64_t>& slot = SetAt(p);
-        if (at >= 0) slot.store(p | static_cast<uint64_t>(at + 1) << 48, std::memory_order_relaxed);
-        else if ((slot.load(std::memory_order_relaxed) & 0xffffffffffffull) == p) slot.store(0, std::memory_order_relaxed);
-        return set;
-    }
-};
+inline base::Hook<const void*(uintptr_t mgr, const Chests::impl::PlainSafeString* name)> SetHook;
+inline const void* OnSet(uintptr_t mgr, const Chests::impl::PlainSafeString* name) {
+    const char* file = name ? name->top : nullptr;
+    if (file && Eq(file, Notice::kFile)) return &kOurSet;       // notice.hpp's texts are in no file
+    const void* set = SetHook.original(mgr, name);
+    if (!set || !file) return set;
+    const uintptr_t p = reinterpret_cast<uintptr_t>(set);
+    const int at = StartsWith(file, "EventFlowMsg/") ? FindHash(TalkTable::kFiles, TalkTable::kFileCount, Fnv32(file + 13)) : -1;
+    std::atomic<uint64_t>& slot = SetAt(p);
+    if (at >= 0) slot.store(p | static_cast<uint64_t>(at + 1) << 48, std::memory_order_relaxed);
+    else if ((slot.load(std::memory_order_relaxed) & 0xffffffffffffull) == p) slot.store(0, std::memory_order_relaxed);
+    return set;
+}
 
 }  // namespace impl
 
@@ -269,14 +270,14 @@ inline void SetLocked(bool talk, bool ride) {
     impl::Settle();
     unsigned n = 0, on = 0;
     for (const impl::Slot& s : impl::g_Slots) { n += s.file != 0; on += s.file && s.on; }
-    WIIXL_LOG("Talk: %s, riding %s, %u of %u loaded conversation(s) changed", talk ? "locked" : "unlocked", ride ? "locked" : "unlocked", on, n);
+    base::Log("Talk: %s, riding %s, %u of %u loaded conversation(s) changed", talk ? "locked" : "unlocked", ride ? "locked" : "unlocked", on, n);
 }
 
 inline void Init() {
     Events::impl::g_OnLoad = impl::OnLoad;
     Events::impl::g_OnUnload = impl::OnUnload;
-    impl::BuildHook::Install(0x00c8917c, 0);
-    impl::SetHook::Install(0x00be473c, 0);
+    impl::BuildHook.Set(game::Builder_Build, impl::OnBuild);
+    impl::SetHook.Set(game::MessageMgr_getMessageSet, impl::OnSet);
 }
 
 #else
@@ -284,4 +285,4 @@ inline void SetLocked(bool, bool) {}
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::Talk
+}  // namespace Rando::Talk

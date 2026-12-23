@@ -1,5 +1,5 @@
 #pragma once
-// The randomizer (build with -DWIIXL_RANDO). Everything is in every build and
+// The randomizer. Everything is in every build and
 // asks the current run (run_state.hpp) whether it is on; a save without
 // randomizer data plays as the original game.
 #include "abilities.hpp"
@@ -22,12 +22,12 @@
 #include "watermark.hpp"
 #include "win.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 inline void Init() {
     ClearRun(g_Runs[0]);
     ClearRun(g_Runs[1]);
-    WIIXL_LOG("Randomizer %u.%u.%u (logic %u, save format %u)", kRandomizerVersion.major, kRandomizerVersion.minor,
+    base::Log("Randomizer %u.%u.%u (logic %u, save format %u)", kRandomizerVersion.major, kRandomizerVersion.minor,
               kRandomizerVersion.patch, kLogicVersion, kSaveFormat);
     Chests::Init();
     EnemyHooks::Init();
@@ -50,4 +50,4 @@ inline void Init() {
     Watermark::Init();             // the last draw callback, so nothing covers it
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

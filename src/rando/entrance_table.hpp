@@ -3,7 +3,7 @@
 // The map square outside each entrance: shrines 0 - 119, then the Divine Beasts.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::EntranceTable {
+namespace Rando::EntranceTable {
 
 inline constexpr const char* kBeastMaps[4] = {"RemainsWind", "RemainsWater", "RemainsFire", "RemainsElectric"};
 // The Great Plateau: Oman Au (Magnesis), Owa Daim (Stasis), Ja Baij (Bombs), Keh Namut (Cryonis).
@@ -30,4 +30,4 @@ inline constexpr Gate kBeastGates[4] = {
     { 3, -3441.5f, 158.2f, 3114.2f },  // RemainsElectric
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::EntranceTable
+}  // namespace Rando::EntranceTable

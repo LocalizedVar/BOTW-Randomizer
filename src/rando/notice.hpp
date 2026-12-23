@@ -15,12 +15,14 @@
 #include <cstdint>
 #include "text_util.hpp"
 #include "ui_draw.hpp"
-#if WIIXL_SWITCH
-#include <wiixlaunch.hpp>
+#if SWITCH_BUILD
+#include "../base/game_module.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "chests.hpp"
 #endif
 
-namespace WiiXLaunch::BotW::Rando::Notice {
+namespace Rando::Notice {
 
 struct Message { Str<64> title; Str<112> text; uint32_t frames; };
 inline Message g_Messages[2];
@@ -77,10 +79,10 @@ inline void Show(const char* title, const char* text, uint32_t frames) {
     g_Shown.store(n, std::memory_order_release);
 }
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 namespace impl {
 inline uintptr_t Screen() {
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1e374b8));
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
     if (!Chests::impl::Plausible(list) || *reinterpret_cast<const uint32_t*>(list + 0x28) <= 0x26) return 0;
     const uintptr_t all = *reinterpret_cast<const uintptr_t*>(list + 0x30);
     const uintptr_t screen = Chests::impl::Plausible(all) ? *reinterpret_cast<const uintptr_t*>(all + 8 * 0x26) : 0;
@@ -110,7 +112,7 @@ inline void Tick() {
     Str<16> name;
     name.Add(kLabel).Ch(static_cast<char>('0' + (n & 1)));
     Write(g_Say[n & 1], g_Messages[n & 1].title.s, g_Messages[n & 1].text.s);
-    const uintptr_t open = WiiXLaunch::ResolveTarget(0x010a7774);
+    const uintptr_t open = base::At(game::UI_openDungeonTitleOrMessage);
     if (open && MakeString(file, kFile) && MakeString(label, name.s) && MakeString(none, "")) {
         using S = const Chests::impl::PlainSafeString*;
         reinterpret_cast<void (*)(uintptr_t, S, S, S, S, int)>(open)(0, &file, &label, &none, &none, 0);
@@ -120,12 +122,12 @@ inline void Tick() {
         s_Tries = s_Wait = 0;
         s_Said = impl::g_Said.Clear().Add(g_Messages[n & 1].title.s).s;
         static unsigned s_Logged = 0;
-        if (s_Logged++ < 40) WIIXL_LOG("Notice: %s", g_Messages[n & 1].title.s);
+        if (s_Logged++ < 40) base::Log("Notice: %s", g_Messages[n & 1].title.s);
     } else if (++s_Tries > 60) {                           // the screen may have to load first
         s_Seen = n;
         s_Tries = 0;
         g_Drawn.store(n, std::memory_order_relaxed);
-        WIIXL_LOG("Notice: the game doesn't show it, drawn instead: %s", g_Messages[n & 1].title.s);
+        base::Log("Notice: the game doesn't show it, drawn instead: %s", g_Messages[n & 1].title.s);
     }
 }
 #endif
@@ -149,4 +151,4 @@ inline void Draw(Ui::Canvas& c) {
     if (m.text.n) c.Text(f, 640, y + 51, 23, m.text.s, {0.93f, 0.80f, 0.47f, a}, Ui::Align::Center);
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Notice
+}  // namespace Rando::Notice

@@ -11,10 +11,13 @@
 // TextInfo (both builds): +0 const char16_t* text, +8 int length, +0xc int length
 // of the buffer to make. A text box's name is at +0xb8.
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "chests.hpp"
 
-namespace WiiXLaunch::BotW::Rando::IntroText {
+namespace Rando::IntroText {
 
 struct Line { const char* pane; const char16_t* text; };
 inline constexpr Line kLines[] = {
@@ -23,46 +26,44 @@ inline constexpr Line kLines[] = {
     {"T_Text_02", u"Breath of the Wild Randomizer"},
 };
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
 inline uintptr_t g_Set = 0;            // the messages of OPtext_00
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(MessageSetHook) {
-    static uintptr_t Callback(uintptr_t mgr, const Chests::impl::PlainSafeString* layout) {
-        const uintptr_t set = Orig(mgr, layout);
-        if (set && layout && layout->top && Eq(layout->top, "OPtext_00")) g_Set = set;
-        return set;
-    }
-};
+inline base::Hook<uintptr_t(uintptr_t mgr, const Chests::impl::PlainSafeString* layout)> MessageSetHook;
+inline uintptr_t OnMessageSet(uintptr_t mgr, const Chests::impl::PlainSafeString* layout) {
+    const uintptr_t set = MessageSetHook.original(mgr, layout);
+    if (set && layout && layout->top && Eq(layout->top, "OPtext_00")) g_Set = set;
+    return set;
+}
 
 struct TextInfo { const char16_t* text; int32_t length, buffer; };
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(SearchTextHook) {
-    static void Callback(uintptr_t searcher, TextInfo* out, const char* label, void* layout, uintptr_t box) {
-        Orig(searcher, out, label, layout, box);
-        if (!g_Set || !out || !box || *reinterpret_cast<const uintptr_t*>(searcher + 8) != g_Set) return;
-        const char* pane = reinterpret_cast<const char*>(box + 0xb8);
-        for (const Line& l : kLines) {
-            if (!Eq(pane, l.pane)) continue;
-            int n = 0;
-            while (l.text[n]) ++n;
-            *out = {l.text, n, n + 8};
-            WIIXL_LOG("Intro: %s replaced", pane);
-        }
+inline base::Hook<void(uintptr_t searcher, TextInfo* out, const char* label, void* layout, uintptr_t box)> SearchTextHook;
+inline void OnSearchText(uintptr_t searcher, TextInfo* out, const char* label, void* layout, uintptr_t box) {
+    SearchTextHook.original(searcher, out, label, layout, box);
+    if (!g_Set || !out || !box || *reinterpret_cast<const uintptr_t*>(searcher + 8) != g_Set) return;
+    const char* pane = reinterpret_cast<const char*>(box + 0xb8);
+    for (const Line& l : kLines) {
+        if (!Eq(pane, l.pane)) continue;
+        int n = 0;
+        while (l.text[n]) ++n;
+        *out = {l.text, n, n + 8};
+        base::Log("Intro: %s replaced", pane);
     }
-};
+}
 
 }  // namespace impl
 
 inline void Init() {
-    impl::MessageSetHook::Install(0x00be4854, 0);
-    impl::SearchTextHook::Install(0x00be72b4, 0);
+    impl::MessageSetHook.Set(game::MessageMgr_getLayoutMessageSet, impl::OnMessageSet);
+    impl::SearchTextHook.Set(game::TextSearcher_SearchText, impl::OnSearchText);
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::IntroText
+}  // namespace Rando::IntroText

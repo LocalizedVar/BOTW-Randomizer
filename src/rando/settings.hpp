@@ -15,7 +15,7 @@
 #include <cstdint>
 #include "text_util.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 enum class Section : uint8_t { Randomization, Enemies, Logic, Hints, Challenge, Story, Debug, Count, Hidden = Count };
 
@@ -352,7 +352,7 @@ inline S& FlagNames(S& t, const SettingInfo& s, int32_t v) {
 }
 
 // Is the DLC there, all of it? dlc.hpp asks the game before a run is made or loaded.
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 inline bool g_DlcInstalled = false;
 #else
 inline bool g_DlcInstalled = true;
@@ -452,4 +452,4 @@ inline uint64_t SeedFromText(const char* t) {
 inline Values& ActiveValues() { static Values s = VanillaValues(); return s; }
 inline int Active(Id id) { return ActiveValues()[id]; }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

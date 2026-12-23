@@ -22,14 +22,17 @@
 #include <cstdint>
 #include "run_state.hpp"
 #include "stats.hpp"
-#if WIIXL_SWITCH
-#include <wiixlaunch.hpp>
+#if SWITCH_BUILD
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "chests.hpp"
 #endif
 
-namespace WiiXLaunch::BotW::Rando::Stats {
+namespace Rando::Stats {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
@@ -63,22 +66,20 @@ inline int Shown(const char* name, const char* key, int was) {
     return t.now[row][stat] > 0 ? t.now[row][stat] : was;
 }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(GetIntHook) {
-    static int Callback(uintptr_t info, const char* name, const char* key, int def, bool log) {
-        const int was = Orig(info, name, key, def, log);
-        return name && key ? Shown(name, key, was) : was;
-    }
-};
-WIIXL_HOOK_DEFINE_TRAMPOLINE(GetIntByKeyHook) {
-    static int Callback(const void* row, const char* key, int def, uintptr_t x3) {
-        const int was = Orig(row, key, def, x3);
-        if (!Now().on || !key || (!Eq(key, "generalLife") && !Eq(key, "armorDefenceAddLevel"))) return was;
-        const char* name = nullptr;             // al::ByamlIter: tryGetStringByKey(row, &out, key)
-        using StringFn = bool (*)(const void*, const char**, const char*);
-        const bool ok = reinterpret_cast<StringFn>(WiiXLaunch::ResolveTargetRaw(0xe8b538))(row, &name, "name");
-        return ok && name ? Shown(name, key, was) : was;
-    }
-};
+inline base::Hook<int(uintptr_t info, const char* name, const char* key, int def, bool log)> GetIntHook;
+inline int OnGetInt(uintptr_t info, const char* name, const char* key, int def, bool log) {
+    const int was = GetIntHook.original(info, name, key, def, log);
+    return name && key ? Shown(name, key, was) : was;
+}
+inline base::Hook<int(const void* row, const char* key, int def, uintptr_t x3)> GetIntByKeyHook;
+inline int OnGetIntByKey(const void* row, const char* key, int def, uintptr_t x3) {
+    const int was = GetIntByKeyHook.original(row, key, def, x3);
+    if (!Now().on || !key || (!Eq(key, "generalLife") && !Eq(key, "armorDefenceAddLevel"))) return was;
+    const char* name = nullptr;             // al::ByamlIter: tryGetStringByKey(row, &out, key)
+    using StringFn = bool (*)(const void*, const char**, const char*);
+    const bool ok = reinterpret_cast<StringFn>(base::At(game::ByamlIter_tryGetStringByKey))(row, &name, "name");
+    return ok && name ? Shown(name, key, was) : was;
+}
 
 inline int16_t g_Put[kRowCount][kStatCount];    // what we last wrote, by the row that owns the parameters
 inline uint32_t g_Unknown = 0;
@@ -91,48 +92,46 @@ inline void Set(uintptr_t params, uint32_t object, uint32_t offset, int was, int
     int32_t& value = *reinterpret_cast<int32_t*>(at + offset);
     if (value == now) { put = static_cast<int16_t>(now); return; }
     if (value != was && value != put) {
-        if (!g_Unknown++) WIIXL_LOG("Stats: %s has %d at object %u, expected %d - left alone", name, value, object, was);
+        if (!g_Unknown++) base::Log("Stats: %s has %d at object %u, expected %d - left alone", name, value, object, was);
         return;
     }
     value = now;
     put = static_cast<int16_t>(now);
 }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(WeaponInitHook) {
-    static bool Callback(uintptr_t weapon, void* heap, void* x2) {
-        const char* name = *reinterpret_cast<const char* const*>(weapon + 0x10);
-        const int row = g_Rows.Find(name);
-        const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(weapon + 0x570);
-        const uintptr_t params = Plausible(actor) ? *reinterpret_cast<const uintptr_t*>(actor + 0xa8) : 0;
-        if (row >= 0 && Plausible(params)) {
-            const Table& t = Now();
-            const GearTable::Row& r = kRows[row];
-            int16_t (&put)[kStatCount] = g_Put[r.like];
-            Set(params, 1, 0x70, r.life, t.now[row][Life], put[Life], name);
-            Set(params, 8, 0x50, r.attack, t.now[row][Attack], put[Attack], name);
-            Set(params, 9, 0x90, r.guard, t.now[row][Guard], put[Guard], name);
-            if (row == static_cast<int>(GearTable::kMasterSword)) {
-                static int16_t s_Glow = 0;
-                Set(params, 0x13, 0x70, r.attack + GearTable::kMasterSwordGlow, MasterSwordGlow(t), s_Glow, name);
-            }
-            static uint32_t s_Logged = 0;
-            if (t.on && s_Logged < 5) {
-                ++s_Logged;
-                WIIXL_LOG("Stats: %s: attack %d, guard %d, durability %d", name, t.now[row][Attack], t.now[row][Guard], t.now[row][Life]);
-            }
+inline base::Hook<bool(uintptr_t weapon, void* heap, void* x2)> WeaponInitHook;
+inline bool OnWeaponInit(uintptr_t weapon, void* heap, void* x2) {
+    const char* name = *reinterpret_cast<const char* const*>(weapon + 0x10);
+    const int row = g_Rows.Find(name);
+    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(weapon + 0x570);
+    const uintptr_t params = Plausible(actor) ? *reinterpret_cast<const uintptr_t*>(actor + 0xa8) : 0;
+    if (row >= 0 && Plausible(params)) {
+        const Table& t = Now();
+        const GearTable::Row& r = kRows[row];
+        int16_t (&put)[kStatCount] = g_Put[r.like];
+        Set(params, 1, 0x70, r.life, t.now[row][Life], put[Life], name);
+        Set(params, 8, 0x50, r.attack, t.now[row][Attack], put[Attack], name);
+        Set(params, 9, 0x90, r.guard, t.now[row][Guard], put[Guard], name);
+        if (row == static_cast<int>(GearTable::kMasterSword)) {
+            static int16_t s_Glow = 0;
+            Set(params, 0x13, 0x70, r.attack + GearTable::kMasterSwordGlow, MasterSwordGlow(t), s_Glow, name);
         }
-        return Orig(weapon, heap, x2);
+        static uint32_t s_Logged = 0;
+        if (t.on && s_Logged < 5) {
+            ++s_Logged;
+            base::Log("Stats: %s: attack %d, guard %d, durability %d", name, t.now[row][Attack], t.now[row][Guard], t.now[row][Life]);
+        }
     }
-};
+    return WeaponInitHook.original(weapon, heap, x2);
+}
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(ArmorHook) {
-    static int Callback(uintptr_t link) {
-        const int was = Orig(link);
-        if (was <= 0 || !Now().on) return was;  // 0 also if the actor is gone
-        const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + 8);
-        return Plausible(actor) ? Shown(*reinterpret_cast<const char* const*>(actor + 0x10), "armorDefenceAddLevel", was) : was;
-    }
-};
+inline base::Hook<int(uintptr_t link)> ArmorHook;
+inline int OnArmor(uintptr_t link) {
+    const int was = ArmorHook.original(link);
+    if (was <= 0 || !Now().on) return was;  // 0 also if the actor is gone
+    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + 8);
+    return Plausible(actor) ? Shown(*reinterpret_cast<const char* const*>(actor + 0x10), "armorDefenceAddLevel", was) : was;
+}
 
 }  // namespace impl
 
@@ -144,13 +143,11 @@ inline void Prepare(const Values& v, uint64_t seed, uint32_t logic) {
 }
 
 inline void Init() {
-    const char* build = WiiXLaunch::GameVersion::Name();
-    if (!build || !Eq(build, "1.9.0")) return;  // the functions and offsets above
     Prepare(VanillaValues(), 0, kLogicVersion);
-    impl::GetIntHook::Install(0x00d30394, 0);
-    impl::GetIntByKeyHook::Install(0x00d2f078, 0);
-    impl::WeaponInitHook::Install(0x002e0884, 0);
-    impl::ArmorHook::Install(0x00e2bcc4, 0);
+    impl::GetIntHook.Set(game::InfoData_getInt, impl::OnGetInt);
+    impl::GetIntByKeyHook.Set(game::InfoData_getIntByKey, impl::OnGetIntByKey);
+    impl::WeaponInitHook.Set(game::Weapon_prepareInit, impl::OnWeaponInit);
+    impl::ArmorHook.Set(game::act_getArmorDefenceAddLevelForActor, impl::OnArmor);
 }
 
 #else
@@ -158,4 +155,4 @@ inline void Prepare(const Values&, uint64_t, uint32_t) {}
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::Stats
+}  // namespace Rando::Stats

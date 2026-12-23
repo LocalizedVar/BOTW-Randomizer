@@ -22,20 +22,23 @@
 // A save that holds one needs the mod. Without it the name means nothing.
 #include <cstdint>
 #include "placement.hpp"
-#if WIIXL_SWITCH
-#include <wiixlaunch.hpp>
+#if SWITCH_BUILD
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "chests.hpp"
 #include "notice.hpp"
 #include "skip.hpp"
 #include "talk.hpp"
 #endif
 
-namespace WiiXLaunch::BotW::Rando::OwnItems {
+namespace Rando::OwnItems {
 
 // The actor whose data and files stand in for `name`; any other name stays as it is.
 inline const char* Data(const char* name) { return FindOwn(name) >= 0 ? kItemNames[kSeedItem] : name; }
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
@@ -48,29 +51,25 @@ inline int Ours(const PlainSafeString* s) { return s ? FindOwn(s->top) : -1; }
 inline constexpr uint32_t kSpecialTag = 0x7025851a;
 inline bool Special(const char* name) { const int own = FindOwn(name); return own >= 0 && (IsAbility(own) || IsSoul(own)); }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(ActorRowHook) {
-    static bool Callback(uintptr_t info, void* row, const char* name, bool log) {
-        // The window that shows what was found: there it has the Paraglider's row.
-        const bool shown = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) == WiiXLaunch::ResolveTargetRaw(0xe2a3d4);
-        return Orig(info, row, shown && Special(name) ? kItemNames[kParagliderItem] : Data(name), log);
+inline base::Hook<bool(uintptr_t info, void* row, const char* name, bool log)> ActorRowHook;
+inline bool OnActorRow(uintptr_t info, void* row, const char* name, bool log) {
+    // The window that shows what was found: there it has the Paraglider's row.
+    const bool shown = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) == base::At(game::return_ScreenMessageGet_onOpenStart);
+    return ActorRowHook.original(info, row, shown && Special(name) ? kItemNames[kParagliderItem] : Data(name), log);
+}
+inline base::Hook<bool(uintptr_t info, const char* name, uint32_t tag)> TagHook;
+inline bool OnTag(uintptr_t info, const char* name, uint32_t tag) { return (tag == kSpecialTag && Special(name)) || TagHook.original(info, name, tag); }
+inline base::Hook<uintptr_t(uintptr_t mgr, const char* name, bool* created)> AllocParamHook;
+inline uintptr_t OnAllocParam(uintptr_t mgr, const char* name, bool* created) { return AllocParamHook.original(mgr, Data(name), created); }
+inline base::Hook<bool(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x)> ActorPackHook;
+inline bool OnActorPack(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x) {
+    PlainSafeString model;
+    if (Ours(name) >= 0 && MakeString(model, kItemNames[kSeedItem])) {
+        base::Log("Own items: an object of %s is made", name->top);
+        return ActorPackHook.original(mgr, path, request, &model, x);
     }
-};
-WIIXL_HOOK_DEFINE_TRAMPOLINE(TagHook) {
-    static bool Callback(uintptr_t info, const char* name, uint32_t tag) { return (tag == kSpecialTag && Special(name)) || Orig(info, name, tag); }
-};
-WIIXL_HOOK_DEFINE_TRAMPOLINE(AllocParamHook) {
-    static uintptr_t Callback(uintptr_t mgr, const char* name, bool* created) { return Orig(mgr, Data(name), created); }
-};
-WIIXL_HOOK_DEFINE_TRAMPOLINE(ActorPackHook) {
-    static bool Callback(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x) {
-        PlainSafeString model;
-        if (Ours(name) >= 0 && MakeString(model, kItemNames[kSeedItem])) {
-            WIIXL_LOG("Own items: an object of %s is made", name->top);
-            return Orig(mgr, path, request, &model, x);
-        }
-        return Orig(mgr, path, request, name, x);
-    }
-};
+    return ActorPackHook.original(mgr, path, request, name, x);
+}
 
 // eui::MessageString. The game's has a copy constructor, so it is returned through
 // a pointer in x8; this one must have one too.
@@ -80,63 +79,60 @@ struct MessageString {
     MessageString(const char16_t* t, int32_t n) : text(t), length(n) {}
     MessageString(const MessageString& o) : text(o.text), length(o.length) {}
 };
-WIIXL_HOOK_DEFINE_TRAMPOLINE(FindMessageHook) {
-    static MessageString Callback(const void* set, const char* label) {
-        const char16_t* text = FindText(label);
-        if (!text) text = Notice::FindText(label);
-        if (!text) {
-            const MessageString found = Orig(set, label);
-            if (const char16_t* said = found.text ? Talk::Instead(set, label, found.length) : nullptr) {
-                int32_t n = 0;
-                while (said[n]) ++n;
-                static unsigned s_Said = 0;
-                if (s_Said < 60) { ++s_Said; WIIXL_LOG("Talk: nonsense for '%s'", label); }
-                return MessageString(said, n);
-            }
-            static unsigned s_Logged = 0;
-            if (!found.text && s_Logged < 200) { ++s_Logged; WIIXL_LOG("Text: no '%s'", label ? label : "(null)"); }
-            return found;
+inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook;
+inline MessageString OnFindMessage(const void* set, const char* label) {
+    const char16_t* text = FindText(label);
+    if (!text) text = Notice::FindText(label);
+    if (!text) {
+        const MessageString found = FindMessageHook.original(set, label);
+        if (const char16_t* said = found.text ? Talk::Instead(set, label, found.length) : nullptr) {
+            int32_t n = 0;
+            while (said[n]) ++n;
+            static unsigned s_Said = 0;
+            if (s_Said < 60) { ++s_Said; base::Log("Talk: nonsense for '%s'", label); }
+            return MessageString(said, n);
         }
-        if (StartsWith(label, kBabbleLabel)) Skip::LetRead();
-        int32_t n = 0;
-        while (text[n]) ++n;
-        return MessageString(text, n);
+        static unsigned s_Logged = 0;
+        if (!found.text && s_Logged < 200) { ++s_Logged; base::Log("Text: no '%s'", label ? label : "(null)"); }
+        return found;
     }
-};
+    if (StartsWith(label, kBabbleLabel)) Skip::LetRead();
+    int32_t n = 0;
+    while (text[n]) ++n;
+    return MessageString(text, n);
+}
 
 // makeItemIconPath(name, out, number), makePouchItemIconPath(item, out). An
 // inventory item's name is a SafeString at +0x28.
-WIIXL_HOOK_DEFINE_TRAMPOLINE(IconHook) {
-    static void Callback(const PlainSafeString* name, void* out, int n) {
-        PlainSafeString icon;
-        const int own = Ours(name);
-        Orig(own >= 0 && MakeString(icon, Own(static_cast<unsigned>(own)).icon) ? &icon : name, out, n);
-    }
-};
-WIIXL_HOOK_DEFINE_TRAMPOLINE(PouchIconHook) {
-    static void Callback(uintptr_t item, void* out) {
-        const uintptr_t make = WiiXLaunch::ResolveTarget(0x00aa3b50);
-        const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + 0x28)) : -1;
-        PlainSafeString icon;
-        if (own < 0 || !MakeString(icon, Own(static_cast<unsigned>(own)).icon)) return Orig(item, out);
-        reinterpret_cast<void (*)(const PlainSafeString*, void*, int)>(make)(&icon, out, -1);
-    }
-};
+inline base::Hook<void(const PlainSafeString* name, void* out, int n)> IconHook;
+inline void OnIcon(const PlainSafeString* name, void* out, int n) {
+    PlainSafeString icon;
+    const int own = Ours(name);
+    IconHook.original(own >= 0 && MakeString(icon, Own(static_cast<unsigned>(own)).icon) ? &icon : name, out, n);
+}
+inline base::Hook<void(uintptr_t item, void* out)> PouchIconHook;
+inline void OnPouchIcon(uintptr_t item, void* out) {
+    const uintptr_t make = base::At(game::makeItemIconPath);
+    const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + 0x28)) : -1;
+    PlainSafeString icon;
+    if (own < 0 || !MakeString(icon, Own(static_cast<unsigned>(own)).icon)) return PouchIconHook.original(item, out);
+    reinterpret_cast<void (*)(const PlainSafeString*, void*, int)>(make)(&icon, out, -1);
+}
 
 }  // namespace impl
 
 inline void Init() {
-    impl::ActorRowHook::Install(0x00d2e880, 0);
-    impl::TagHook::Install(0x00d2f900, 0);
-    impl::AllocParamHook::Install(0x01169d1c, 0);
-    impl::ActorPackHook::Install(0x0116a444, 0);
-    impl::FindMessageHook::Install(0x00be4e88, 0);
-    impl::IconHook::Install(0x00aa3b50, 0);
-    impl::PouchIconHook::Install(0x00aa3ea0, 0);
+    impl::ActorRowHook.Set(game::InfoData_getActorIter, impl::OnActorRow);
+    impl::TagHook.Set(game::InfoData_hasTag, impl::OnTag);
+    impl::AllocParamHook.Set(game::ActorParamMgr_allocParam, impl::OnAllocParam);
+    impl::ActorPackHook.Set(game::ActorParamMgr_requestLoadActorPack, impl::OnActorPack);
+    impl::FindMessageHook.Set(game::MessageSet_findMessage, impl::OnFindMessage);
+    impl::IconHook.Set(game::makeItemIconPath, impl::OnIcon);
+    impl::PouchIconHook.Set(game::makePouchItemIconPath, impl::OnPouchIcon);
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::OwnItems
+}  // namespace Rando::OwnItems

@@ -1,14 +1,23 @@
 #include "base/files.hpp"
 #include "base/hook.hpp"
 #include "base/log.hpp"
+#include "base/pad.hpp"
+#include "base/screen.hpp"
+#include "rando/rando.hpp"
 
 #if SELF_TEST
 void SelfTest();
 #endif
 
+// Before the game's own main function; see base/start.cpp.
 void ModMain() {
     base::Log("started, game version 1.9.0");
     base::StartFiles();
+    base::pad::Start();
+    base::screen::Start();
+#if SELF_TEST != 1                             // 1 tries only the base
+    Rando::Init();
+#endif
 #if SELF_TEST
     SelfTest();
 #endif

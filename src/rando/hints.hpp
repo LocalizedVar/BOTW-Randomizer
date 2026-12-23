@@ -17,7 +17,7 @@
 #include "entrances.hpp"
 #include "run_state.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Hints {
+namespace Rando::Hints {
 
 inline constexpr unsigned kFirstBeast = kMonkCount, kFirstItem = 128;
 
@@ -156,4 +156,4 @@ inline Answer Ask(const Run& r, const Entrances::Map& gates, unsigned cleared, u
     return a;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Hints
+}  // namespace Rando::Hints

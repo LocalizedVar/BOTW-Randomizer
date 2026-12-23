@@ -14,7 +14,7 @@
 #include "settings.hpp"
 #include "ui_widgets.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
 enum class Result : uint8_t { Open, Start, Back };
 
@@ -550,4 +550,4 @@ inline void DrawToast(Canvas& c, const char* title, const char* line, float alph
     c.Text(f, 52, 81, 21, line, Alpha(Pal::kText, alpha));
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

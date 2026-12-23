@@ -14,7 +14,7 @@
 #include "enemy_table.hpp"
 #include "placement.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Enemies {
+namespace Rando::Enemies {
 
 using namespace EnemyTable;
 
@@ -313,4 +313,4 @@ inline unsigned PickDrops(uint64_t seed, uint32_t id, unsigned (&out)[kMaxDrops]
     return n;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Enemies
+}  // namespace Rando::Enemies

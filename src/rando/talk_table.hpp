@@ -3,7 +3,7 @@
 // Do not edit by hand. What the columns mean is explained there and in talk.hpp.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::TalkTable {
+namespace Rando::TalkTable {
 
 struct Entry { uint16_t index, event; };        // entry point, and the event it starts at
 inline constexpr uint16_t kNone = 65535;
@@ -825,4 +825,4 @@ inline constexpr uint32_t kOthers[kOtherCount] = {
     3607622524u, 3624400143u, 3811435558u, 3844990796u, 3861768415u, 3870210701u, 3878546034u, 3895323653u,
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::TalkTable
+}  // namespace Rando::TalkTable

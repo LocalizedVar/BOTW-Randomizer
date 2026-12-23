@@ -2,11 +2,12 @@
 // Drawing for the menu: everything becomes textured triangles from one atlas
 // (ui_font.hpp), in a fixed 1280 x 720 space scaled to the real screen.
 #include <cstdint>
+#include "../base/screen.hpp"
 #include "ui_font.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
-struct Vertex { float x, y, z, w, u, v, r, g, b, a; };   // = NVN::TextureVertex
+using Vertex = base::screen::Vertex;
 struct Color { float r, g, b, a; };
 inline constexpr Color Alpha(Color c, float a) { return {c.r, c.g, c.b, c.a * a}; }
 
@@ -154,4 +155,4 @@ private:
     unsigned m_Count = 0;
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

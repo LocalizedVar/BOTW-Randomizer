@@ -5,7 +5,7 @@
 #include <initializer_list>
 #include "rando/loose_items.hpp"
 
-using namespace WiiXLaunch::BotW::Rando;
+using namespace Rando;
 
 static int g_Fails = 0;
 #define CHECK(c) do { if (!(c)) { if (g_Fails < 20) printf("FAIL line %d: %s\n", __LINE__, #c); ++g_Fails; } } while (0)

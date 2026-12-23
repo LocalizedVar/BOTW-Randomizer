@@ -6,7 +6,7 @@
 // the first level of the same piece; `level` counts its upgrades.
 #include <cstdint>
 
-namespace WiiXLaunch::BotW::Rando::GearTable {
+namespace Rando::GearTable {
 
 enum Kind : uint8_t { Sword, TwoHanded, Spear, Bow, Shield, Armor, kKindCount };
 struct Row { const char* name; uint16_t like; uint8_t kind, level; int16_t attack, guard, defence, life; };
@@ -634,4 +634,4 @@ inline constexpr unsigned kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 inline constexpr unsigned kMasterSword = 47;
 inline constexpr int kMasterSwordGlow = 30;      // extra power near Malice
 
-}  // namespace WiiXLaunch::BotW::Rando::GearTable
+}  // namespace Rando::GearTable

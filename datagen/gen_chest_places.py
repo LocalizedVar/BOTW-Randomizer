@@ -207,7 +207,7 @@ def main():
          '// Where each chest is, in the order the spoiler log lists them.',
          '#include <cstdint>',
          '',
-         'namespace WiiXLaunch::BotW::Rando::ChestPlaces {',
+         'namespace Rando::ChestPlaces {',
          '',
          '// 0-14: the area of tower "Tower01".."Tower15"; 15: the Divine Beasts.',
          f'inline constexpr unsigned kRegionCount = {BEASTS + 1}, kBeastRegion = {BEASTS};',
@@ -227,7 +227,7 @@ def main():
     L += ['};', '', '// The heart containers the Divine Beasts leave. beast: 0 Wind, 1 Water, 2 Fire, 3 Electric',
           'struct Heart { uint32_t hash; uint8_t beast; };', f'inline constexpr Heart kHearts[{len(hearts)}] = {{']
     L += [f'    {{ {h}u, {BEAST_ORDER.index(b)} }},' for h, b in hearts]
-    L += ['};', '', '}  // namespace WiiXLaunch::BotW::Rando::ChestPlaces', '']
+    L += ['};', '', '}  // namespace Rando::ChestPlaces', '']
     open(dst, 'w', newline='\n').write('\n'.join(L))
     print(f'{len(rows)} chests, {len(labels)} places, hearts {hearts} -> {dst}')
 

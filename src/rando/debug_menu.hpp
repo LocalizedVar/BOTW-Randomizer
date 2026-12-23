@@ -14,7 +14,7 @@
 #include "spoiler.hpp"
 #include "ui_lists.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
 struct DebugWorld {                 // the moment the menu opens
     const Run* run;
@@ -526,4 +526,4 @@ private:
     Found m_Found[kPlaces] = {};
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

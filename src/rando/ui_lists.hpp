@@ -5,7 +5,7 @@
 #include "spoiler.hpp"
 #include "ui_widgets.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Ui {
+namespace Rando::Ui {
 
 class Lists : public Widgets {
 protected:
@@ -80,4 +80,4 @@ protected:
     }
 };
 
-}  // namespace WiiXLaunch::BotW::Rando::Ui
+}  // namespace Rando::Ui

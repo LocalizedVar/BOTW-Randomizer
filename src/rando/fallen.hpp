@@ -12,10 +12,9 @@
 #include <cstdint>
 #include "text_util.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 inline constexpr const char* kFallenPath = "sd:/BOTW Randomizer/ended runs.txt";
-inline constexpr const char* kOldFallenPath = "sd:/WiiXLaunch/BotwRandomizer/ended runs.txt";     // up to 0.18.0
 inline constexpr unsigned kMaxFallen = 400;
 inline constexpr unsigned kFallenFileMax = 16 * 1024;
 
@@ -72,4 +71,4 @@ struct FallenList {
 };
 static_assert(kFallenFileMax > 100 + kMaxFallen * 30);
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

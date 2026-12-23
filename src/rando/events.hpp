@@ -1,5 +1,5 @@
 #pragma once
-// Event reward randomizer (build with -DWIIXL_RANDO). Rewrites what an event
+// Event reward randomizer. Rewrites what an event
 // flow hands out, in memory, as each flow is loaded.
 //
 // Every scripted item hand-out we randomize is a subflow call
@@ -27,12 +27,15 @@
 // Nothing that doesn't match exactly (magic, name, event type, key, vanilla
 // value) is touched.
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
 #include "chests.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Events {
+namespace Rando::Events {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
@@ -86,7 +89,7 @@ inline int g_Shrine = -1, g_Trade = -1;
 inline int g_Korok = -1;                // the Korok found last, as a spot number
 
 inline const char* MapName() {          // "Dungeon012", "RemainsWater", ...; null if unknown
-    const uintptr_t fn = WiiXLaunch::ResolveTarget(0x00ed8c80);      // ksys::StageInfo::getCurrentMapName() -> const SafeString&
+    const uintptr_t fn = base::At(game::StageInfo_getCurrentMapName);      // ksys::StageInfo::getCurrentMapName() -> const SafeString&
     if (!fn) return nullptr;
     const uintptr_t name = reinterpret_cast<uintptr_t (*)()>(fn)();
     return Chests::impl::Plausible(name) ? *reinterpret_cast<const char* const*>(name + 8) : nullptr;
@@ -99,7 +102,7 @@ inline int CurrentShrine() {             // the spot of its monk
     return d == 10 && !s[d] ? MonkSpot(n) : -1;
 }
 inline int CurrentTrade() {
-    const uintptr_t fn = WiiXLaunch::ResolveTarget(0x008fe16c);      // ksys::gdt::getS32ByKey(const SafeString&, bool debug)
+    const uintptr_t fn = base::At(game::getS32ByKey);      // ksys::gdt::getS32ByKey(const SafeString&, bool debug)
     Chests::impl::PlainSafeString key;
     if (!fn || !Chests::impl::MakeString(key, "Npc_Goddess_UtuwaSum")) return -1;
     const int sum = reinterpret_cast<int (*)(const Chests::impl::PlainSafeString*, bool)>(fn)(&key, false);
@@ -131,7 +134,7 @@ inline unsigned g_AppliedCount = 0;
 inline void Point(const Applied& a) {
     const int item = Item(a.patch);
     *a.slot = item >= 0 ? reinterpret_cast<uintptr_t>(&g_Names[item]) : a.orig;
-    WIIXL_LOG("Events: %s event %u gives %s", kPatches[a.patch].flowchart, kPatches[a.patch].event,
+    base::Log("Events: %s event %u gives %s", kPatches[a.patch].flowchart, kPatches[a.patch].event,
               item >= 0 ? kItemNames[item] : "its vanilla item");
 }
 inline void Forget(uintptr_t file) {
@@ -145,7 +148,7 @@ inline void Restore(uintptr_t file) {
     for (unsigned i = 0; i < g_AppliedCount; ++i)
         if (g_Applied[i].file == file) { *g_Applied[i].slot = g_Applied[i].orig; ++n; }
     Forget(file);
-    if (n) WIIXL_LOG("Events: restored %u slot(s) before unload", n);
+    if (n) base::Log("Events: restored %u slot(s) before unload", n);
 }
 
 inline bool ResStrEq(uintptr_t res, const char* s) {
@@ -193,44 +196,42 @@ inline void PatchFile(uintptr_t file) {
             if (!ResStrEq(name, pt.flowchart) || pt.event >= nev || !Plausible(events)) continue;
             const uintptr_t e = events + 0x28u * pt.event;
             if (*reinterpret_cast<const uint8_t*>(e + 8) != 4) {  // 4 = subflow
-                WIIXL_LOG("Events: %s event %u is not a subflow - left alone", pt.flowchart, pt.event);
+                base::Log("Events: %s event %u is not a subflow - left alone", pt.flowchart, pt.event);
                 continue;
             }
             uintptr_t* slot = FindStringParam(U64(e + 0x10), pt.key);
-            if (!slot) { WIIXL_LOG("Events: %s event %u has no %s - left alone", pt.flowchart, pt.event, pt.key); continue; }
+            if (!slot) { base::Log("Events: %s event %u has no %s - left alone", pt.flowchart, pt.event, pt.key); continue; }
             if (ResStrEq(*slot, pt.vanilla)) {
                 if (g_AppliedCount >= sizeof(g_Applied) / sizeof(g_Applied[0])) {
-                    WIIXL_LOG("Events: too many patched files loaded - %s left alone", pt.flowchart);
+                    base::Log("Events: too many patched files loaded - %s left alone", pt.flowchart);
                     continue;
                 }
                 g_Applied[g_AppliedCount] = {file, slot, *slot, k};
                 Point(g_Applied[g_AppliedCount++]);
             } else {
-                WIIXL_LOG("Events: %s event %u %s is not %s - left alone", pt.flowchart, pt.event, pt.key, pt.vanilla);
+                base::Log("Events: %s event %u %s is not %s - left alone", pt.flowchart, pt.event, pt.key, pt.vanilla);
             }
         }
     }
 }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(ResCastHook) {
-    static void* Callback(void* file) {
-        void* r = Orig(file);
-        if (r) {
-            Lock lock;
-            Forget(reinterpret_cast<uintptr_t>(r));  // stale entries of a file freed without Unrelocate
-            PatchFile(reinterpret_cast<uintptr_t>(r));
-            if (g_OnLoad) g_OnLoad(reinterpret_cast<uintptr_t>(r));
-        }
-        return r;
+inline base::Hook<void*(void* file)> ResCastHook;
+inline void* OnResCast(void* file) {
+    void* r = ResCastHook.original(file);
+    if (r) {
+        Lock lock;
+        Forget(reinterpret_cast<uintptr_t>(r));  // stale entries of a file freed without Unrelocate
+        PatchFile(reinterpret_cast<uintptr_t>(r));
+        if (g_OnLoad) g_OnLoad(reinterpret_cast<uintptr_t>(r));
     }
-};
+    return r;
+}
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(UnrelocateHook) {
-    static void Callback(void* file) {
-        { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); if (g_OnUnload) g_OnUnload(reinterpret_cast<uintptr_t>(file)); }
-        Orig(file);
-    }
-};
+inline base::Hook<void(void* file)> UnrelocateHook;
+inline void OnUnrelocate(void* file) {
+    { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); if (g_OnUnload) g_OnUnload(reinterpret_cast<uintptr_t>(file)); }
+    UnrelocateHook.original(file);
+}
 
 inline void PointAll() {
     Lock lock;
@@ -239,18 +240,17 @@ inline void PointAll() {
 
 // uking::ai::HiddenKorokRoot::callHiddenKorokFoundDemo (1.5.0 0x430214, 1.9.0
 // 0x8f682c): the Korok whose AI this is starts its event.
-WIIXL_HOOK_DEFINE_TRAMPOLINE(KorokHook) {
-    static void Callback(uintptr_t ai) {
-        if (CurrentRun().active) {
-            const uintptr_t actor = Plausible(ai) ? U64(ai + 8) : 0;
-            const uint32_t hash = Plausible(actor) ? EnemyHooks::impl::MapId(actor) : 0;
-            const int spot = FindKorok(hash);
-            WIIXL_LOG("Korok: %u is spot %d", hash, spot);
-            if (spot != g_Korok) { g_Korok = spot; PointAll(); }
-        }
-        Orig(ai);
+inline base::Hook<void(uintptr_t ai)> KorokHook;
+inline void OnKorok(uintptr_t ai) {
+    if (CurrentRun().active) {
+        const uintptr_t actor = Plausible(ai) ? U64(ai + 8) : 0;
+        const uint32_t hash = Plausible(actor) ? EnemyHooks::impl::MapId(actor) : 0;
+        const int spot = FindKorok(hash);
+        base::Log("Korok: %u is spot %d", hash, spot);
+        if (spot != g_Korok) { g_Korok = spot; PointAll(); }
     }
-};
+    KorokHook.original(ai);
+}
 
 }  // namespace impl
 
@@ -265,15 +265,15 @@ inline void Tick() {
     if (shrine == impl::g_Shrine && trade == impl::g_Trade) return;
     impl::g_Shrine = shrine;
     impl::g_Trade = trade;
-    WIIXL_LOG("Events: shrine %d, statue trade %d", shrine, trade < 0 ? -1 : trade - static_cast<int>(kFirstStatue));
+    base::Log("Events: shrine %d, statue trade %d", shrine, trade < 0 ? -1 : trade - static_cast<int>(kFirstStatue));
     Refresh();
 }
 
 inline void Init() {
     impl::BuildNames();
-    impl::ResCastHook::Install(0x00c8a318, 0);
-    impl::UnrelocateHook::Install(0x00c8a358, 0);
-    impl::KorokHook::Install(0x00430214, 0);
+    impl::ResCastHook.Set(game::ResEventFlowFile_ResCast, impl::OnResCast);
+    impl::UnrelocateHook.Set(game::ResEventFlowFile_Unrelocate, impl::OnUnrelocate);
+    impl::KorokHook.Set(game::HiddenKorokRoot_callHiddenKorokFoundDemo, impl::OnKorok);
 }
 
 #else
@@ -282,4 +282,4 @@ inline void Tick() {}
 inline void Refresh() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::Events
+}  // namespace Rando::Events

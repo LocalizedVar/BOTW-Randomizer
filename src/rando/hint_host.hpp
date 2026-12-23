@@ -12,19 +12,25 @@
 // 0.11.0 to 0.13.0 also had the page in the pause menu, right of System. It worked, but
 // was taken out again on request: a page of its own is simpler.
 #include <cstdint>
-#include <wiixlaunch.hpp>
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
+#include "../base/pad.hpp"
+#include "../base/screen.hpp"
 #include "debug_host.hpp"
 #include "entrance_hooks.hpp"
 #include "hint_menu.hpp"
 #include "title_menu.hpp"
 
-namespace WiiXLaunch::BotW::Rando::HintHost {
+namespace Rando::HintHost {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
 namespace T = TitleMenu::impl;
+using base::pad::Button;
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
 using Chests::impl::Plausible;
@@ -44,7 +50,7 @@ inline bool On() { const Run& r = CurrentRun(); return r.active && Hints::On(r.v
 // ---- the inventory --------------------------------------------------------
 
 inline uintptr_t Pouch() {                     // uking::ui::PauseMenuDataMgr
-    const uintptr_t m = *reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1e18570));
+    const uintptr_t m = *reinterpret_cast<const uintptr_t*>(base::At(game::var_PauseMenuDataMgr));
     return Plausible(m) ? m : 0;
 }
 using Hints::CurrencyItem;
@@ -52,7 +58,7 @@ using Hints::CurrencyItem;
 // The game can only say whether there are at least n.
 inline int Count(const char* item) {
     PlainSafeString name;
-    const uintptr_t pouch = Pouch(), fn = WiiXLaunch::ResolveTarget(0x009727c0);
+    const uintptr_t pouch = Pouch(), fn = base::At(game::PauseMenuDataMgr_checkAddOrRemoveItem);
     if (!item || !pouch || !fn || !MakeString(name, item)) return 0;
     auto atLeast = [&](int n) { return reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*, int, bool)>(fn)(pouch, &name, -n, false); };
     int lo = 0, hi = 1000;
@@ -61,7 +67,7 @@ inline int Count(const char* item) {
 }
 inline bool HasItem(const char* item) {
     PlainSafeString name;
-    const uintptr_t pouch = Pouch(), fn = WiiXLaunch::ResolveTarget(0x009717f8);
+    const uintptr_t pouch = Pouch(), fn = base::At(game::PauseMenuDataMgr_hasItem);
     return pouch && fn && MakeString(name, item) && reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*)>(fn)(pouch, &name);
 }
 
@@ -75,11 +81,11 @@ inline void PayUp() {
     const char* item = CurrencyItem(r.values[Id::HintCurrency]);
     const uint32_t have = static_cast<uint32_t>(Count(item)), take = have < owed ? have : owed;
     PlainSafeString name;
-    const uintptr_t fn = WiiXLaunch::ResolveTarget(0x00a9e458);      // uking::ui::increasePouchNumImpl(name, number)
+    const uintptr_t fn = base::At(game::increasePouchNumImpl);      // uking::ui::increasePouchNumImpl(name, number)
     if (!take || !fn || !MakeString(name, item)) { s_Wait = 60; return; }
     reinterpret_cast<void (*)(const PlainSafeString*, int)>(fn)(&name, -static_cast<int>(take));
     r.hints.paid += take;
-    WIIXL_LOG("Hints: paid %u %s, %u left", take, item, have - take);
+    base::Log("Hints: paid %u %s, %u left", take, item, have - take);
 }
 
 // ---- the star -------------------------------------------------------------
@@ -88,8 +94,8 @@ inline void PayUp() {
 // bit 4 of +0x3c is set; +0x650 the next free one.
 inline uint32_t PlaceStar() {
     constexpr int kStarStamp = 0x1f;           // stamps are 0x1b up: sword, bow, shield, pot, star, ...
-    const uintptr_t map = *reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1e17ef8));
-    const uintptr_t fn = WiiXLaunch::ResolveTarget(0x00965090);      // placeIconByTypeAtPos(type, position)
+    const uintptr_t map = *reinterpret_cast<const uintptr_t*>(base::At(game::var_MapData));
+    const uintptr_t fn = base::At(game::MapAppDataMgr_placeIconByTypeAtPos);      // placeIconByTypeAtPos(type, position)
     if (!Plausible(map) || !fn || !*reinterpret_cast<const uint8_t*>(map + 0x28)) return kStarFailed;
     static float s_Marks[128][3];
     const unsigned n = PosHud::impl::ReadMarkers(s_Marks, 128);
@@ -110,15 +116,14 @@ inline uint32_t PlaceStar() {
     return kStarPlaced;
 }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(FrameHook) {
-    static void Callback(uintptr_t ui) {
-        Orig(ui);
-        if (Load(g_Star) != kStarAsked) return;
-        const uint32_t r = PlaceStar();
-        WIIXL_LOG("Hints: star at %d %d: %u", static_cast<int>(g_StarAt[0]), static_cast<int>(g_StarAt[2]), r);
-        Store(g_Star, r);
-    }
-};
+inline base::Hook<void(uintptr_t ui)> FrameHook;
+inline void OnFrame(uintptr_t ui) {
+    FrameHook.original(ui);
+    if (Load(g_Star) != kStarAsked) return;
+    const uint32_t r = PlaceStar();
+    base::Log("Hints: star at %d %d: %u", static_cast<int>(g_StarAt[0]), static_cast<int>(g_StarAt[2]), r);
+    Store(g_Star, r);
+}
 
 // ---- opening --------------------------------------------------------------
 
@@ -138,7 +143,7 @@ inline void Open() {
     }
     for (unsigned i = 0; i < Hints::kItemHints; ++i)
         if (HasItem(kItemNames[Hints::kItems[i].item])) HintBook::Set(g_World.done, Hints::kFirstItem + i);
-    WIIXL_LOG("Hints: opened, %d to spend", g_World.balance);
+    base::Log("Hints: opened, %d to spend", g_World.balance);
     Store(g_Phase, kAsked);
 }
 
@@ -153,8 +158,8 @@ inline void OnTick(uintptr_t) {
     Sound();
     static bool s_WasDown = true;
     if (!On()) { s_WasDown = true; return; }
-    const bool l = Controller::IsPressed(Button::L), down = l && Controller::IsPressed(Button::DDown);
-    if (l) Controller::HoldButtonCapture(Controller::MaskFor(Button::DDown), 4);     // D-Pad Down whistles
+    const bool l = base::pad::Held(Button::L), down = l && base::pad::Held(Button::Down);
+    if (l) base::pad::Hide(base::pad::Mask(Button::Down), 4);     // D-Pad Down whistles
     const bool pressed = down && !s_WasDown;
     s_WasDown = down;
     if (pressed) Open();
@@ -162,7 +167,7 @@ inline void OnTick(uintptr_t) {
 
 // ---- draw callback --------------------------------------------------------
 
-inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
+inline void OnDraw(base::screen::Size) {
     static uint32_t s_Seq = 0;
     static unsigned s_Stale = 0, s_Release = 0;
     const uint32_t phase = Load(g_Phase);
@@ -170,7 +175,7 @@ inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
         if (!s_Release) return;                // the press that closed it isn't for the game
         const Ui::Pad p = T::ReadPad();
         s_Release = p.a || p.b || p.l || p.r ? s_Release - 1 : 0;
-        if (s_Release) Controller::HoldInputCapture(4);
+        if (s_Release) base::pad::HideAll(4);
         return;
     }
     const uint32_t seq = PosHud::impl::g_TickSeq;
@@ -182,12 +187,12 @@ inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
     }
     if (seq != s_Seq) { s_Seq = seq; s_Stale = 0; } else ++s_Stale;
     if (s_Stale > 60 || g_World.run != &CurrentRun()) {      // loading, the title screen
-        WIIXL_LOG("Hints: closed, the game moved on");
+        base::Log("Hints: closed, the game moved on");
         T::ReleaseScreen();
         Store(g_Phase, kClosed);
         return;
     }
-    Controller::HoldInputCapture(16);
+    base::pad::HideAll(16);
     const uint32_t star = Load(g_Star);
     if (star > kStarAsked) {
         if (star == kStarPlaced) g_Menu.Note("A star now marks it on your map");
@@ -197,7 +202,7 @@ inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
     }
     const uint32_t spent = g_World.run->hints.spent;
     const bool open = g_Menu.Tick(T::ReadPad());
-    if (g_World.run->hints.spent != spent) WIIXL_LOG("Hints: bought one for %u", g_World.run->hints.spent - spent);
+    if (g_World.run->hints.spent != spent) base::Log("Hints: bought one for %u", g_World.run->hints.spent - spent);
     const Ui::Sfx s = g_Menu.TakeSound();
     if (s != Ui::Sfx::None) Store(g_Sound, static_cast<uint32_t>(s));
     float to[3];
@@ -208,20 +213,19 @@ inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
     if (!open) { s_Release = 120; T::ReleaseScreen(); Store(g_Phase, kClosed); return; }
     T::g_Canvas.Begin(&T::g_Fonts);
     g_Menu.Draw(T::g_Canvas);
-    T::Flush(cmd, dst);
+    T::Flush();
 }
 
 }  // namespace impl
 
 inline void Init() {
-    if (!TitleMenu::impl::Is190()) return;     // the instances and offsets above are 1.9.0's
     PosHud::impl::g_OnTick[1] = impl::OnTick;
-    NVN::RegisterDrawCallback(impl::OnDraw);
-    impl::FrameHook::Install(0x00a76424, 0);
+    base::screen::OnFrame(impl::OnDraw);
+    impl::FrameHook.Set(game::Manager_calcFrame, impl::OnFrame);
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::HintHost
+}  // namespace Rando::HintHost

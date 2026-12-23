@@ -7,7 +7,7 @@
 #include "ui_draw.hpp"
 #include "version.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Watermark {
+namespace Rando::Watermark {
 
 inline Str<32> Label() {
     Str<32> s;
@@ -21,28 +21,28 @@ inline void Draw(Ui::Canvas& c) {
     c.Text(c.fonts->body, kRight, kTop, kSize, s.s, {1, 1, 1, 0.75f}, Ui::Align::Right);
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Watermark
+}  // namespace Rando::Watermark
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 #include "title_menu.hpp"
 #endif
 
-namespace WiiXLaunch::BotW::Rando::Watermark {
+namespace Rando::Watermark {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 namespace impl {
-inline void OnDraw(NVN::CommandBuffer* cmd, void* dst, int, int) {
+inline void OnDraw(base::screen::Size) {
     namespace T = TitleMenu::impl;
     if (!T::g_Texture) return;
     T::g_Canvas.Begin(&T::g_Fonts);
     Draw(T::g_Canvas);
     Notice::Draw(T::g_Canvas);
-    T::Flush(cmd, dst);
+    T::Flush();
 }
 }  // namespace impl
-inline void Init() { NVN::RegisterDrawCallback(impl::OnDraw); }
+inline void Init() { base::screen::OnFrame(impl::OnDraw); }
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::Watermark
+}  // namespace Rando::Watermark

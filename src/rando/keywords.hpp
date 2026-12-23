@@ -11,7 +11,7 @@
 #include "settings.hpp"
 #include "version.hpp"
 
-namespace WiiXLaunch::BotW::Rando {
+namespace Rando {
 
 inline constexpr const char* kWords[] = {
     "Link","Zelda","Ganon","Impa","Purah","Robbie","Paya","Sidon",
@@ -89,4 +89,4 @@ inline Phrase RaceCode(const Values& v, uint64_t seed, uint32_t logic = kLogicVe
     return WordsFor(h, 4);
 }
 
-}  // namespace WiiXLaunch::BotW::Rando
+}  // namespace Rando

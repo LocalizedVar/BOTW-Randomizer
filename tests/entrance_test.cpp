@@ -5,8 +5,8 @@
 #include "rando/entrances.hpp"
 #include "rando/run_state.hpp"
 
-using namespace WiiXLaunch::BotW::Rando;
-using namespace WiiXLaunch::BotW::Rando::Entrances;
+using namespace Rando;
+using namespace Rando::Entrances;
 
 static int g_Fails = 0;
 #define CHECK(c) do { if (!(c)) { if (g_Fails++ < 20) printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)

@@ -5,8 +5,8 @@
 #include <initializer_list>
 #include "rando/enemies.hpp"
 
-using namespace WiiXLaunch::BotW::Rando;
-using namespace WiiXLaunch::BotW::Rando::Enemies;
+using namespace Rando;
+using namespace Rando::Enemies;
 
 static int g_Fails = 0;
 #define CHECK(c) do { if (!(c)) { if (g_Fails < 20) printf("FAIL line %d: %s\n", __LINE__, #c); ++g_Fails; } } while (0)

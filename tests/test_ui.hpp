@@ -8,7 +8,7 @@
 #include "rando/ui_widgets.hpp"
 #include "rando/watermark.hpp"
 
-using namespace WiiXLaunch::BotW::Rando;
+using namespace Rando;
 using namespace Ui;
 
 static int g_Fails = 0;

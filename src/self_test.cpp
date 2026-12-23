@@ -89,7 +89,7 @@ void ReadAutopilot() {
 void OnPicture(base::screen::Size size) {
     static unsigned s_Pictures = 0;
     if (++s_Pictures == 1) base::Log("test: first picture, %d x %d", size.width, size.height);
-    if (s_Pictures % 3 == 0) ReadAutopilot();
+    if (s_Pictures % 2 == 0) ReadAutopilot();
 #if SELF_TEST == 1
     Rectangle(0.02f, 0.03f, 0.10f, 0.10f, 0.1f, 0.1f, 0.2f, 0.2f, 1, 0.9f, 0.2f, 1);
     Rectangle(0.13f, 0.03f, 0.20f, 0.30f, 0.5f, 0, 1, 1, 1, 1, 1, 1);

@@ -1,5 +1,5 @@
 #pragma once
-// Cutscene auto-skip and faster text (build with -DWIIXL_SKIP).
+// Cutscene auto-skip and faster text.
 // Configured by the run's settings (settings.hpp, Quality of Life).
 //
 // CUTSCENES - through the game's own skip, so the event still ends the way a
@@ -40,13 +40,17 @@
 //   one page, and it says why the conversation is over.
 #include <atomic>
 #include <cstdint>
-#include <wiixlaunch.hpp>
 #include "settings.hpp"
-#include "../game/controller.hpp"
+#include "../base/game_module.hpp"
+#include "../base/hook.hpp"
+#include "../base/log.hpp"
+#include "../game/addresses.hpp"
+#include "../base/pad.hpp"
+#include "../base/system.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Skip {
+namespace Rando::Skip {
 
-#if WIIXL_SWITCH
+#if SWITCH_BUILD
 
 namespace impl {
 
@@ -74,7 +78,7 @@ inline void AppendHex(char* out, unsigned& o, unsigned cap, unsigned v) {
 
 inline void LogEventStrings(uintptr_t ev, const char* tag, uint32_t state, uint64_t flags) {
     char out[240]; unsigned o = 0; unsigned found = 0;
-    const uint64_t span = ::WiiXLaunch::Backend::ReadableBytes(ev, 0x600);
+    const uint64_t span = base::Readable(ev, 0x600);
     for (uintptr_t off = 0; off + 8 <= span && found < 5; off += 8) {
         const char* inl = reinterpret_cast<const char*>(ev + off);
         unsigned len = 0;
@@ -83,7 +87,7 @@ inline void LogEventStrings(uintptr_t ev, const char* tag, uint32_t state, uint6
             str = inl;
         } else {
             const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + off);
-            if (p >= 0x1000000 && p < 0x8000000000ull && ::WiiXLaunch::Backend::ReadableBytes(p, 64) == 64 &&
+            if (p >= 0x1000000 && p < 0x8000000000ull && base::Readable(p, 64) == 64 &&
                 PrintableRun(reinterpret_cast<const char*>(p), 64, len))
                 str = reinterpret_cast<const char*>(p);
         }
@@ -96,71 +100,58 @@ inline void LogEventStrings(uintptr_t ev, const char* tag, uint32_t state, uint6
         if (str == inl) off += (len & ~7u);  // skip the rest of an inline string
     }
     out[o] = '\0';
-    WIIXL_LOG("Cutscene: %s state %u flags %x:%08x%s", tag, state, static_cast<unsigned>(flags >> 32),
+    base::Log("Cutscene: %s state %u flags %x:%08x%s", tag, state, static_cast<unsigned>(flags >> 32),
               static_cast<unsigned>(flags), out);
 }
 
 // ---- cutscenes ------------------------------------------------------------
 
 inline uint32_t g_EventFrames = 0;             // goes up while an event is running
-WIIXL_HOOK_DEFINE_TRAMPOLINE(HandleEventSkipHook) {
-    static void Callback(void* player) {
-        Orig(player);
-        __atomic_fetch_add(&g_EventFrames, 1u, __ATOMIC_RELAXED);
-        const uintptr_t p = reinterpret_cast<uintptr_t>(player);
-        if (!Plausible(p)) return;
-        uint32_t& state = *reinterpret_cast<uint32_t*>(p + 0x10);
-        const uintptr_t ev = *reinterpret_cast<const uintptr_t*>(p + 8);
-        if (!Plausible(ev)) return;
-        uint64_t& flags = *reinterpret_cast<uint64_t*>(ev + 0x340);
+inline base::Hook<void(void* player)> HandleEventSkipHook;
+inline void OnHandleEventSkip(void* player) {
+    HandleEventSkipHook.original(player);
+    __atomic_fetch_add(&g_EventFrames, 1u, __ATOMIC_RELAXED);
+    const uintptr_t p = reinterpret_cast<uintptr_t>(player);
+    if (!Plausible(p)) return;
+    uint32_t& state = *reinterpret_cast<uint32_t*>(p + 0x10);
+    const uintptr_t ev = *reinterpret_cast<const uintptr_t*>(p + 8);
+    if (!Plausible(ev)) return;
+    uint64_t& flags = *reinterpret_cast<uint64_t*>(ev + 0x340);
 
-        static uintptr_t s_Player = 0, s_Event = 0;
-        static uint32_t s_LastState = 0xFFFFFFFFu;
-        static unsigned s_Skips = 0, s_Logged = 0;
-        if (p != s_Player || ev != s_Event) {
-            s_Player = p; s_Event = ev; s_LastState = state;
-            if (s_Logged++ < 150) LogEventStrings(ev, "start", state, flags);
-        } else if (state != s_LastState) {
-            if (s_Logged++ < 150) WIIXL_LOG("Cutscene: state %u -> %u", s_LastState, state);
-            s_LastState = state;
-        }
-
-        if (Active(Id::Cutscenes) == Val::CutOff) return;
-        if (state != 1 && state != 2 && state != 4) return;
-
-        const uint32_t was = state;
-        state = 3;
-        flags |= (1ull << 37);
-        s_LastState = 3;
-        if (s_Skips++ < 200) WIIXL_LOG("Skip: cutscene auto-skipped (state %u -> 3), #%u", was, s_Skips);
+    static uintptr_t s_Player = 0, s_Event = 0;
+    static uint32_t s_LastState = 0xFFFFFFFFu;
+    static unsigned s_Skips = 0, s_Logged = 0;
+    if (p != s_Player || ev != s_Event) {
+        s_Player = p; s_Event = ev; s_LastState = state;
+        if (s_Logged++ < 150) LogEventStrings(ev, "start", state, flags);
+    } else if (state != s_LastState) {
+        if (s_Logged++ < 150) base::Log("Cutscene: state %u -> %u", s_LastState, state);
+        s_LastState = state;
     }
-};
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(IsForbidSkipHook) {
-    static bool Callback(const void* demoInfo) {
-        const bool forbid = Orig(demoInfo);
-        if (forbid && Active(Id::Cutscenes) == Val::CutExperimental) {
-            WIIXL_LOG("Skip: cutscene marked Forbid made skippable");
-            return false;
-        }
-        return forbid;
+    if (Active(Id::Cutscenes) == Val::CutOff) return;
+    if (state != 1 && state != 2 && state != 4) return;
+
+    const uint32_t was = state;
+    state = 3;
+    flags |= (1ull << 37);
+    s_LastState = 3;
+    if (s_Skips++ < 200) base::Log("Skip: cutscene auto-skipped (state %u -> 3), #%u", was, s_Skips);
+}
+
+inline base::Hook<bool(const void* demoInfo)> IsForbidSkipHook;
+inline bool OnIsForbidSkip(const void* demoInfo) {
+    const bool forbid = IsForbidSkipHook.original(demoInfo);
+    if (forbid && Active(Id::Cutscenes) == Val::CutExperimental) {
+        base::Log("Skip: cutscene marked Forbid made skippable");
+        return false;
     }
-};
+    return forbid;
+}
 
 // ---- text -----------------------------------------------------------------
 
-struct DialogLayout { uint32_t state, choices; };
-
-inline const DialogLayout* Layout() {
-    static constexpr DialogLayout k150{0x350, 0x300};
-    static constexpr DialogLayout k190{0x368, 0x318};
-    if (WiiXLaunch::Port::IsReferenceBuild()) return &k150;
-    const char* n = WiiXLaunch::GameVersion::Name();
-    if (n && __builtin_strcmp(n, "1.9.0") == 0) return &k190;
-    return nullptr;
-}
-
-constexpr uint64_t kButtonA = 1ull << 0;
+constexpr uint32_t kStateAt = 0x368, kChoicesAt = 0x318;      // in the dialog; 1.5.0: 0x350, 0x300
 constexpr uint32_t kTyping = 1, kWaiting = 2;
 constexpr unsigned kPressEvery = 10;    // frames between presses in one state
 constexpr unsigned kMaxPresses = 3;     // per state; then wait for it to change
@@ -168,61 +159,52 @@ constexpr unsigned kReadFrames = 90;    // of a page that is to be read (30 a se
 
 inline std::atomic<bool> g_Read{false};
 
-inline void Press() {
-    ::WiiXLaunch::BotW::impl::g_InjectButtons = kButtonA;
-    ::WiiXLaunch::BotW::impl::g_InjectTtl = 8;  // backstop in polls, if we stop running
-}
-inline void Release() {
-    ::WiiXLaunch::BotW::impl::g_InjectTtl = 0;
-    ::WiiXLaunch::BotW::impl::g_InjectButtons = 0;
-}
+inline void Press() { base::pad::Press(base::pad::Mask(base::pad::Button::A), 8); }     // 8 polls, should we stop running
+inline void Release() { base::pad::StopPressing(); }
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(LetterAnimUpdateHook) {
-    static void Callback(void* anim, float dt) {
-        if (Active(Id::InstantText)) {
-            const uintptr_t a = reinterpret_cast<uintptr_t>(anim);
-            if (*reinterpret_cast<const uint8_t*>(a + 0x5e)) *reinterpret_cast<uint8_t*>(a + 0x60) = 2;
-        }
-        Orig(anim, dt);
+inline base::Hook<void(void* anim, float dt)> LetterAnimUpdateHook;
+inline void OnLetterAnimUpdate(void* anim, float dt) {
+    if (Active(Id::InstantText)) {
+        const uintptr_t a = reinterpret_cast<uintptr_t>(anim);
+        if (*reinterpret_cast<const uint8_t*>(a + 0x5e)) *reinterpret_cast<uint8_t*>(a + 0x60) = 2;
     }
-};
+    LetterAnimUpdateHook.original(anim, dt);
+}
 
-WIIXL_HOOK_DEFINE_TRAMPOLINE(MessageDialogUpdateHook) {
-    static void Callback(void* dialog) {
-        Orig(dialog);
-        static unsigned s_ReleaseIn = 0;
-        if (s_ReleaseIn && --s_ReleaseIn == 0) Release();  // a press lasts 2 frames
+inline base::Hook<void(void* dialog)> MessageDialogUpdateHook;
+inline void OnMessageDialogUpdate(void* dialog) {
+    MessageDialogUpdateHook.original(dialog);
+    static unsigned s_ReleaseIn = 0;
+    if (s_ReleaseIn && --s_ReleaseIn == 0) Release();  // a press lasts 2 frames
 
-        const DialogLayout* L = Layout();
-        const uintptr_t d = reinterpret_cast<uintptr_t>(dialog);
-        if (!L || !Plausible(d)) return;
+    const uintptr_t d = reinterpret_cast<uintptr_t>(dialog);
+    if (!Plausible(d)) return;
 
-        const uint32_t state = *reinterpret_cast<const uint32_t*>(d + L->state);
-        const uintptr_t cp = *reinterpret_cast<const uintptr_t*>(d + L->choices);
-        const unsigned choices = Plausible(cp) ? *reinterpret_cast<const uint8_t*>(cp + 0x61) : 0xFFu;
+    const uint32_t state = *reinterpret_cast<const uint32_t*>(d + kStateAt);
+    const uintptr_t cp = *reinterpret_cast<const uintptr_t*>(d + kChoicesAt);
+    const unsigned choices = Plausible(cp) ? *reinterpret_cast<const uint8_t*>(cp + 0x61) : 0xFFu;
 
-        static uintptr_t s_Dialog = 0;
-        static uint32_t s_State = 0xFFFFFFFFu;
-        static unsigned s_Frames = 0, s_Presses = 0, s_Logged = 0, s_LastPress = 0;
-        if (d != s_Dialog || state != s_State) {
-            if (s_Logged++ < 300)
-                WIIXL_LOG("Talk: state %u -> %u (choices %u, after %u frames, %u press(es))",
-                          s_State, state, choices, s_Frames, s_Presses);
-            if (d == s_Dialog && s_State == kWaiting) g_Read.store(false, std::memory_order_relaxed);
-            s_Dialog = d; s_State = state; s_Frames = 0; s_Presses = 0;
-        } else if (s_Frames < 100000) {
-            ++s_Frames;
-        }
-
-        if (!Active(Id::TextAdvance) || choices != 0 || s_ReleaseIn) return;
-        if (s_Presses >= kMaxPresses || state != kWaiting) return;
-        if (s_Frames < kReadFrames && g_Read.load(std::memory_order_relaxed)) return;
-        if (s_Presses && s_Frames - s_LastPress < kPressEvery) return;
-        ++s_Presses; s_LastPress = s_Frames;
-        Press();
-        s_ReleaseIn = 2;
+    static uintptr_t s_Dialog = 0;
+    static uint32_t s_State = 0xFFFFFFFFu;
+    static unsigned s_Frames = 0, s_Presses = 0, s_Logged = 0, s_LastPress = 0;
+    if (d != s_Dialog || state != s_State) {
+        if (s_Logged++ < 300)
+            base::Log("Talk: state %u -> %u (choices %u, after %u frames, %u press(es))",
+                      s_State, state, choices, s_Frames, s_Presses);
+        if (d == s_Dialog && s_State == kWaiting) g_Read.store(false, std::memory_order_relaxed);
+        s_Dialog = d; s_State = state; s_Frames = 0; s_Presses = 0;
+    } else if (s_Frames < 100000) {
+        ++s_Frames;
     }
-};
+
+    if (!Active(Id::TextAdvance) || choices != 0 || s_ReleaseIn) return;
+    if (s_Presses >= kMaxPresses || state != kWaiting) return;
+    if (s_Frames < kReadFrames && g_Read.load(std::memory_order_relaxed)) return;
+    if (s_Presses && s_Frames - s_LastPress < kPressEvery) return;
+    ++s_Presses; s_LastPress = s_Frames;
+    Press();
+    s_ReleaseIn = 2;
+}
 
 }  // namespace impl
 
@@ -230,15 +212,14 @@ WIIXL_HOOK_DEFINE_TRAMPOLINE(MessageDialogUpdateHook) {
 inline void LetRead() { impl::g_Read.store(true, std::memory_order_relaxed); }
 
 inline void Init() {
-    Controller::Init();
-    impl::HandleEventSkipHook::Install(0x008ade40, 0);
-    impl::IsForbidSkipHook::Install(0x00da5d08, 0);
-    impl::LetterAnimUpdateHook::Install(0x00bd94d4, 0);
-    impl::MessageDialogUpdateHook::Install(0x010b3920, 0);
+    impl::HandleEventSkipHook.Set(game::EventPlayer_handleEventSkip, impl::OnHandleEventSkip);
+    impl::IsForbidSkipHook.Set(game::DemoInfo_isForbidSkip, impl::OnIsForbidSkip);
+    impl::LetterAnimUpdateHook.Set(game::LetterAnimControl_Update, impl::OnLetterAnimUpdate);
+    impl::MessageDialogUpdateHook.Set(game::ScreenMessageDialog_onUpdate, impl::OnMessageDialogUpdate);
 }
 
 #else
 inline void Init() {}
 #endif
 
-}  // namespace WiiXLaunch::BotW::Rando::Skip
+}  // namespace Rando::Skip

@@ -125,7 +125,7 @@ def main():
          '// Do not edit by hand.',
          '#include <cstdint>',
          '',
-         'namespace WiiXLaunch::BotW::Rando::ChestTable {',
+         'namespace Rando::ChestTable {',
          '',
          'enum : uint16_t { kFixed = 1, kParaglider = 2, kShrine = 4, kBeast = 8, kBreakable = 16, kAbility = 32, kFirst = 64, kWarm = 128, kNeedsArmor = 256,',
          '                 kDlc = 512, kMaster = 1024, kTrial = 2048 };',
@@ -154,7 +154,7 @@ def main():
     for h, it, fl, c in rows:
         x, y, z = c['pos']
         L.append(f'    {{ {h}u, {it}, {fl}, {int(c["unit"][7:10]) if fl & 4 else 255} }},  // {c["unit"]} ({x:.0f},{y:.0f},{z:.0f}) {c["drop_actor"]}')
-    L += ['};', '', '}  // namespace WiiXLaunch::BotW::Rando::ChestTable', '']
+    L += ['};', '', '}  // namespace Rando::ChestTable', '']
     open(dst, 'w', newline='\n').write('\n'.join(L))
     print(f'{len(rows)} chests, {len(items)} item names, '
           f'{sum(1 for r in rows if r[2] & 1)} fixed, {sum(1 for r in rows if r[2] & 2)} Paraglider-eligible, '

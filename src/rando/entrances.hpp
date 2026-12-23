@@ -22,7 +22,7 @@
 #include "entrance_table.hpp"
 #include "placement.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Entrances {
+namespace Rando::Entrances {
 
 inline constexpr unsigned kGateCount = kMonkCount + kBeastCount;
 static_assert(sizeof(EntranceTable::kSquare) / sizeof(EntranceTable::kSquare[0]) == kGateCount);
@@ -105,4 +105,4 @@ inline Str<40> OutsideSpot(unsigned n, bool onLift) {
     return s.Add(onLift ? Numbered("CDungeon", n, "_1").s : Numbered("StartPos_CDungeon", n).s);
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Entrances
+}  // namespace Rando::Entrances

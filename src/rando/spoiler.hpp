@@ -22,7 +22,7 @@
 #include "stats.hpp"
 #include "ui_font.hpp"
 
-namespace WiiXLaunch::BotW::Rando::Spoiler {
+namespace Rando::Spoiler {
 
 using Ui::impl::View;
 
@@ -496,4 +496,4 @@ inline Str<128> FileName(const Run& run) {
     return s;
 }
 
-}  // namespace WiiXLaunch::BotW::Rando::Spoiler
+}  // namespace Rando::Spoiler
