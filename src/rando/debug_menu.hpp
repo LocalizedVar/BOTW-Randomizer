@@ -1,9 +1,10 @@
 #pragma once
 // The debug menu: find any item of this run and warp to it, set Link's
-// position, jump to map pins. Opened with D-Pad Up + A while playing.
+// position, jump to map pins, put items and abilities straight into the inventory.
+// Opened with D-Pad Up + A while playing.
 //
 // No game access here, like menu.hpp: debug_host.hpp feeds it the controller
-// and Link's position and carries out its warps; tests drives the
+// and Link's position and carries out its warps and orders; tests drives the
 // same code on a PC.
 //
 // WHERE A WARP CAN GO. Moving Link only works inside the map he is on. Shrines
@@ -24,7 +25,17 @@ struct DebugWorld {                 // the moment the menu opens
     float pins[64][3];
     unsigned pinCount;
     unsigned cleared;               // Divine Beasts, one bit each
+    bool have[kItemCount];          // of what there is only one of (OnlyOne): Link has it
 };
+
+// Nobody needs a second one of these.
+inline constexpr bool OnlyOne(unsigned item) {
+    if (IsAbility(item) || IsSoul(item) || IsBoost(item) || item == kParagliderItem) return true;
+    for (unsigned b = 0; b < kBeastCount; ++b) if (item == kSpecials[3 + b]) return true;
+    return false;
+}
+// What the player wants in his inventory: each of these, so many times.
+struct Order { const char* name[kAbilityCount]; unsigned names, times; };
 
 // The overworld's map for a position, as the game names them: kilometer squares,
 // A to J from west to east, 1 to 8 from north to south.
@@ -44,6 +55,7 @@ public:
         m_Gates = Entrances::Build(m_W.run->values, m_W.run->seed);
         BuildItems();
         SortPins();
+        BuildGifts();
         m_Level = 0;
         if (!m_Opened) { m_Opened = true; UsePosition(); }
     }
@@ -67,14 +79,18 @@ public:
         if (p.b) {
             Play(Sfx::Cancel);
             if (m_Tab == kFind && m_Level) { m_Level = 0; return true; }
+            if (m_Tab == kGive && m_GiftSearch.n) { m_GiftSearch.Clear(); m_GiftCur = m_GiftTop = 0; FilterGifts(); return true; }
             return false;
         }
         if (m_Tab == kFind) return m_Level ? PlacePage(p) : ItemPage(p);
-        return m_Tab == kPosition ? PositionPage(p) : PinPage(p);
+        return m_Tab == kPosition ? PositionPage(p) : m_Tab == kPins ? PinPage(p) : GivePage(p);
     }
 
     unsigned PlaceCountForTest() const { return m_PlaceCount; }
     unsigned ItemCountForTest() const { return m_ItemCount; }
+    unsigned GiftCountForTest() const { return m_GiftCount; }
+    const char* GiftForTest(unsigned i) const { return m_Gift[m_Gifts[i]].actor; }
+    const char* GiftNameForTest(unsigned i) const { return m_Gift[m_Gifts[i]].name.s; }
 
     // The warp the player just asked for, once.
     bool TakeWarp(float (&to)[3]) {
@@ -84,21 +100,40 @@ public:
         return true;
     }
 
+    // What the player just asked for, once. Given() has to answer it.
+    bool TakeOrder(Order& to) {
+        if (!m_Ask) return false;
+        m_Ask = false;
+        to = m_Order;
+        return true;
+    }
+    // So many things of the order were given; `why`: what stopped it there. `have`: as in DebugWorld, now.
+    void Given(unsigned count, const char* why, const bool (&have)[kItemCount]) {
+        for (unsigned i = 0; i < kItemCount; ++i) m_W.have[i] = have[i];
+        if (!m_Waiting) return;                 // asked for before the menu was closed and opened again
+        m_Waiting = false;
+        Str<64> t;
+        if (count >= m_Order.names * m_Order.times) { Note(t.Add("Got ").Add(m_OrderText.s).s); return; }
+        if (count) t.Add("Got ").Num(count).Add(". ");
+        Note(t.Add(why).s, true);
+    }
+
     void Draw(Canvas& c) {
         const float open = m_Age < 8 ? static_cast<float>(m_Age) / 8.0f : 1.0f;
         c.RectV(0, 0, 1280, 720, {0.01f, 0.03f, 0.04f, 0.74f * open}, {0.0f, 0.0f, 0.0f, 0.84f * open});
-        static const char* const kNames[kTabs] = {"Find Items", "Position", "Map Pins"};
+        static const char* const kNames[kTabs] = {"Find Items", "Position", "Map Pins", "Give Items"};
         Header(c, "Debug Menu", "SHEIKAH SLATE", kNames, kTabs, m_Tab);
         if (m_Tab == kFind) { if (m_Level) DrawPlaces(c); else DrawItems(c); }
         else if (m_Tab == kPosition) DrawPosition(c);
-        else DrawPins(c);
+        else if (m_Tab == kPins) DrawPins(c);
+        else DrawGifts(c);
         DrawFooter(c);
         if (m_Typing != Typing::None) DrawKeys(c);
     }
 
 private:
-    enum : unsigned { kFind, kPosition, kPins, kTabs };
-    enum class Typing : uint8_t { None, Search, Number };
+    enum : unsigned { kFind, kPosition, kPins, kGive, kTabs };
+    enum class Typing : uint8_t { None, Search, GiftSearch, Number };
     enum { kGo = 3, kUseCurrent, kGoBack, kPositionRows };
     static constexpr unsigned kMaxPins = 64;
     // Places: rows of ChestPlaces::kRows, then spots (placement.hpp), then the
@@ -108,6 +143,10 @@ private:
     // Items: kItemNames, then the things that never lie in a chest.
     static constexpr unsigned kAllItems = kItemCount + Loose::kThingCount;
     static_assert(ChestPlaces::kRowCount == kChestCount);
+    // Groups of Give Items.
+    enum Group : uint8_t { kAbilities, kSpecial, kWeapons, kBows, kShields, kArmor, kStuff, kGroups };
+    static constexpr const char* kGroupNames[kGroups] = {"Link's Abilities", "Special Items", "Weapons", "Bows and Arrows", "Shields", "Armor", "Food and Materials"};
+    static constexpr unsigned kMaxGifts = kAllItems + GearTable::kRowCount + 8, kMany = 10;
 
     // ---- the world --------------------------------------------------------
 
@@ -157,6 +196,7 @@ private:
             return s.Add(Plain([&](Spoiler::Text& t) { Spoiler::LoosePlace(t, *m_W.names, Lying(place)); }).s).Add(place < kFirstWild ? ", loose" : ", growing");
         const unsigned i = place - kChestCount;
         if (MonkShrine(i) >= 0) return s.Add("Monk, ").Add(ShrineName(static_cast<unsigned>(MonkShrine(i))).s);
+        if (IsQuest(i)) return s.Add("Quest: ").Add(QuestTable::kQuests[i - kFirstQuest].title);
         if (i < kFirstChampion) return s.Add("Goddess Statue, trade ").Num(i - kFirstStatue + 1);
         if (i < kFirstHeart) return s.Add(kChampions[i - kFirstChampion]).Add("'s gift");
         if (i >= kFirstKorok) return s.Add("Korok near ").Add(Plain([&](Spoiler::Text& t) { Spoiler::Landmark(t, *m_W.names, KorokTable::kKoroks[i - kFirstKorok].place); }).s);
@@ -266,7 +306,99 @@ private:
         m_PinCur = m_PinTop = 0;
     }
 
+    // ---- gifts ------------------------------------------------------------
+
+    struct Gift { const char* actor; Str<48> name; uint16_t item; Group group; };     // item: in kItemNames, or kNoItem
+
+    void AddGift(Group group, const char* actor, unsigned item, const char* name) {
+        if (m_GiftAll == kMaxGifts) return;
+        Gift& g = m_Gift[m_GiftAll++];
+        g.actor = actor; g.name.Clear().Add(name); g.item = static_cast<uint16_t>(item); g.group = group;
+    }
+    // After BuildItems, which names everything. Left out: small keys and what only a quest may give (Thunder
+    // Helm, maracas), horse gear, bundles of arrows (the inventory only knows single ones).
+    void BuildGifts() {
+        // Copies for scenes and tests, which lack the tag CanGetPouch: the inventory won't take them. Then two
+        // more Master Swords, and the Snow Boots that are only lent to him.
+        static constexpr const char* kNotReal[] = {"Weapon_Sword_056", "Weapon_Sword_071", "Weapon_Sword_072", "Weapon_Sword_500", "Weapon_Sword_501",
+                                                   "Weapon_Spear_080", "Weapon_Bow_080", "Weapon_Sword_080", "Weapon_Sword_081", "Armor_140_Lower"};
+        static constexpr const char* kArrowNames[][2] = {{"NormalArrow", "Arrow"}, {"FireArrow", "Fire Arrow"}, {"IceArrow", "Ice Arrow"},
+                                                         {"ElectricArrow", "Shock Arrow"}, {"BombArrow_A", "Bomb Arrow"}, {"AncientArrow", "Ancient Arrow"}};
+        static constexpr uint16_t kSpecialOrder[] = {kParagliderItem, kOrbItem, kHeartItem, kStaminaItem, kSeedItem, kHintItem, kFirstSlot, kFirstSlot + 1, kFirstSlot + 2,
+                                                     kSpecials[3], kSpecials[4], kSpecials[5], kSpecials[6], kBoosts[0], kBoosts[1], kBoosts[2], kBoosts[3],
+                                                     kFirstSoul, kFirstSoul + 1, kFirstSoul + 2, kFirstSoul + 3};
+        const Run& run = *m_W.run;
+        const Spoiler::Names& names = *m_W.names;
+        m_GiftAll = 0; m_Ask = m_Waiting = false;
+        for (unsigned a = 0; a < kAbilityCount; ++a)           // the others he can do anyway
+            if (IsAbilityIn(run.values[Id::LinkAbilities], static_cast<Ability>(a), run.logic)) AddGift(kAbilities, kItemNames[kFirstAbility + a], kFirstAbility + a, m_Name[kFirstAbility + a].s);
+        for (uint16_t i : kSpecialOrder) if (i != kHintItem || run.values[Id::HintCurrency] == Val::HintsShards) AddGift(kSpecial, kItemNames[i], i, m_Name[i].s);
+        for (unsigned i = 0; i < kItemCount; ++i) if (StartsWith(kItemNames[i], "PutRupee_")) AddGift(kSpecial, kItemNames[i], i, m_Name[i].s);
+        const unsigned sorted = m_GiftAll;                     // up to here in this order
+        AddGift(kWeapons, "Weapon_Sword_502", ItemNamed("Weapon_Sword_502"), m_Name[ItemNamed("Weapon_Sword_502")].s);
+        for (const auto& a : kArrowNames) AddGift(kBows, a[0], kNoItem, a[1]);
+        for (unsigned r = 0; r < GearTable::kRowCount; ++r) {
+            const GearTable::Row& row = GearTable::kRows[r];
+            bool real = !row.level && (names.ok ? names.stats[r].n > 0 : !StartsWith(row.name, "Armor_Default"));
+            for (const char* n : kNotReal) real &= !Eq(row.name, n);
+            if (!real || Eq(row.name + Len(row.name) - 2, "_B")) continue;                     // _B: a hood, worn down
+            const Group group = row.kind <= GearTable::Spear ? kWeapons : row.kind == GearTable::Bow ? kBows : row.kind == GearTable::Shield ? kShields : kArmor;
+            AddGift(group, row.name, kNoItem, Plain([&](Spoiler::Text& t) { if (names.stats[r].n) t.Game(names.stats[r]); else t.Add(row.name); }).s);
+        }
+        for (unsigned i = 0; i < kItemCount; ++i) if (StartsWith(kItemNames[i], "Item_")) AddGift(kStuff, kItemNames[i], i, m_Name[i].s);
+        for (unsigned t = 0; t < Loose::kThingCount; ++t)
+            if (m_ThingItem[t] == kItemCount + t && StartsWith(Loose::ThingName(t), "Item_")) AddGift(kStuff, Loose::ThingName(t), kNoItem, m_Name[kItemCount + t].s);
+        for (unsigned i = 0; i < m_GiftAll; ++i) m_GiftOrder[i] = static_cast<uint16_t>(i);
+        Sort(m_GiftOrder + sorted, m_GiftAll - sorted, [&](uint16_t a, uint16_t b) {
+            if (m_Gift[a].group != m_Gift[b].group) return m_Gift[a].group < m_Gift[b].group;
+            const int d = Compare(m_Gift[a].name.s, m_Gift[b].name.s);
+            return d ? d < 0 : a < b;
+        });
+        FilterGifts();
+    }
+    void FilterGifts() {                // a search looks through all groups
+        m_GiftCount = 0;
+        for (unsigned i = 0; i < m_GiftAll; ++i) {
+            const Gift& g = m_Gift[m_GiftOrder[i]];
+            if (m_GiftSearch.n ? Contains(g.name.s, m_GiftSearch.s) : g.group == m_Group) m_Gifts[m_GiftCount++] = m_GiftOrder[i];
+        }
+        if (m_GiftCur >= static_cast<int>(m_GiftCount)) m_GiftCur = m_GiftTop = 0;
+    }
+    bool Owned(const Gift& g) const { return g.item < kItemCount && OnlyOne(g.item) && m_W.have[g.item]; }
+    static bool Stacks(const Gift& g) {
+        return g.group == kStuff || (g.group == kBows && !StartsWith(g.actor, "Weapon_")) || (g.group == kSpecial && !OnlyOne(g.item));
+    }
+
     // ---- pages ------------------------------------------------------------
+
+    bool GivePage(const Pad& p) {
+        MoveCursor(p, m_GiftCur, m_GiftTop, static_cast<int>(m_GiftCount));
+        if ((p.left || p.right) && !m_GiftSearch.n) {
+            m_Group = static_cast<uint8_t>((m_Group + (p.right ? 1 : kGroups - 1)) % kGroups);
+            m_GiftCur = m_GiftTop = 0;
+            FilterGifts(); Play(Sfx::Page);
+            return true;
+        }
+        if (p.y) { m_Typing = Typing::GiftSearch; OpenKeys("Find an item", m_GiftSearch.s, 16, false); return true; }
+        if ((!p.a && !p.x) || !m_GiftCount || m_Waiting) return true;
+        const Gift& g = m_Gift[m_Gifts[m_GiftCur]];
+        m_Order.names = 0; m_Order.times = 1;
+        m_OrderText.Clear().Add(g.name.s);
+        if (p.x && g.group == kAbilities) {
+            for (unsigned i = 0; i < m_GiftAll; ++i)
+                if (m_Gift[i].group == kAbilities && !Owned(m_Gift[i])) m_Order.name[m_Order.names++] = m_Gift[i].actor;
+            if (!m_Order.names) { Refuse("You already have all of them"); return true; }
+            m_OrderText.Clear().Add("all of Link's abilities");
+        } else {
+            if (p.x && !Stacks(g)) return true;
+            if (Owned(g)) { Refuse("You already have it"); return true; }
+            m_Order.name[m_Order.names++] = g.actor;
+            if (p.x) { m_Order.times = kMany; m_OrderText.Add(" x").Num(kMany); }
+        }
+        m_Ask = m_Waiting = true;
+        Play(Sfx::Decide);
+        return true;
+    }
 
     void AskWarp(const float (&to)[3]) {
         m_Back = true; m_BackMap = m_W.map;
@@ -352,6 +484,10 @@ private:
             m_Search.Clear().Add(m_Field.s);
             m_ItemCur = m_ItemTop = 0;
             Filter();
+        } else if (m_Typing == Typing::GiftSearch) {
+            m_GiftSearch.Clear().Add(m_Field.s);
+            m_GiftCur = m_GiftTop = 0;
+            FilterGifts();
         } else {
             float v;
             if (!Number(m_Field.s, v)) { Refuse("Type a number, like -1032.5"); return; }
@@ -496,15 +632,52 @@ private:
                   m_W.pinCount ? "Nearest first. Press A to warp." : "You have no pins or stamps. Place one on the map, then open this menu again.", Pal::kDim);
     }
 
+    void DrawGifts(Canvas& c) {
+        const Font& f = c.fonts->body;
+        SectionTitle(c, "Put anything straight into your inventory. Left and Right change the group.");
+        Str<64> t;
+        if (m_GiftSearch.n) t.Add("Search:  ").Add(m_GiftSearch.s); else t.Add("<    ").Add(kGroupNames[m_Group]).Add("    >");
+        c.Text(f, 640, 179, 25, t.s, Pal::kGold, Align::Center);
+        if (!m_GiftCount) {
+            c.Text(f, 380, kTop + 20, 27, m_GiftSearch.n ? "Nothing by that name" : "Nothing to give", Pal::kDim, Align::Center);
+            const float y = Side(c, "Give Items");
+            if (!m_GiftSearch.n) c.Wrapped(f, 764, y, 23, 422, 29, "None of Link's abilities is an item in this run. He can do everything.", Pal::kDim);
+            return;
+        }
+        for (int i = m_GiftTop; i < static_cast<int>(m_GiftCount) && i < m_GiftTop + kVisible; ++i) {
+            const Gift& g = m_Gift[m_Gifts[i]];
+            ListRow(c, i - m_GiftTop, i == m_GiftCur, g.name.s, Owned(g) ? "Have" : g.group == kAbilities ? "Missing" : "");
+        }
+        ScrollBar(c, 704, static_cast<int>(m_GiftCount), m_GiftTop);
+        const Gift& g = m_Gift[m_Gifts[m_GiftCur]];
+        float y = Side(c, g.name.s);
+        y = Fact(c, y, "Group", kGroupNames[g.group]);
+        Str<200> about;
+        if (g.item < kItemCount && IsOwn(g.item)) for (const char16_t* d = Own(g.item).desc; *d; ++d) about.Ch(*d == '\n' ? ' ' : static_cast<char>(*d));
+        else if (g.group == kWeapons || g.group == kShields || (g.group == kBows && !Stacks(g))) about.Add("Needs a free place in the inventory.");
+        else if (g.group == kArmor) about.Add("Not upgraded yet.");
+        else if (g.item == kHeartItem) about.Add("One more heart, up to 30.");
+        else if (g.item == kStaminaItem) about.Add("A fifth of a stamina wheel, up to three wheels.");
+        if (about.n) c.Wrapped(f, 764, y + 4, 23, 422, 29, about.s, Pal::kText);
+        c.Wrapped(f, 764, kTop + 290, 22, 422, 28, "It comes without a scene. Chests and rewards stay as they are, so you can find it a second time.", Pal::kDim);
+    }
+
     void DrawFooter(Canvas& c) {
         H h[5] = {}; int n = 0;
         if (m_Typing == Typing::None) {
             if (m_Tab == kFind && !m_Level) {
                 h[n++] = {Icon::A, "Places"}; h[n++] = {Icon::Y, "Search"};
                 if (m_Search.n) h[n++] = {Icon::X, "Show All"};
+            } else if (m_Tab == kGive) {
+                if (m_GiftCount) {
+                    const Gift& g = m_Gift[m_Gifts[m_GiftCur]];
+                    h[n++] = {Icon::A, "Give"};
+                    if (g.group == kAbilities) h[n++] = {Icon::X, "Give All"}; else if (Stacks(g)) h[n++] = {Icon::X, "Give 10"};
+                }
+                h[n++] = {Icon::Y, "Search"};
             } else if (m_Tab == kPosition) h[n++] = {Icon::A, m_PosCur < 3 ? "Type" : "Select"};
             else h[n++] = {Icon::A, "Warp"};
-            h[n++] = {Icon::B, m_Tab == kFind && m_Level ? "Back" : "Close"};
+            h[n++] = {Icon::B, (m_Tab == kFind && m_Level) || (m_Tab == kGive && m_GiftSearch.n) ? "Back" : "Close"};
         }
         Footer(c, h, n);
     }
@@ -524,6 +697,15 @@ private:
     uint8_t m_Pin[kMaxPins] = {};
     uint16_t m_At[kPlaces] = {};             // ItemAt, as of the last Open
     Found m_Found[kPlaces] = {};
+    Gift m_Gift[kMaxGifts] = {};
+    uint16_t m_GiftOrder[kMaxGifts] = {}, m_Gifts[kMaxGifts] = {};      // all of them sorted; those on the page
+    unsigned m_GiftAll = 0, m_GiftCount = 0;
+    int m_GiftCur = 0, m_GiftTop = 0;
+    uint8_t m_Group = kAbilities;
+    Str<24> m_GiftSearch;
+    Order m_Order = {};
+    Str<64> m_OrderText;
+    bool m_Ask = false, m_Waiting = false;      // for the game to take the order; for its answer
 };
 
 }  // namespace Rando::Ui

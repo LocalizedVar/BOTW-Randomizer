@@ -61,7 +61,7 @@ inline void ParsePresets(const char* text, unsigned size, PresetList& out) {
     out.count = 0; out.hasLast = false; out.last = VanillaValues();
     Values* cur = nullptr;
     SettingsReader read;
-    auto finish = [&]() { if (cur) *cur = read.Done(); cur = nullptr; read = SettingsReader(); };
+    auto finish = [&]() { if (cur) { *cur = read.Done(); Retire(*cur); } cur = nullptr; read = SettingsReader(); };
     unsigned i = 0;
     while (i < size && text[i]) {
         unsigned b = i;

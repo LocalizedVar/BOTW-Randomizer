@@ -120,8 +120,8 @@ inline void SetStatus(const char* msg) {
     g_StatusFrames = 150;
 }
 
-// The in-game menus' share of the frame: debug_host.hpp, hint_host.hpp, abilities.hpp, win.hpp.
-inline void (*g_OnTick[4])(uintptr_t player) = {};
+// The in-game menus' share of the frame: debug_host.hpp, hint_host.hpp, abilities.hpp, win.hpp, tracker_host.hpp, welcome_host.hpp.
+inline void (*g_OnTick[8])(uintptr_t player) = {};
 
 inline void Tick(uintptr_t p) {
     const float x = *reinterpret_cast<const float*>(p + 0x3a4);

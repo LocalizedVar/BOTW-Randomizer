@@ -22,8 +22,8 @@
 // Magnesis, which takes whatever is asked of Link at the entrance that leads to it, and so on.
 // They never move, so they are only steps on the way: NeedsTable::kFirstRune.
 //
-// What was in the chest is dropped if it is something common. Gear and special items
-// take the place of something common in another chest.
+// What was in the chest is dropped if there is plenty of it. Anything else takes the place of
+// something in another chest that nobody misses (CommonChest).
 //
 // No game access here; datagen/shuffle.py mirrors it, see placement.hpp.
 #include <cstdint>
@@ -62,13 +62,7 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
     const Entrances::Map doors = Entrances::Build(vals, seed);
     const Ability hit = PlateauHit(vals, seed);
     uint32_t takes[kAbilityCount] = {};        // of those placed: what it takes to get there
-    auto pick = [&](auto&& fits) {
-        unsigned n = 0;
-        for (unsigned i = 0; i < kChestCount; ++i) n += fits(i);
-        unsigned k = n ? rng.Below(n) : 0;
-        for (unsigned i = 0; n && i < kChestCount; ++i) if (fits(i) && k-- == 0) return static_cast<int>(i);
-        return -1;
-    };
+    auto pick = [&](auto&& fits) { return AnyChest(rng, fits); };
     auto all = [&](uint32_t need) {            // with what that takes, and so on
         for (uint32_t was = 0; was != need;) {
             was = need;
@@ -94,9 +88,8 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
         takes[static_cast<unsigned>(a)] = ChestNeeds(static_cast<unsigned>(at), doors, hit);
         const uint16_t was = out.item[at];
         out.item[at] = AbilityItem(a);
-        if (!IsSpecial(was) && !IsGear(was)) return;
-        const int to = pick([&](unsigned i) { return ChestTakesSpecials(kChests[i]) && !(kChests[i].flags & kDlc) && IsCommon(out.item[i]); });
-        if (to >= 0) out.item[to] = was;
+        if (IsPlenty(was)) return;
+        if (const int to = CommonChest(rng, out); to >= 0) out.item[to] = was;
     };
     // First those with the fewest chests to choose from.
     const Ability first[] = {Ability::Climb, Ability::Eat, Ability::Talk, hit};
@@ -113,8 +106,11 @@ inline void Generate(const Values& vals, uint64_t seed, Placement& out) {
     ShuffleGroup(vals, seed, kMaster, "chests/master", out);
     ShuffleGroup(vals, seed, kTrial, "chests/trial", out);
     FreeChampionAbilities(vals, seed, out);
+    SpreadHearts(vals, seed, out);
+    AddSlots(vals, seed, out);
     PlaceAbilities(vals, seed, out);
-    AddHintItems(vals, seed, out);
+    PlaceMasterSword(vals, seed, out);
+    AddWeapons(vals, seed, out);
 }
 
 }  // namespace Rando

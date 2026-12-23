@@ -25,6 +25,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from formats import Sarc, byml_load, dlc_romfs, yaz0_decompress  # noqa: E402
+from gen_chest_table import lying_weapons  # noqa: E402
 from gen_chest_places import Beco, GREAT_PLATEAU, landmarks, nearest  # noqa: E402
 from scan_maps import units  # noqa: E402
 from shuffle import english_names  # noqa: E402
@@ -200,7 +201,12 @@ def main():
     for w in sorted(held):
         c = w.split('_')[1]
         if c in classes and w not in RODS:
-            classes[c].append((w, bool(hot_held[w])))
+            classes[c].append((w, bool(hot_held[w]), False))
+    for w in lying_weapons():
+        if w not in held and w not in RODS:
+            classes[w.split('_')[1]].append((w, False, True))
+    for ws in classes.values():
+        ws.sort()
 
     names = english_names(romfs)
     # Drops: things that exist as an object you can pick up and sell.
@@ -249,10 +255,11 @@ def main():
           'inline constexpr uint32_t kKeepDrops[kKeepDropCount] = {']
     L += ['    ' + ' '.join(f'{h}u,' for h in sorted(zora)[i:i + 8]) for i in range(0, len(zora), 8)]
     L += ['};', '', '// Weapons, bows and shields overworld enemies hold. hot: also seen near Death Mountain.',
-          'struct Weapon { const char* name; bool hot; };']
+          '// added: from logic 14 on, so that every weapon there is can turn up.',
+          'struct Weapon { const char* name; bool hot, added; };']
     for c, ws in classes.items():
         L += [f'inline constexpr unsigned k{c}Count = {len(ws)};', f'inline constexpr Weapon k{c}s[k{c}Count] = {{']
-        L += [f'    {{"{w}", {str(b).lower()}}},' for w, b in ws] + ['};']
+        L += [f'    {{"{w}", {str(b).lower()}, {str(new).lower()}}},' for w, b, new in ws] + ['};']
     L += ['', '// Physical items only. The weight falls with the selling price.',
           f'inline constexpr unsigned kDropCount = {len(drops)};',
           'struct Drop { const char* name; uint8_t weight; };', 'inline constexpr Drop kDrops[kDropCount] = {']
@@ -262,7 +269,7 @@ def main():
     print(f'{len(keep)} spawns can change, {sum(why.values())} stay: {dict(why)} -> {dst}')
     print('kinds', dict(Counter((('ground', 'guard', 'air')[s[2]], ('small', 'medium', 'big')[s[3]]) for s in keep)),
           'hot', sum(1 for s in keep if s[5] & HOT))
-    print('weapons', {c: (len(w), sum(b for _, b in w)) for c, w in classes.items()}, 'drops', len(drops), 'total weight', sum(d[2] for d in drops))
+    print('weapons', {c: (len(w), sum(b for _, b, _ in w)) for c, w in classes.items()}, 'drops', len(drops), 'total weight', sum(d[2] for d in drops))
     print('rods', {k: dict(v) for k, v in rods.items()})
     print('lynel', {k: dict(v) for k, v in lynel.items()})
 

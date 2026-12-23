@@ -34,6 +34,7 @@ inline constexpr Item kItems[] = {
     // Eating is on the Great Plateau, too.
     {AbilityItem(Ability::Shield), true}, {AbilityItem(Ability::Weapon), true}, {AbilityItem(Ability::Eat), false},
     {AbilityItem(Ability::Armor), true}, {AbilityItem(Ability::Cook), true},
+    {kMasterSword, true},
 };
 inline constexpr unsigned kItemHints = sizeof(kItems) / sizeof(kItems[0]);
 static_assert(kFirstItem + kItemHints <= HintBook::kTargets);
@@ -81,13 +82,14 @@ inline void Buy(HintBook& b, unsigned target, Kind k, int price) {
 inline bool Hidden(const Run& r, unsigned item) {
     if (const uint16_t it = kItems[item].item; IsAbility(it))
         return IsAbilityIn(r.values[Id::LinkAbilities], static_cast<Ability>(it - kFirstAbility), r.logic);
+    if (kItems[item].item == kMasterSword) return r.values[Id::MasterSword] == Val::SwordChest;
     return kItems[item].item == kParagliderItem ? r.placement.paragliderChest >= 0 : r.values[Id::Progression] != Val::RewardVanilla;
 }
 
 // Where an item is: a chest or one of placement.hpp's spots.
 struct Where {
-    enum Type : uint8_t { Nowhere, Chest, ShrineChest, Monk, Statue, Champion, BeastHeart, BeastChest, Korok } type;
-    uint16_t index;             // Chest types: row of ChestPlaces::kRows; Statue, Champion, BeastHeart, Korok: counted from 0
+    enum Type : uint8_t { Nowhere, Chest, ShrineChest, Monk, Statue, Champion, BeastHeart, BeastChest, Korok, Quest } type;
+    uint16_t index;             // Chest types: row of ChestPlaces::kRows; Statue, Champion, BeastHeart, Korok, Quest: counted from 0
     int8_t inside;              // the shrine or beast it is in, as entrances.hpp counts; -1: none
 };
 inline Where FindItem(const Run& r, unsigned item) {
@@ -99,6 +101,7 @@ inline Where FindItem(const Run& r, unsigned item) {
         if (s < kFirstStatue) return {Where::Monk, static_cast<uint16_t>(s), in(static_cast<int>(s))};
         if (s < kFirstChampion) return {Where::Statue, static_cast<uint16_t>(s - kFirstStatue), -1};
         if (s < kFirstHeart) return {Where::Champion, static_cast<uint16_t>(s - kFirstChampion), in(static_cast<int>(kMonkCount + s - kFirstChampion))};
+        if (IsQuest(s)) return {Where::Quest, static_cast<uint16_t>(s - kFirstQuest), -1};
         if (IsDlcSpot(s)) break;                             // never one of these items (FreeChampionAbilities)
         if (s < kFirstKorok) return {Where::BeastHeart, static_cast<uint16_t>(s - kFirstHeart), in(static_cast<int>(kMonkCount + s - kFirstHeart))};
         return {Where::Korok, static_cast<uint16_t>(s - kFirstKorok), -1};

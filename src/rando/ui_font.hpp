@@ -1,5 +1,6 @@
 #pragma once
-// The menu's glyphs, as one 1024 x 512 RGBA atlas (white, alpha = coverage).
+// The menu's glyphs, as one 1024 x 640 RGBA atlas (white, alpha = coverage).
+// The rows from 512 on are for the tracker's pictures (icons.hpp).
 //
 // Built at runtime from the player's own game files, content:/Font/
 // Font_US.sbfarc, so the menu uses the real typefaces and button icons and the
@@ -19,7 +20,7 @@
 
 namespace Rando::Ui {
 
-inline constexpr int kAtlasW = 1024, kAtlasH = 512;
+inline constexpr int kAtlasW = 1024, kAtlasH = 640;
 
 struct Glyph { int16_t x, y, w, h; float left, advance; };   // atlas pixels
 struct Font { Glyph g[128]; float height; bool ok; };

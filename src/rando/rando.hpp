@@ -15,10 +15,15 @@
 #include "pickups.hpp"
 #include "pos_hud.hpp"
 #include "save_file.hpp"
+#include "shop_hooks.hpp"
 #include "skip.hpp"
+#include "slots.hpp"
 #include "slot_seed.hpp"
 #include "stats_hooks.hpp"
+#include "sword.hpp"
 #include "title_menu.hpp"
+#include "tracker_host.hpp"
+#include "welcome_host.hpp"
 #include "watermark.hpp"
 #include "win.hpp"
 
@@ -31,6 +36,7 @@ inline void Init() {
               kRandomizerVersion.patch, kLogicVersion, kSaveFormat);
     Chests::Init();
     EnemyHooks::Init();
+    ShopHooks::Init();
     Pickups::Init();
     Events::Init();
     Entrances::Init();
@@ -38,12 +44,16 @@ inline void Init() {
     Skip::Init();
     Challenges::Init();
     PosHud::Init();
+    Tracker::Init();               // before the menus, so they cover it
     TitleMenu::Init();
     DebugHost::Init();
     HintHost::Init();
     OwnItems::Init();
     Abilities::Init();
     Win::Init();
+    Slots::Init(PosHud::impl::g_OnTick[6]);
+    Sword::Init();
+    Welcome::Init();
     Stats::Init();
     SaveFile::Init();
     SlotSeed::Init();

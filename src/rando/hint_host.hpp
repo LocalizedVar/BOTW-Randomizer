@@ -21,6 +21,7 @@
 #include "debug_host.hpp"
 #include "entrance_hooks.hpp"
 #include "hint_menu.hpp"
+#include "pouch.hpp"
 #include "title_menu.hpp"
 
 namespace Rando::HintHost {
@@ -47,29 +48,9 @@ inline void Store(uint32_t& v, uint32_t to) { __atomic_store_n(&v, to, __ATOMIC_
 
 inline bool On() { const Run& r = CurrentRun(); return r.active && Hints::On(r.values) && T::g_Texture; }
 
-// ---- the inventory --------------------------------------------------------
+// ---- paying ---------------------------------------------------------------
 
-inline uintptr_t Pouch() {                     // uking::ui::PauseMenuDataMgr
-    const uintptr_t m = *reinterpret_cast<const uintptr_t*>(base::At(game::var_PauseMenuDataMgr));
-    return Plausible(m) ? m : 0;
-}
 using Hints::CurrencyItem;
-
-// The game can only say whether there are at least n.
-inline int Count(const char* item) {
-    PlainSafeString name;
-    const uintptr_t pouch = Pouch(), fn = base::At(game::PauseMenuDataMgr_checkAddOrRemoveItem);
-    if (!item || !pouch || !fn || !MakeString(name, item)) return 0;
-    auto atLeast = [&](int n) { return reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*, int, bool)>(fn)(pouch, &name, -n, false); };
-    int lo = 0, hi = 1000;
-    while (hi - lo > 1) { const int mid = (lo + hi) / 2; if (atLeast(mid)) lo = mid; else hi = mid; }
-    return lo;
-}
-inline bool HasItem(const char* item) {
-    PlainSafeString name;
-    const uintptr_t pouch = Pouch(), fn = base::At(game::PauseMenuDataMgr_hasItem);
-    return pouch && fn && MakeString(name, item) && reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*)>(fn)(pouch, &name);
-}
 
 // Takes what hints have cost since the game last ran.
 inline void PayUp() {
@@ -79,7 +60,7 @@ inline void PayUp() {
     if (!owed) { s_Wait = 0; return; }
     if (s_Wait) { --s_Wait; return; }
     const char* item = CurrencyItem(r.values[Id::HintCurrency]);
-    const uint32_t have = static_cast<uint32_t>(Count(item)), take = have < owed ? have : owed;
+    const uint32_t have = static_cast<uint32_t>(Pouch::Count(item)), take = have < owed ? have : owed;
     PlainSafeString name;
     const uintptr_t fn = base::At(game::increasePouchNumImpl);      // uking::ui::increasePouchNumImpl(name, number)
     if (!take || !fn || !MakeString(name, item)) { s_Wait = 60; return; }
@@ -132,7 +113,7 @@ inline void Open() {
     Run& r = CurrentRun();
     g_World.run = &r;
     g_World.names = &T::g_Names;
-    g_World.balance = Count(CurrencyItem(r.values[Id::HintCurrency])) - static_cast<int>(r.hints.Owed());
+    g_World.balance = Pouch::Count(CurrencyItem(r.values[Id::HintCurrency])) - static_cast<int>(r.hints.Owed());
     if (g_World.balance < 0) g_World.balance = 0;
     g_World.cleared = Entrances::ClearedBeasts();
     for (uint8_t& b : g_World.done) b = 0;
@@ -142,7 +123,7 @@ inline void Open() {
         if (done) HintBook::Set(g_World.done, n);
     }
     for (unsigned i = 0; i < Hints::kItemHints; ++i)
-        if (HasItem(kItemNames[Hints::kItems[i].item])) HintBook::Set(g_World.done, Hints::kFirstItem + i);
+        if (Pouch::Has(kItemNames[Hints::kItems[i].item])) HintBook::Set(g_World.done, Hints::kFirstItem + i);
     base::Log("Hints: opened, %d to spend", g_World.balance);
     Store(g_Phase, kAsked);
 }

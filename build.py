@@ -4,6 +4,7 @@
 
 Needs devkitA64 (only its compiler, linker and headers) in C:/devkitPro or $DEVKITPRO.
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -32,6 +33,12 @@ def main():
     src = os.path.join(HERE, 'src')
     files = [os.path.join(d, f) for d, _, names in os.walk(src) for f in sorted(names) if f.endswith(('.cpp', '.s'))]
     defines = [a for a in sys.argv[1:] if a.startswith('-D')]
+    # Tells one build from the next (welcome.hpp); the same sources always give the same.
+    sources = hashlib.sha256()
+    for d, _, names in sorted(os.walk(src)):
+        for f in sorted(names):
+            sources.update(f.encode() + open(os.path.join(d, f), 'rb').read())
+    defines.append(f'-DBUILD_ID=0x{sources.hexdigest()[:8]}u')
 
     def compile_one(path):
         obj = os.path.join(out, 'obj', os.path.relpath(path, src).replace(os.sep, '_') + '.o')

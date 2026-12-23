@@ -5,7 +5,7 @@
 // ability menu open and the game stands still) and runs the menu. The game thread
 // (OnTick, once per frame while Link exists and nothing is paused) collects what the
 // menu needs from the game and moves Link. They hand over through g_Wanted, g_Phase
-// and g_WarpAsked. The game itself keeps running while the menu is open; only its
+// and g_WarpAsked, and orders of items through g_OrderAsked and g_OrderDone. The game itself keeps running while the menu is open; only its
 // buttons are taken away, and they come back by themselves if either side stops.
 //
 // NEAR AND FAR. Moving Link is the player's own setMtx (pos_hud.hpp). The game
@@ -24,6 +24,7 @@
 #include "../base/pad.hpp"
 #include "../base/screen.hpp"
 #include "debug_menu.hpp"
+#include "pouch.hpp"
 #include "title_menu.hpp"
 
 namespace Rando::DebugHost {
@@ -52,7 +53,32 @@ inline Ui::DebugMenu g_Menu;
 inline uint32_t Load(const uint32_t& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 inline void Store(uint32_t& v, uint32_t to) { __atomic_store_n(&v, to, __ATOMIC_RELEASE); }
 
+inline Ui::Order g_Order;                      // written before g_OrderAsked is set
+inline uint32_t g_OrderRun = 0, g_OrderAsked = 0, g_OrderDone = 0;
+inline unsigned g_GivenCount = 0;              // the answer, written before g_OrderDone is set
+inline const char* g_GivenWhy = "";
+inline bool g_GivenHave[kItemCount] = {};
+
 // ---- game thread ----------------------------------------------------------
+
+inline void LookWhatHeHas(bool (&have)[kItemCount]) {
+    for (unsigned i = 0; i < kItemCount; ++i) have[i] = Ui::OnlyOne(i) && Pouch::Has(kItemNames[i]);
+}
+inline void HandOver() {
+    g_GivenCount = 0; g_GivenWhy = "";
+    Pouch::Gave last = Pouch::Gave::Yes;
+    for (unsigned i = 0; i < g_Order.names && last == Pouch::Gave::Yes; ++i) {
+        unsigned n = 0;
+        while (n < g_Order.times && (last = Pouch::Give(g_Order.name[i])) == Pouch::Gave::Yes) ++n;
+        g_GivenCount += n;
+        base::Log("Debug menu: gave %u of %u %s", n, g_Order.times, g_Order.name[i]);
+    }
+    if (last == Pouch::Gave::NoRoom) g_GivenWhy = "There is no room for more";
+    if (last == Pouch::Gave::Enough) g_GivenWhy = "You can't have any more";
+    if (last == Pouch::Gave::Failed) g_GivenWhy = "That didn't work";
+    LookWhatHeHas(g_GivenHave);
+    Store(g_OrderDone, 1);
+}
 
 inline float g_Hold[3] = {};
 inline unsigned g_HoldFrames = 0;
@@ -120,6 +146,8 @@ inline void OnTick(uintptr_t player) {
     if (__atomic_exchange_n(&g_WarpAsked, 0u, __ATOMIC_ACQ_REL)) { if (g_WarpRun == CurrentRun().id) Warp(player); }
     else if (g_HoldFrames) { --g_HoldFrames; Move(player, g_Hold, false); }
 
+    if (__atomic_exchange_n(&g_OrderAsked, 0u, __ATOMIC_ACQ_REL) && g_OrderRun == CurrentRun().id) HandOver();
+
     if (!__atomic_exchange_n(&g_Wanted, 0u, __ATOMIC_ACQ_REL)) return;
     if (Load(g_Phase) != kClosed || !CurrentRun().active || !Active(Id::MarkerWarp)) return;
     if (!TitleMenu::impl::g_Texture) { PosHud::impl::SetStatus("Debug menu: can't be drawn"); return; }
@@ -129,6 +157,7 @@ inline void OnTick(uintptr_t player) {
     for (int i = 0; i < 3; ++i) g_World.pos[i] = PosHud::impl::g_Pos[i];
     g_World.cleared = Entrances::Shuffled(CurrentRun().values) ? Entrances::ClearedBeasts() : 0;
     g_World.pinCount = PosHud::impl::ReadMarkers(g_World.pins, 64);
+    LookWhatHeHas(g_World.have);
     base::Log("Debug menu: open on map '%s', %u pin(s)", g_World.map.s, g_World.pinCount);
     Store(g_Phase, kAsked);
 }
@@ -189,9 +218,11 @@ inline void OnDraw(base::screen::Size) {
     }
     base::pad::HideAll(16);
     const float pos[3] = {PosHud::impl::g_Pos[0], PosHud::impl::g_Pos[1], PosHud::impl::g_Pos[2]};
+    if (__atomic_exchange_n(&g_OrderDone, 0u, __ATOMIC_ACQ_REL)) g_Menu.Given(g_GivenCount, g_GivenWhy, g_GivenHave);
     const bool open = g_Menu.Tick(T::ReadPad(), pos);
     const Ui::Sfx s = g_Menu.TakeSound();
     if (s != Ui::Sfx::None) Store(g_Sound, static_cast<uint32_t>(s));
+    if (!Load(g_OrderAsked) && g_Menu.TakeOrder(g_Order)) { g_OrderRun = CurrentRun().id; Store(g_OrderAsked, 1); }
     float to[3];
     if (g_Menu.TakeWarp(to)) {
         for (int i = 0; i < 3; ++i) g_WarpTo[i] = to[i];

@@ -41,6 +41,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gen_quest_table import QUESTS  # noqa: E402
+
 # Items that stay where they are. KeySmall opens doors inside its own shrine;
 # moving it can lock the shrine. The others are one-off quest/collab items or
 # an actor name that does not look like a normal item ("IceArrow").
@@ -55,6 +58,21 @@ HINT_ITEM = 'Obj_HintStone'
 ABILITIES = ['Obj_Ability_' + n for n in ('Climb', 'Talk', 'Jump', 'Sprint', 'Crouch', 'Whistle', 'Parry', 'Flurry', 'Throw', 'Bow', 'Travel',
                                           'Ride', 'Swim', 'Bullet', 'Charge', 'Shield', 'Weapon', 'Eat', 'Armor', 'Cook')]
 SOULS = ['Obj_Soul_' + n for n in ('Revali', 'Mipha', 'Daruk', 'Urbosa')]
+SLOTS = ['Obj_Slot_' + n for n in ('Weapon', 'Bow', 'Shield')]
+OWN = [HINT_ITEM] + ABILITIES + SOULS + SLOTS
+# The abilities the Champions' Ballad makes stronger, in the order of SPECIALS.
+BOOSTS = ['Obj_DLC_HeroSoul_' + n for n in ('Rito', 'Zora', 'Goron', 'Gerudo')]
+MASTER_SWORD = 'Weapon_Sword_070'
+# Every weapon, bow and shield of the game that no chest holds: from enemies, from the ground, from an
+# amiibo, from a shop. 502 is the One-Hit Obliterator. What isn't here has no name or no use: the
+# Master Swords of cutscenes and trials (080, 081, 500, 501, 503), and test objects.
+NEW_WEAPONS = [f'Weapon_{c}_{n}' for c, ns in (
+    ('Bow', '004 006 009 011 023 026 027 030 032 038 071 072'),
+    ('Lsword', '004 005 006 010 011 012 013 014 015 016 017 018 019 020 023 032 038 045 057 059 060'),
+    ('Shield', '001 004 005 006 007 008 009 013 014 015 016 017 021 038 040 057'),
+    ('Spear', '004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 021 022 023 036 049'),
+    ('Sword', '004 005 007 008 009 013 014 015 016 017 018 019 020 021 022 023 040 044 057 058 059 502'),
+) for n in ns.split()]
 # The hut the Old Man lives in: that chest comes and goes with his quests.
 NOT_FOR_PARAGLIDER = {4141537481}
 FIRST_CHESTS = {1122331722, 1335244483}      # Shrine of Resurrection: the old shirt and trousers
@@ -92,7 +110,8 @@ def load(path):
 
 def build(path):
     chests = load(path)
-    items = sorted({c['drop_actor'] for c in chests} | {PARAGLIDER} | set(SPECIALS) | {n for n, _ in fillers()}) + [HINT_ITEM] + ABILITIES + SOULS
+    items = sorted({c['drop_actor'] for c in chests} | {PARAGLIDER} | set(SPECIALS) | {n for n, _ in fillers()})
+    items = sorted(set(items) | set(BOOSTS) | set(NEW_WEAPONS) | {MASTER_SWORD} | {q[1] for q in QUESTS}) + OWN
     index = {n: i for i, n in enumerate(items)}
     group = {None: 0, 'field': 512, 'master': 512 | 1024, 'trial': 512 | 2048}
     out = []
@@ -111,10 +130,16 @@ def build(path):
     return items, out
 
 
+def lying_weapons():
+    """What may lie around or be held by an enemy: all of them but for the One-Hit Obliterator, the Bow of Light and the Master Sword."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'chests_190.json')
+    return sorted(({c['drop_actor'] for c in load(here) if c['drop_actor'].startswith('Weapon_')} | set(NEW_WEAPONS)) - {MASTER_SWORD, 'Weapon_Sword_502', 'Weapon_Bow_071'})
+
+
 def dlc_items(items, rows):
-    """Indices of the items that only the DLC's chests hold."""
+    """Indices of the items that only the DLC has. Not its weapons: those are in everyone's game."""
     base = {r[1] for r in rows if not r[2] & 512} | {items.index(n) for n in [PARAGLIDER] + SPECIALS + [f for f, _ in fillers()]}
-    return sorted({r[1] for r in rows} - base)
+    return sorted({i for i in {r[1] for r in rows} - base if not items[i].startswith('Weapon_')} | {items.index(n) for n in BOOSTS})
 
 
 def main():
@@ -136,8 +161,11 @@ def main():
          f'inline constexpr uint16_t kSpecials[{len(SPECIALS)}] = {{{", ".join(str(items.index(n)) for n in SPECIALS)}}};',
          '// The randomizer\'s own items, see own_items.hpp. All from kHintItem on are.',
          f'inline constexpr uint16_t kHintItem = {items.index(HINT_ITEM)};',
-         f'inline constexpr uint16_t kFirstAbility = {items.index(ABILITIES[0])}, kFirstSoul = {items.index(SOULS[0])};',
-         f'inline constexpr unsigned kAbilityCount = {len(ABILITIES)}, kSoulCount = {len(SOULS)};',
+         f'inline constexpr uint16_t kFirstAbility = {items.index(ABILITIES[0])}, kFirstSoul = {items.index(SOULS[0])}, kFirstSlot = {items.index(SLOTS[0])};',
+         f'inline constexpr unsigned kAbilityCount = {len(ABILITIES)}, kSoulCount = {len(SOULS)}, kSlotCount = {len(SLOTS)};',
+         '// What the Champions\' Ballad gives: Revali, Mipha, Daruk, Urbosa.',
+         f'inline constexpr uint16_t kBoosts[{len(BOOSTS)}] = {{{", ".join(str(items.index(n)) for n in BOOSTS)}}};',
+         f'inline constexpr uint16_t kMasterSword = {items.index(MASTER_SWORD)};',
          '',
          'inline constexpr const char* kItemNames[kItemCount] = {']
     L += [f'    "{n}",  // {i}' for i, n in enumerate(items)]
@@ -146,7 +174,7 @@ def main():
           'struct Filler { uint16_t item; uint8_t weight; };', f'inline constexpr Filler kFillers[{len(fill)}] = {{']
     L += ['    ' + ' '.join(f'{{{items.index(n)}, {w}}},' for n, w in fill[i:i + 10]) for i in range(0, len(fill), 10)]
     only = dlc_items(items, rows)
-    L += ['};', '', '// Items that only lie in chests of the DLC.', f'inline constexpr uint16_t kDlcItems[{len(only)}] = {{{", ".join(map(str, only))}}};']
+    L += ['};', '', '// Items that only the DLC has.', f'inline constexpr uint16_t kDlcItems[{len(only)}] = {{{", ".join(map(str, only))}}};']
     L += ['', 'inline constexpr uint8_t kNoShrine = 255;',
           'struct Entry { uint32_t hash; uint16_t item, flags; uint8_t shrine; };',
           '// Sorted by hash. Comment: map unit, position, vanilla item.',

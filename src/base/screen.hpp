@@ -8,7 +8,7 @@ namespace base::screen {
 struct Vertex { float x, y, z, w, u, v, r, g, b, a; };        // the screen goes from -1 to 1, up is positive
 struct Size { int width, height; };                           // of the picture, in pixels
 
-inline constexpr unsigned kTextureWidth = 1024, kTextureHeight = 512;
+inline constexpr unsigned kTextureWidth = 1024, kTextureHeight = 640;
 inline constexpr size_t kScratchSize = 10u << 20;
 
 using ReadyFunction = void (*)();
@@ -26,6 +26,8 @@ void Draw(const Vertex* vertices, unsigned count);
 
 // The texture: kTextureWidth x kTextureHeight pixels of r, g, b, a. They are copied.
 bool SetTexture(const uint8_t* pixels);
+// Changes a part of it. A picture on its way to the screen may still show the old one, or half of each.
+bool ChangeTexture(unsigned x, unsigned y, unsigned width, unsigned height, const uint8_t* pixels);
 bool HasTexture();
 
 // Memory for unpacking files, for use on the drawing thread only.

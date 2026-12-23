@@ -31,7 +31,7 @@ int main() {
     for (unsigned t = 0; t < Loose::kThingCount; ++t) {
         const char* a = Loose::ThingName(t);
         CHECK(StartsWith(a, "Weapon_") || StartsWith(a, "Item_") || StartsWith(a, "Obj_"));
-        for (const char* bad : {"Weapon_Sword_070", "Weapon_Bow_071", "Weapon_Spear_049", "PlayerStole2", "Obj_HeroSoul", "Obj_DungeonClearSeal",
+        for (const char* bad : {"Weapon_Sword_070", "Weapon_Sword_502", "Weapon_Bow_071", "PlayerStole2", "Obj_HeroSoul", "Obj_DungeonClearSeal",
                                 "Obj_HeartUtuwa", "Obj_StaminaUtuwa"}) CHECK(!StartsWith(a, bad));
     }
 

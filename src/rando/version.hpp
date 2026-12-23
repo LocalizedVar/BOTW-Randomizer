@@ -16,8 +16,8 @@
 namespace Rando {
 
 struct Version { uint8_t major, minor, patch; };
-inline constexpr Version kRandomizerVersion{1, 0, 0};
-inline constexpr uint32_t kLogicVersion = 13;
+inline constexpr Version kRandomizerVersion{1, 1, 1};
+inline constexpr uint32_t kLogicVersion = 14;
 inline constexpr uint16_t kSaveFormat = 2;
 
 inline constexpr uint32_t Pack(Version v) {

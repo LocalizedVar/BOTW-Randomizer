@@ -1,5 +1,5 @@
 #pragma once
-// The Challenges section: starting with one heart, and permadeath.
+// The Challenges section: starting with one heart, and permadeath. (One slot of each kind: slots.hpp.)
 //
 // ONE HEART. A new game starts with MaxHartValue 12 (quarter hearts). In the
 // first moments with Link the game's own uking::act::PlayerInfo::
@@ -28,6 +28,7 @@
 #include "fallen.hpp"
 #include "presets.hpp"
 #include "run_state.hpp"
+#include "slots.hpp"
 
 namespace Rando::Challenges {
 
@@ -94,12 +95,14 @@ inline bool Ended(uint32_t runId) { impl::ReadFallen(); return impl::g_Fallen.Ha
 // The current run was just started, or loaded from a save.
 inline void OnNewRun() {
     impl::g_Over = false; impl::g_Ticks = 0;
+    Slots::Reset(true);
     impl::g_Lower = CurrentRun().values[Id::Hearts] == Val::HeartsOne;
 }
 // True: this run is over.
 inline bool OnLoaded() {
     const Run& r = CurrentRun();
     impl::g_Lower = false; impl::g_Ticks = 0;
+    Slots::Reset(false);
     return impl::g_Over = r.active && r.values[Id::Permadeath] && Ended(r.id);
 }
 inline bool GameOverShown() { return impl::g_ScreenOpen; }

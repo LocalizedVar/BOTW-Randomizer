@@ -40,12 +40,12 @@ inline const Spot* FindSpot(uint32_t hash) {
     return lo < LooseTable::kSpotCount && kSpots[lo].hash == hash ? &kSpots[lo] : nullptr;
 }
 
-inline unsigned AnyGear(SplitMix64& rng, unsigned kind, bool hot) {
+inline unsigned AnyGear(SplitMix64& rng, unsigned kind, bool hot, bool all) {      // all: also what only came with logic 14
+    auto fits = [&](const Gear& g) { return g.given && (all || g.given == 1) && g.kind == kind && (!hot || g.hot); };
     unsigned n = 0;
-    for (const Gear& g : kGear) n += g.given && g.kind == kind && (!hot || g.hot);
+    for (const Gear& g : kGear) n += fits(g);
     unsigned k = n ? rng.Below(n) : 0;
-    for (unsigned i = 0; n && i < kGearCount; ++i)
-        if (kGear[i].given && kGear[i].kind == kind && (!hot || kGear[i].hot) && k-- == 0) return i;
+    for (unsigned i = 0; n && i < kGearCount; ++i) if (fits(kGear[i]) && k-- == 0) return i;
     return kGearCount;
 }
 inline bool Grows(const char* n) {
@@ -72,13 +72,13 @@ inline constexpr unsigned kMaxWildWeapons = 12;
 // What a patch grows now.
 inline int PickWild(const Values& v, uint64_t seed, const Spot& s) {
     const int mode = v[Id::WildItems];
-    const bool hot = (s.flags & kHot) != 0;
+    const bool hot = (s.flags & kHot) != 0, all = v[Id::AllWeapons] != 0;
     if (mode == Val::WildVanilla || (hot && mode == Val::WildSameKind)) return -1;
     SplitMix64 rng = Enemies::Roll(seed, "loose/wild", s.hash);
     if (mode == Val::WildAnything) {
         const unsigned r = rng.Below(100);
-        if (r < 30 && s.count <= kMaxWildWeapons) return static_cast<int>(AnyGear(rng, rng.Below(kArrows), hot));
-        if (r >= 30 && r < 40 && s.count <= kMaxWildWeapons && !hot) return static_cast<int>(AnyGear(rng, kArrows, false));
+        if (r < 30 && s.count <= kMaxWildWeapons) return static_cast<int>(AnyGear(rng, rng.Below(kArrows), hot, all));
+        if (r >= 30 && r < 40 && s.count <= kMaxWildWeapons && !hot) return static_cast<int>(AnyGear(rng, kArrows, false, all));
     }
     return static_cast<int>(mode == Val::WildSameKind ? AnyDrop(rng, Grows) : AnyStuff(rng, hot));
 }
@@ -101,7 +101,7 @@ inline int Pick(const Values& v, uint64_t seed, const Spot& s) {
         if (same) return -1;
         kind = kStuff;
     }
-    return static_cast<int>(kind == kStuff ? AnyStuff(rng, hot) : AnyGear(rng, kind, hot));
+    return static_cast<int>(kind == kStuff ? AnyStuff(rng, hot) : AnyGear(rng, kind, hot, v[Id::AllWeapons] != 0));
 }
 inline unsigned Now(const Values& v, uint64_t seed, const Spot& s) {
     const int t = Pick(v, seed, s);

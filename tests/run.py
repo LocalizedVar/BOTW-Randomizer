@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 INC = os.path.join(ROOT, 'src')
+OLD_RUNS = 'e92c1f15'         # what old_runs_test.cpp printed with the headers of 1.1.0
 
 
 def main():
@@ -43,23 +44,26 @@ def main():
         return r.returncode, r.stdout + r.stderr, f'{time.time() - start:5.1f} s  {name[:90]}'
 
     bad, times, begun = 0, [], time.time()
-    with ThreadPoolExecutor(9) as ex:
-        for rc, text in ex.map(build, ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test', 'hint_test', 'stats_test', 'arm64_test')):
+    with ThreadPoolExecutor(13) as ex:
+        for rc, text in ex.map(build, ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test', 'hint_test', 'stats_test', 'arm64_test', 'tracker_test', 'shop_test', 'old_runs_test')):
             if rc:
                 sys.exit(text)
             if 'warning' in text:
                 print(text)
         times.append(f'{time.time() - begun:5.1f} s  compiling')
+        old = ex.submit(run, [f'{tmp}\\old_runs_test.exe'])
         jobs = [ex.submit(run, [f'{tmp}\\arm64_test.exe']),
-                ex.submit(run, [f'{tmp}\\data_test.exe']),
+                ex.submit(run, [f'{tmp}\\shop_test.exe']),
                 ex.submit(run, [f'{tmp}\\entrance_test.exe']),
                 ex.submit(run, [f'{tmp}\\enemy_test.exe']),
                 ex.submit(run, [f'{tmp}\\stats_test.exe']),
                 ex.submit(run, [f'{tmp}\\loose_test.exe']),
+                ex.submit(run, [f'{tmp}\\tracker_test.exe', font, sys.argv[1] if len(sys.argv) > 1 else '-'] + (['render'] if out else []), out),
                 ex.submit(run, [f'{tmp}\\spoiler_test.exe', pack]),
                 ex.submit(run, [f'{tmp}\\hint_test.exe', font, pack] + (['render'] if out else []), out),
                 ex.submit(run, [f'{tmp}\\menu_test.exe', font] + (['render'] if out else []), out),
                 ex.submit(run, [f'{tmp}\\debug_test.exe', font, pack] + (['render'] if out else []), out)]
+        jobs += [ex.submit(run, [f'{tmp}\\data_test.exe', str(p), '4']) for p in range(4)]
         jobs += [ex.submit(run, [f'{tmp}\\debug_test.exe', font, pack, m]) for m in ('G-7', 'Dungeon012', 'RemainsWater')]
         jobs += [ex.submit(run, [f'{tmp}\\debug_test.exe', font, pack, 'fuzz', str(s)]) for s in (7, 8, 9, 10)]
         chests = os.path.join(ROOT, 'datagen', 'out', 'chests_190.json')
@@ -71,6 +75,9 @@ def main():
                                             '--check-log', f'{tmp}\\spoiler_test.exe', sys.argv[1]]))
         if len(sys.argv) > 1:
             jobs.append(ex.submit(run, [sys.executable, '-I', os.path.join(ROOT, 'datagen', 'check_events.py'), sys.argv[1]]))
+        same = old.result()[1].strip() == OLD_RUNS
+        print('old_runs_test: ' + ('ok' if same else f'FAILED, {old.result()[1].strip()} and not {OLD_RUNS}: older runs would change'))
+        bad += not same
         for j in jobs:
             rc, text, took = j.result()
             times.append(took)

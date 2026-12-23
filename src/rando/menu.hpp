@@ -195,7 +195,7 @@ private:
         else {
             const unsigned held = m_Held[p.right ? 3 : 2];      // a long way to go: faster the longer it is held
             v += dir * s.step * (s.choices || s.max - s.min < 100 || held < 60 ? 1 : held < 150 ? 10 : 50);
-            if (s.choices) { if (v > s.max) v = s.min; if (v < s.min) v = s.max; }
+            if (s.choices) { if (v > Top(s)) v = s.min; if (v < s.min) v = Top(s); }
         }
         v = ClampValue(u, v);
         if (v == edit.v[u]) { if (!p.y) Play(Sfx::Error); return; }
@@ -363,7 +363,7 @@ private:
             Str<400> names;
             c.Wrapped(f, in, y + 31, 21, tw, 25, FlagNames(names, s, edit.v[i]).s, Pal::kDim);
         } else if (s.choices && s.choices[0].help[0]) {
-            for (int v = 0; v <= s.max; ++v) {
+            for (int v = 0; v <= Top(s); ++v) {
                 const bool on = v == edit.v[i];
                 c.Diamond(in + 5, y + 14, on ? 6.0f : 4.0f, on ? Pal::kGold : Pal::kOff);
                 c.Text(f, in + 22, y, 24, s.choices[v].name, on ? Pal::kGold : Pal::kDim);

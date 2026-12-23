@@ -27,6 +27,7 @@ from formats import Sarc, byml_load, yaz0_decompress  # noqa: E402
 from gen_chest_places import Beco, landmarks, nearest  # noqa: E402
 from scan_maps import units  # noqa: E402
 from shuffle import english_names  # noqa: E402
+from gen_chest_table import lying_weapons  # noqa: E402
 
 KEEP = {'Weapon_Sword_070', 'Weapon_Bow_071', 'Weapon_Spear_049'}
 CLASSES = ('Weapon_Sword_', 'Weapon_Lsword_', 'Weapon_Spear_', 'Weapon_Bow_', 'Weapon_Shield_')
@@ -133,9 +134,10 @@ def main():
     pool = {w: b for w, b in pool.items() if info.get(w, {}).get('bfres') and w + '.sbactorpack' in packs and w in names and w not in KEEP}
     for b in BUNDLES:
         assert b in names and b + '.sbactorpack' in packs, b
-    gear = [(w, kind_of(w), pool[w], True) for w in sorted(pool)] + [(b, ARROWS, False, True) for b in BUNDLES]
+    gear = [(w, kind_of(w), pool[w], 1) for w in sorted(pool)] + [(b, ARROWS, False, 1) for b in BUNDLES]
+    gear += [(w, kind_of(w), False, 2) for w in lying_weapons() if w not in pool]
     have = {g[0] for g in gear}
-    gear += [(a, STUFF if kind_of(a) is None else kind_of(a), False, False) for a in sorted({s[1] for s in spots + wild} - have)]
+    gear += [(a, STUFF if kind_of(a) is None else kind_of(a), False, 0) for a in sorted({s[1] for s in spots + wild} - have)]
     gear.sort(key=lambda g: (g[1], g[0]))
     index = {g[0]: i for i, g in enumerate(gear)}
     for c in range(5):
@@ -150,10 +152,10 @@ def main():
          'namespace Rando::LooseTable {', '',
          '// 0-4 as Enemies::Class, then arrow bundles, single arrows, and ores, food and monster parts.',
          'enum Kind : uint8_t { kArrows = 5, kSmall = 6, kStuff = 7 };',
-         '// hot: seen near Death Mountain. given: may turn up somewhere new; the rest only name what lay there.',
+         '// hot: seen near Death Mountain. given: may turn up somewhere new, 2: from logic 14 on; the rest only name what lay there.',
          f'inline constexpr unsigned kGearCount = {len(gear)};',
-         'struct Gear { const char* name; uint8_t kind; bool hot, given; };', 'inline constexpr Gear kGear[kGearCount] = {']
-    L += [f'    {{"{a}", {k}, {str(h).lower()}, {str(g).lower()}}},  // {names.get(a, "-")}'.encode('ascii', 'replace').decode() for a, k, h, g in gear]
+         'struct Gear { const char* name; uint8_t kind; bool hot; uint8_t given; };', 'inline constexpr Gear kGear[kGearCount] = {']
+    L += [f'    {{"{a}", {k}, {str(h).lower()}, {g}}},  // {names.get(a, "-")}'.encode('ascii', 'replace').decode() for a, k, h, g in gear]
     L += ['};', '', '// kSameKind: enemies pick it up, it hangs on a wall or is frozen in ice, so only the same kind of thing fits.',
           '// kWild: a patch of something that grows. kHangs: it hangs from a tree.',
           'enum : uint8_t { kSameKind = 1, kHot = 2, kWild = 4, kHangs = 8 };', f'inline constexpr unsigned kSpotCount = {len(spots)};',

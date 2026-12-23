@@ -58,7 +58,7 @@ inline constexpr float kOutside[3] = {-1102.17f, 235.49f, 1880.04f};
 #include "../base/log.hpp"
 #include "../base/pad.hpp"
 #include "debug_host.hpp"
-#include "hint_host.hpp"
+#include "pouch.hpp"
 #endif
 
 namespace Rando::Win {
@@ -67,19 +67,21 @@ namespace Rando::Win {
 
 namespace impl {
 
-inline Progress Look() {
-    using HintHost::impl::HasItem;
+inline bool HasAbilityOf(unsigned beast) {                       // its Champion's
     static constexpr const char* kStronger[kBeastCount] = {      // what the DLC turns the abilities into
         "Obj_DLC_HeroSoul_Rito", "Obj_DLC_HeroSoul_Zora", "Obj_DLC_HeroSoul_Goron", "Obj_DLC_HeroSoul_Gerudo"};
+    return Pouch::Has(kItemNames[kSpecials[3 + beast]]) || Pouch::Has(kStronger[beast]);
+}
+inline Progress Look() {
     Progress p{};
     const unsigned cleared = Entrances::ClearedBeasts();
     for (unsigned b = 0; b < kBeastCount; ++b) {
-        p.have[0] += (cleared >> b & 1) != 0 || HasItem(kItemNames[kFirstSoul + b]);
-        p.have[1] += HasItem(kItemNames[kSpecials[3 + b]]) || HasItem(kStronger[b]);
+        p.have[0] += (cleared >> b & 1) != 0 || Pouch::Has(kItemNames[kFirstSoul + b]);
+        p.have[1] += HasAbilityOf(b);
     }
     for (unsigned m = 126; m <= 138; ++m) p.have[2] += Entrances::impl::Flag(Str<32>().Add("IsPlayed_Demo").Num(m).Add("_0").s);
     // It never leaves the inventory again; the flag stays, should it be out of power.
-    p.have[3] = HasItem("Weapon_Sword_070") || Entrances::impl::Flag("IsGet_Weapon_Sword_070");
+    p.have[3] = Pouch::Has("Weapon_Sword_070") || Entrances::impl::Flag("IsGet_Weapon_Sword_070");
     return p;
 }
 

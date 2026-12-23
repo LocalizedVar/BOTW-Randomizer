@@ -5,16 +5,18 @@ Usage: python -I shuffle.py <chests.json> <seed text> [romfs dir for English nam
        python -I shuffle.py <chests.json> --check-log <spoiler_test.exe> <romfs dir>
 
 Settings are the preset file's: chests, progression, old_man_completion, hint_currency, locked_abilities, win_conditions
-(sums of bits), shrine_entrances, beast_entrances, dlc; Standard values when left out. Prints where the Paraglider goes, the Old Man's item, the rewards and the new contents of Great Plateau chests.
+(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots; Standard values when left out. Prints where the Paraglider goes, the Old Man's item, the rewards and the new contents of Great Plateau chests.
 Must stay in step with Generate() in generate.hpp (--check proves it).
 """
 import math
 import os
 import re
 import sys
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_chest_table import ABILITIES, HINT_ITEM, RANDO, SOULS, SPECIALS, build, dlc_items, fillers  # noqa: E402
+from gen_chest_table import ABILITIES, BOOSTS, MASTER_SWORD, OWN, RANDO, SLOTS, SOULS, SPECIALS, build, dlc_items, fillers  # noqa: E402
+from gen_quest_table import BALLAD, QUESTS  # noqa: E402
 
 M64 = (1 << 64) - 1
 
@@ -58,15 +60,20 @@ def stream(seed, name):
 
 
 FIXED, PARA, SHRINE, BEAST, BREAKABLE, ABILITY, FIRST, WARM, NEEDS_ARMOR, DLC, MASTER, TRIAL = (1 << i for i in range(12))
-FIRST_KOROK, FIRST_DLC, SPOTS, SEEDS = 158, 1058, 1062, 441
+FIRST_KOROK, FIRST_DLC, FIRST_QUEST, SEEDS = 158, 1058, 1062, 300
+ALL_QUESTS = QUESTS + BALLAD
+FIRST_BALLAD, SPOTS = FIRST_QUEST + len(QUESTS), FIRST_QUEST + len(ALL_QUESTS)
+SLOT_KINDS, NEAR_HEARTS = ((8, 19), (5, 13), (4, 20)), 15
 DLC_MONKS = (120, 122, 123, 135)
 DEFAULTS = {'chests': 1, 'progression': 1, 'old_man_completion': 3, 'hint_currency': 1, 'locked_abilities': 0, 'win_conditions': 0,
-            'shrine_entrances': 0, 'beast_entrances': 0, 'dlc': 1}
+            'shrine_entrances': 0, 'beast_entrances': 0, 'dlc': 1, 'master_sword': 0, 'inventory_slots': 0}
 JUMP = 2                                    # part of Climb since logic 8
 
 
 def spot_vanilla(items, s):
-    """The usual reward of spot s (monks, statue trades, Champions, Beasts, Koroks)."""
+    """The usual reward of spot s (monks, statue trades, Champions, Beasts, Koroks, quests)."""
+    if s >= FIRST_QUEST:
+        return items.index(ALL_QUESTS[s - FIRST_QUEST][1])
     if FIRST_KOROK <= s < FIRST_DLC:
         return items.index(SPECIALS[7])
     orb, heart, stamina, *souls = (items.index(n) for n in SPECIALS)
@@ -78,7 +85,16 @@ def spot_vanilla(items, s):
 
 
 def spot_kind(s):
-    return 'monks' if s < 120 or s >= FIRST_DLC else 'statues' if s < 150 else 'champions' if s < 154 else 'beast_hearts' if s < FIRST_KOROK else 'koroks'
+    return 'monks' if s < 120 or FIRST_DLC <= s < FIRST_QUEST else 'statues' if s < 150 else 'champions' if s < 154 else 'beast_hearts' if s < FIRST_KOROK else 'koroks' if s < FIRST_DLC else 'quests'
+
+
+def is_dlc_spot(s):
+    return FIRST_DLC <= s < FIRST_QUEST or s >= FIRST_BALLAD
+
+
+def slots_to_find(opt):
+    """Per kind, 40% more than there is use for."""
+    return [(most - (1 if opt['inventory_slots'] else usual)) * 7 // 5 for usual, most in SLOT_KINDS]
 
 
 def in_pool(flags, opt):
@@ -101,18 +117,90 @@ def shuffle_group(rows, seed, opt, group, name, a):
 
 
 def shuffle(items, rows, seed, opt):
-    """distribute(), the abilities, then a third of the common ores, foods and monster parts become the hint item."""
     a, para, old, rewards = distribute(items, rows, seed, opt)
     shuffle_group(rows, seed, opt, MASTER, 'chests/master', a)
     shuffle_group(rows, seed, opt, TRIAL, 'chests/trial', a)
     free_champion_abilities(items, rows, seed, opt, a, rewards)
+    spread_hearts(items, rows, seed, opt, a, rewards)
+    add_slots(items, rows, seed, opt, a)
     place_abilities(items, rows, seed, opt, a, para, entrances(seed, opt))
-    if opt['hint_currency'] == 3:
-        rare, rng = {n for n, w in fillers() if w == 1}, stream(seed, 'hint_items')
-        common, hint = [n.startswith('Item_') and n not in rare for n in items], items.index(HINT_ITEM)
-        a = [hint if not r[2] & FIXED and in_pool(r[2], opt) and common[it] and rng.below(3) == 0 else it for it, r in zip(a, rows)]
-        rewards = [hint if it >= 0 and common[it] and rng.below(3) == 0 else it for it in rewards]
+    place_master_sword(items, rows, seed, opt, a, para)
+    add_weapons(items, rows, seed, opt, a, old)
     return a, para, old, rewards
+
+
+def takes_specials(flags):
+    return not flags & (FIXED | BREAKABLE | BEAST | MASTER | TRIAL)
+
+
+def common_chest(items, rows, a, rng):
+    base = [i for i, r in enumerate(rows) if not r[2] & DLC]
+    count = Counter(a[i] for i in base)
+    plenty = {i for i, n in enumerate(items) if not must_stay(n) or n.startswith(('Weapon_', 'Armor_')) and count[i] > 1}
+    c = [i for i in base if takes_specials(rows[i][2]) and a[i] in plenty]
+    return c[rng.below(len(c))] if c else -1
+
+
+RARE = frozenset(n for n, w in fillers() if w == 1)
+
+
+def must_stay(name):
+    """Not one of the things there is plenty of."""
+    if name.startswith('PutRupee_'):
+        return name == 'PutRupee_Gold'
+    return not name.startswith(('Obj_ArrowBundle', 'Obj_FireArrow', 'Obj_IceArrow', 'Obj_ElectricArrow', 'Obj_BombArrow')) and (not name.startswith('Item_') or name in RARE)
+
+
+def spread_hearts(items, rows, seed, opt, a, rewards):
+    if not opt['progression'] or opt['master_sword']:
+        return
+    heart, nut, rng = items.index(SPECIALS[1]), items.index(SPECIALS[7]), stream(seed, 'hearts')
+    where = [(a, i, not r[2] & DLC) for i, r in enumerate(rows)] + [(rewards, s, s < 120 or 150 <= s < FIRST_KOROK) for s in range(SPOTS)]
+    have = sum(at[i] == heart for at, i, close in where if close)
+    near = [(at, i) for at, i, close in where if close and at[i] == nut]
+    far = [(at, i) for at, i, close in where if not close and at[i] == heart]
+    while have < NEAR_HEARTS and near and far:
+        x, y = rng.below(len(near)), rng.below(len(far))
+        near[x][0][near[x][1]], far[y][0][far[y][1]] = heart, nut
+        near[x], far[y] = near[-1], far[-1]
+        near.pop()
+        far.pop()
+        have += 1
+
+
+def add_slots(items, rows, seed, opt, a):
+    if opt['progression'] or not opt['chests']:
+        return
+    rng = stream(seed, 'slots')
+    for name, n in zip(SLOTS, slots_to_find(opt)):
+        for _ in range(n):
+            at = common_chest(items, rows, a, rng)
+            if at >= 0:
+                a[at] = items.index(name)
+
+
+def place_master_sword(items, rows, seed, opt, a, para):
+    if not opt['master_sword']:
+        return
+    rng = stream(seed, 'master_sword')
+    c = [i for i, r in enumerate(rows) if takes_specials(r[2]) and not r[2] & (DLC | FIRST) and i != para and items[a[i]] not in ABILITIES]
+    at = c[rng.below(len(c))]
+    was, a[at] = a[at], items.index(MASTER_SWORD)
+    if must_stay(items[was]):
+        to = common_chest(items, rows, a, rng)
+        if to >= 0:
+            a[to] = was
+
+
+def add_weapons(items, rows, seed, opt, a, old):
+    if not opt['chests']:
+        return
+    there, rng = {a[i] for i, r in enumerate(rows) if in_pool(r[2], opt)} | {old}, stream(seed, 'weapons')
+    for w, name in enumerate(items):
+        if name.startswith('Weapon_') and name != MASTER_SWORD and w not in there:
+            at = common_chest(items, rows, a, rng)
+            if at >= 0:
+                a[at] = w
 
 
 def free_champion_abilities(items, rows, seed, opt, a, rewards):
@@ -120,7 +208,8 @@ def free_champion_abilities(items, rows, seed, opt, a, rewards):
         return
     champions, rng = {items.index(n) for n in SPECIALS[3:7]}, stream(seed, 'win/champions')
     where = [(rewards, s) for s in range(120, 150) if opt['win_conditions'] & 2]
-    where += [(rewards, s) for s in range(FIRST_DLC, SPOTS)] + [(a, i) for i, r in enumerate(rows) if r[2] & DLC]
+    where += [(rewards, s) for s in range(FIRST_QUEST, FIRST_BALLAD) if opt['win_conditions'] & 2]
+    where += [(rewards, s) for s in range(FIRST_DLC, SPOTS) if is_dlc_spot(s)] + [(a, i) for i, r in enumerate(rows) if r[2] & DLC]
     for at, s in where:
         if at[s] in champions:
             monk = rng.below(120)
@@ -166,7 +255,6 @@ def entrances(seed, opt):
 
 def place_abilities(items, rows, seed, opt, a, para, door):
     rng, own = stream(seed, 'abilities'), {items.index(n) for n in ABILITIES}
-    rare = {n for n, w in fillers() if w == 1}
     names = [n[12:] for n in ABILITIES]
     bit = {n: 1 << i for i, n in enumerate(names)}
     picked = [n for i, n in enumerate(names) if i != JUMP and opt['locked_abilities'] >> i & 1]
@@ -222,15 +310,16 @@ def place_abilities(items, rows, seed, opt, a, para, door):
             at = pick(fits)
         takes[n] = needs(at)
         was, a[at] = a[at], items.index('Obj_Ability_' + n)
-        if items[was] in SPECIALS or items[was].startswith(('Weapon_', 'Armor_')):
-            to = pick(lambda i: not rows[i][2] & (FIXED | BREAKABLE | BEAST | DLC) and items[a[i]].startswith('Item_') and items[a[i]] not in rare)
-            a[to] = was
+        if must_stay(items[was]):
+            to = common_chest(items, rows, a, rng)
+            if to >= 0:
+                a[to] = was
 
 
 def distribute(items, rows, seed, opt):
     """-> (item index per chest, Paraglider chest or -1, Old Man item or -1, item per spot or -1)."""
     chests = len(rows)
-    special = {items.index(n) for n in SPECIALS}
+    special = {items.index(n) for n in SPECIALS + BOOSTS + OWN}
     placed = {i: r[1] for i, r in enumerate(rows)}      # chests, then spots
     placed.update({chests + s: -1 for s in range(SPOTS)})
 
@@ -260,8 +349,16 @@ def distribute(items, rows, seed, opt):
     bag = [rows[i][1] for i in movable]
     if roll:
         bag = list(dict.fromkeys(bag))
-    spots = list(range(SPOTS if opt['dlc'] else FIRST_DLC)) if opt['progression'] else []
-    things = [spot_vanilla(items, s) for s in spots if s < FIRST_KOROK + SEEDS or s >= FIRST_DLC]
+    spots = [s for s in range(SPOTS) if opt['dlc'] or not is_dlc_spot(s)] if opt['progression'] else []
+    things = []
+    for s in spots:
+        was = spot_vanilla(items, s)
+        if was in special:
+            things += [was] * (not FIRST_KOROK + SEEDS <= s < FIRST_DLC)
+        elif not roll or was not in bag:
+            bag.append(was)
+    for name, n in zip(SLOTS, slots_to_find(opt) if spots else ()):
+        things += [items.index(name)] * n
     if opt['win_conditions'] & 1 and spots:                     # the Champions give their souls
         spots = [s for s in spots if not 150 <= s < 154]
         placed.update({chests + 150 + i: items.index(n) for i, n in enumerate(SOULS)})
@@ -330,9 +427,10 @@ def check(items, rows, exe):
     n = 0
     for k in range(72):
         seed = rnd.choice(['Zelda', 'ganon 7', 'x', str(rnd.randrange(10 ** 9)), '0'])
-        opt = {'chests': k % 3, 'progression': k // 3 % 2, 'old_man_completion': k // 6 % 4, 'hint_currency': k // 24 % 2 * 2 + 1,
+        opt = {'chests': k % 3, 'progression': k // 3 % 2, 'old_man_completion': k // 6 % 4, 'hint_currency': k // 24 % 2,
                'locked_abilities': LOCKS[k % 7], 'win_conditions': k % 7 % 2 + k % 4 // 2 * 2 + k % 3 // 2 * 12,
-               'shrine_entrances': k % 4 % 3 and 1, 'beast_entrances': k % 8 // 4, 'dlc': int(k % 5 < 3)}
+               'shrine_entrances': k % 4 % 3 and 1, 'beast_entrances': k % 8 // 4, 'dlc': int(k % 5 < 3),
+               'master_sword': k // 2 % 2, 'inventory_slots': k // 5 % 2}
         out = subprocess.run([exe, seed] + [str(opt[o]) for o in DEFAULTS], capture_output=True, text=True).stdout.split()
         a, p, o, r = shuffle(items, rows, seed_from_text(seed), opt)
         if [int(v) for v in out] != [p, o] + a + r:
@@ -368,10 +466,13 @@ def check_log(path, exe, romfs):
     import subprocess
     import tempfile
     from gen_chest_places import places
+    from gen_quest_table import rows as quest_rows
+    title = {q[0]: q[3] for q in quest_rows(romfs)}
     items, rows = build(path)
     where, names = places(path, romfs)
     en = english_names(romfs)
     en.update(own_names())
+    en.update({n.replace('_HeroSoul', '_DLC_HeroSoul'): en[n] + ' +' for n in SPECIALS[3:7]})
     en.update({ 'Obj_DungeonClearSeal': 'Spirit Orb', 'PlayerStole2': 'Paraglider', 'Obj_AncientArrow_A_01': 'Ancient Arrow', 'Obj_BombArrow_A_01': 'Bomb Arrow'})
     for i in items:
         en.setdefault(i, i)
@@ -381,8 +482,8 @@ def check_log(path, exe, romfs):
     assert len(spots) == FIRST_DLC - FIRST_KOROK
     n = 0
     for k in range(12):
-        seed, opt = f'seed {k}', dict(zip(DEFAULTS, (k % 3, int(k % 5 > 0), k % 4, 1 + k % 2 * 2, LOCKS[k % 7], k // 2 % 2 + k // 3 % 2 * 2,
-                                                 int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9))))
+        seed, opt = f'seed {k}', dict(zip(DEFAULTS, (k % 3, int(k % 5 > 0), k % 4, 1, LOCKS[k % 7], k // 2 % 2 + k // 3 % 2 * 2,
+                                                 int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9), k // 2 % 2, k // 4 % 2)))
         subprocess.run([exe, os.path.join(romfs, 'Pack', 'Bootup_USen.pack'), out, seed] + [str(v) for v in opt.values()],
                        check=True, capture_output=True)
         log = read_log(out)
@@ -393,6 +494,10 @@ def check_log(path, exe, romfs):
         want = [('Old Man', name(old))] if para >= 0 else []
         for s, it in enumerate(rewards):
             if FIRST_KOROK <= s < FIRST_DLC:
+                continue
+            if s >= FIRST_QUEST:
+                if it >= 0:
+                    want.append((title[ALL_QUESTS[s - FIRST_QUEST][0]], name(it)))
                 continue
             shrine = s if s < FIRST_DLC else DLC_MONKS[s - FIRST_DLC]
             who = names[f'Dungeon{shrine:03}'].replace('\u2019', "'") if s < 120 or s >= FIRST_DLC else f'Trade {s - 119}' if s < 150 else \
@@ -422,9 +527,8 @@ def own_names():
     """Item actor -> name, for the mod's own items (own_items.hpp)."""
     text = open(os.path.join(RANDO, 'own_items.hpp'), encoding='utf-8').read()
     names = re.findall(r'^    \{u"([^"]+)", u"', text[text.index('kOwnItems[] = {'):], re.M)
-    own = [HINT_ITEM] + ABILITIES + SOULS
-    assert len(names) == len(own)
-    return dict(zip(own, names))
+    assert len(names) == len(OWN)
+    return dict(zip(OWN, names))
 
 
 def english_names(romfs):

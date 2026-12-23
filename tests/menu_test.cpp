@@ -63,10 +63,10 @@ static void Flows() {
                 const int32_t was = g_Menu.edit.v[i]; Press(Right); CHECK(g_Menu.edit.v[i] == was);
                 g_Menu.edit[kSettings[i].needs] = Info(kSettings[i].needs).max;
             }
-            g_Menu.edit.v[i] = kSettings[i].max;
+            g_Menu.edit.v[i] = Top(kSettings[i]);
             Str<48> n; n.Add(kSettings[i].key); Shot(n.s);
             if (kSettings[i].flags) {                  // a list to tick off, over the section
-                const int32_t all = kSettings[i].max; const int rows = CountFlags(all);
+                const int32_t all = Top(kSettings[i]); const int rows = CountFlags(all);
                 Press(A); Shot((n.Add("_list")).s); CHECK(g_Menu.edit.v[i] == all);
                 Press(X); CHECK(g_Menu.edit.v[i] == 0); Press(A); CHECK(g_Menu.edit.v[i] == 1); Press(Up); Press(A); CHECK(g_Menu.edit.v[i] == (1 | 1 << FlagAt(kSettings[i], rows - 1)));
                 Shot(n.Add("_two").s); Press(R); Press(Left); CHECK(CountFlags(g_Menu.edit.v[i]) == 2);
@@ -74,17 +74,17 @@ static void Flows() {
                 Press(Down); for (int k = 0; k < rows; ++k) { Press(A); Shot(k == 14 ? "flags_scrolled" : nullptr); Press(Down); } CHECK(g_Menu.edit.v[i] == all);
                 Press(X); CHECK(Press(B) == Result::Open); CHECK(g_Menu.edit.v[i] == 0); n.Clear().Add(kSettings[i].key).Add("_off"); Shot(n.s); g_Menu.edit.v[i] = all;
             } else if (!kSettings[i].choices) {        // a number stops at its ends; A types one
-                Press(Right); CHECK(g_Menu.edit.v[i] == kSettings[i].max);
-                Press(A); TypeNumber("7"); if (kSettings[i].max > 100) Shot("type_number"); Press(Plus); CHECK(g_Menu.edit.v[i] == 7);
-                Press(A); TypeNumber("99999"); Press(Plus); CHECK(g_Menu.edit.v[i] == kSettings[i].max);
-                Press(A); Press(Minus); CHECK(g_Menu.edit.v[i] == kSettings[i].max);
-                Press(A); Press(Plus); Press(Down); Press(A); Press(Plus); Press(Minus); CHECK(g_Menu.edit.v[i] == kSettings[i].max);      // nothing, a letter: refused
+                Press(Right); CHECK(g_Menu.edit.v[i] == Top(kSettings[i]));
+                Press(A); TypeNumber("7"); if (Top(kSettings[i]) > 100) Shot("type_number"); Press(Plus); CHECK(g_Menu.edit.v[i] == 7);
+                Press(A); TypeNumber("99999"); Press(Plus); CHECK(g_Menu.edit.v[i] == Top(kSettings[i]));
+                Press(A); Press(Minus); CHECK(g_Menu.edit.v[i] == Top(kSettings[i]));
+                Press(A); Press(Plus); Press(Down); Press(A); Press(Plus); Press(Minus); CHECK(g_Menu.edit.v[i] == Top(kSettings[i]));      // nothing, a letter: refused
                 Press(A); TypeNumber("0"); Press(Plus); CHECK(g_Menu.edit.v[i] == kSettings[i].min);
                 Press(Left); CHECK(g_Menu.edit.v[i] == kSettings[i].min);
                 Press(Right); CHECK(g_Menu.edit.v[i] == kSettings[i].min + kSettings[i].step);
             } else {
                 Press(Right); CHECK(g_Menu.edit.v[i] == kSettings[i].min);
-                Press(Left); CHECK(g_Menu.edit.v[i] == kSettings[i].max);
+                Press(Left); CHECK(g_Menu.edit.v[i] == Top(kSettings[i]));
             }
             Press(Y); CHECK(g_Menu.edit.v[i] == kSettings[i].def);
             Press(Down);
@@ -145,7 +145,7 @@ static void Fuzz() {
         if (r != Result::Open) g_Menu.Open((uint64_t)rand());
         g_Menu.TakeSound();
         if (i % 7 == 0) Frame();
-        for (unsigned s = 0; s < kSettingCount; ++s) CHECK(g_Menu.edit.v[s] >= kSettings[s].min && g_Menu.edit.v[s] <= kSettings[s].max);
+        for (unsigned s = 0; s < kSettingCount; ++s) CHECK(g_Menu.edit.v[s] >= kSettings[s].min && g_Menu.edit.v[s] <= Top(kSettings[s]));
         CHECK(g_Menu.presets.count <= kMaxPresets && Len(g_Menu.seed.s) >= 1);
         if (g_Menu.presets.count > most) most = g_Menu.presets.count;
         if (g_Fails > 20) return;

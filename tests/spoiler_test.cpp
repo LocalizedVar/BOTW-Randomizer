@@ -15,6 +15,7 @@
 #include "rando/spoiler.hpp"
 
 using namespace Rando;
+using QuestTable::kQuestCount, QuestTable::kSideQuestCount;
 
 static int g_Fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); ++g_Fails; } } while (0)
@@ -64,8 +65,8 @@ int main(int argc, char** argv) {
     if (argc > 3) {
         if (argc > 7) {     // spoiler_test <pack> <out> <seed> <settings, as for data_test>
             Values v = DefaultValues();
-            const Id ids[] = {Id::Chests, Id::Progression, Id::OldMan, Id::HintCurrency, Id::LinkAbilities, Id::WinConditions, Id::ShrineEntrances, Id::BeastEntrances, Id::Dlc};
-            for (int i = 0; i < 9 && 4 + i < argc; ++i) v[ids[i]] = atoi(argv[4 + i]);
+            const Id ids[] = {Id::Chests, Id::Progression, Id::OldMan, Id::HintCurrency, Id::LinkAbilities, Id::WinConditions, Id::ShrineEntrances, Id::BeastEntrances, Id::Dlc, Id::MasterSword, Id::InventorySlots};
+            for (int i = 0; i < 11 && 4 + i < argc; ++i) v[ids[i]] = atoi(argv[4 + i]);
             BuildRun(g_Run, v, argv[3]);
         } else {
             const std::vector<uint8_t> sav = Load(argv[3]);
@@ -111,18 +112,19 @@ int main(int argc, char** argv) {
             v[Id::EnemySpawns] = (int16_t)(k % 5); v[Id::EnemyDrops] = (int16_t)(k / 3 % 2); v[Id::ShrineEntrances] = (int16_t)(k / 4 % 2); v[Id::BeastEntrances] = (int16_t)(k / 8 % 2);
             v[Id::RandomStats] = (int16_t)(k / 5 % 2); v[Id::StatsDeviation] = (int16_t)(k / 10 % 2);
             v[Id::LinkAbilities] = k / 2 % 2 ? k % 3 ? Val::AbilitiesAll : 0x20003 : 0; v[Id::WinConditions] = k / 3 % 16;
-            const bool dlc = k % 7 > 2; v[Id::Dlc] = dlc;
+            v[Id::Shops] = k % 4 != 3; v[Id::MasterSword] = k % 5 == 1; const bool dlc = k % 7 > 2; v[Id::Dlc] = dlc;
             unsigned there = 0, master = 0; for (const Entry& e : kChests) (e.flags & kMaster ? master : there) += dlc || !(e.flags & kDlc);
             char seed[20]; sprintf(seed, "%d", k); BuildRun(g_Run, v, seed);
             const uint32_t n = Spoiler::Write(g_Run, g_Names, g_Text.data(), (uint32_t)g_Text.size());
             CHECK(n && n < Spoiler::kPackMax * 9 / 10);
             if (n > most) most = n;
             const std::string text(g_Text.data(), n);
-            for (const char* raw : {"Item_", "Weapon_", "Obj_", "Enemy_", "Animal_", "PlayerStole", "Location_", "Dungeon0", "Dungeon1"}) CHECK(text.find(raw) == std::string::npos);
+            for (const char* raw : {"Item_", "Weapon_", "Obj_", "Enemy_", "Animal_", "Armor_", "Mannequin_", "Npc_", "PlayerStole", "Location_", "Dungeon0", "Dungeon1"}) CHECK(text.find(raw) == std::string::npos);
             Parts p = Read(n);
-            CHECK(p["RUN"][2][1] == seed && Rows(p, "CHESTS") == there && Rows(p, "MASTER MODE CHESTS") == (dlc ? master : 0) && Rows(p, "SETTINGS") == kSettingCount - 3 && Rows(p, "KEYWORDS") == kSectionCount && Rows(p, "KEY ITEMS") == Hints::kItemHints - kAbilityCount + CountFlags(v[Id::LinkAbilities]));
+            CHECK(p["RUN"][2][1] == seed && Rows(p, "CHESTS") == there && Rows(p, "MASTER MODE CHESTS") == (dlc ? master : 0) && Rows(p, "SETTINGS") == kSettingCount - 5 && Rows(p, "KEYWORDS") == kSectionCount && Rows(p, "KEY ITEMS") == Hints::kItemHints - 1 + (k % 5 == 1) - kAbilityCount + CountFlags(v[Id::LinkAbilities]));
+            CHECK(Rows(p, "SHOPS") == (k % 4 != 3 ? Shops::kGoodCount : 0));
             CHECK(Rows(p, "KOROKS") == (k % 2 ? KorokTable::kKorokCount : 0));
-            CHECK(Rows(p, "REWARDS") == (k % 2 ? kFirstKorok + (dlc ? kDlcMonkCount : 0) : 0) + (k % 4 ? 1 : 0));
+            CHECK(Rows(p, "REWARDS") == (k % 2 ? kFirstKorok + QuestTable::kSideQuestCount + (dlc ? kDlcMonkCount + kQuestCount - kSideQuestCount : 0) : 0) + (k % 4 ? 1 : 0));
             CHECK(Rows(p, "ENEMIES") == (k % 5 || k / 3 % 2 ? (dlc ? EnemyTable::kSpawnCount : EnemyTable::kBaseSpawnCount) : 0));
             CHECK(Rows(p, "LOOSE ITEMS") == (k / 2 % 3 ? Loose::kSpotCount : 0) && Rows(p, "GROWING THINGS") == (k / 2 % 3 ? Loose::kPatchCount : 0));
             CHECK(Rows(p, "ENTRANCES") == (k / 4 % 2 ? (k / 8 % 2 ? Entrances::kGateCount : kMonkCount) : 0));

@@ -23,13 +23,22 @@ def raw(b):
 
 def main():
     text = open(HEADER, encoding='utf-8').read()
+    seeds = text[text.index('kSeedChecks[] = {'):]
+    seeds = seeds[:seeds.index('\n};')]
     text = text[text.index('kPatches[] = {'):]
     want = re.findall(r'\{"(\w+)", (\d+), "(\w+)", "(\w+)"\}', text[:text.index('\n};')])
     assert len(want) == 12, len(want)
+    quests = open(os.path.join(os.path.dirname(HEADER), 'quest_table.hpp'), encoding='utf-8').read()
+    calls = [(f, i, 'CheckTargetActorName', v) for f, i, v in re.findall(r'\{"(\w+)", (\d+), "(\w+)", \d+\}', quests)]
+    assert len(calls) == int(re.search(r'kCallCount = (\d+)', quests)[1])
+    seeds = [(f, i, 'PorchItemName', 'Obj_KorokNuts') for f, i in re.findall(r'\{"(\w+)", (\d+)\}', seeds)]
+    assert len(seeds) == 18, len(seeds)
+    want += calls + seeds
     flows = {w[0] for w in want}
     romfs, events = sys.argv[1], {}
     packs = [p for n in flows for p in glob.glob(os.path.join(romfs, 'Event', n + '.*pack'))]
-    for p in packs + sorted(glob.glob(os.path.join(romfs, 'Pack', '*.pack'))):
+    dlc = [p for p in glob.glob(os.path.join(dlc_romfs(romfs), 'Event', '*.*pack')) if os.path.basename(p).split('.')[0] in flows] if have_dlc(romfs) else []
+    for p in packs + dlc + sorted(glob.glob(os.path.join(romfs, 'Pack', '*.pack'))):
         if flows <= set(events):
             break
         try:
@@ -43,11 +52,35 @@ def main():
     bad = 0
     for flow, i, key, value in want:
         e = events[flow][int(i)] if flow in events and int(i) < len(events[flow]) else {}
-        if e.get('type') != 'subflow' or (e.get('params') or {}).get(key) != value or e.get('entry') not in ('GetItemByName', 'GetMatome', 'GetItemByNameMatome'):
+        if flow not in events and flow.startswith('Demo622') and not have_dlc(romfs):
+            continue
+        ok = e.get('query') == 'HasPorchItem' if key == 'PorchItemName' else e.get('type') == 'subflow' and e.get('entry') in ('GetItemByName', 'GetMatome', 'GetItemByNameMatome')
+        if not ok or (e.get('params') or {}).get(key) != value:
             print(f'check_events.py: {flow} event {i} is not what the mod expects: {e}')
             bad += 1
     print(f'check_events.py: {len(want) - bad} of {len(want)} patched events match the game files')
-    return bad + check_dlc_monks(romfs) + check_talk(romfs) != 0
+    return bad + check_sword(romfs) + check_dlc_monks(romfs) + check_talk(romfs) != 0
+
+
+def have_dlc(romfs):
+    try:
+        return bool(dlc_romfs(romfs))
+    except AssertionError:
+        return False
+
+
+def check_sword(romfs):
+    """sword.hpp: the entry that starts at another of the Great Deku Tree's lines."""
+    text = open(os.path.join(os.path.dirname(HEADER), 'sword.hpp'), encoding='utf-8').read()
+    count, entry, was, now = map(int, re.search(r'kFlowEvents = (\d+), kEntry = (\d+), kFrom = (\d+), kTo = (\d+)', text).groups())
+    for name, data in Sarc(raw(open(os.path.join(romfs, 'Event', 'Get_MasterSword.sbeventpack'), 'rb').read())).items():
+        if name.endswith('.bfevfl'):
+            f = read_bfevfl(raw(data))[0]
+    e, starts = f['events'], list(f['entry_points'].items())
+    ok = (f['name'] == 'Get_MasterSword' and len(e) == count and starts[entry][0] == 'NukiGameDekuHint' and starts[entry][1]['event'] == was
+          and e[now]['action'] == 'Demo_Talk' and e[now]['params']['MessageId'].startswith('EventFlowMsg/Get_MasterSword:Deku_Cancel'))
+    print('check_events.py: the pedestal of the Master Sword is ' + ('what the mod expects' if ok else 'NOT what the mod expects'))
+    return not ok
 
 
 def check_dlc_monks(romfs):

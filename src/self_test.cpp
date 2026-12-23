@@ -91,6 +91,8 @@ void ReadAutopilot() {
     static int s_Warp = 0;
     if (stick[2] && stick[2] != s_Warp && Rando::CurrentRun().active) {
         s_Warp = stick[2];
+        Rando::Pouch::PlainSafeString key;       // and a full purse
+        if (Rando::Pouch::MakeString(key, "CurrentRupee")) base::Call<bool(int, const Rando::Pouch::PlainSafeString*, bool)>(game::setS32ByKey)(9000, &key, false);
         for (int i = 0; i < 3; ++i) Rando::DebugHost::impl::g_WarpTo[i] = static_cast<float>(stick[3 + i]);
         Rando::DebugHost::impl::g_WarpRun = Rando::CurrentRun().id;
         Rando::DebugHost::impl::Store(Rando::DebugHost::impl::g_WarpAsked, 1);

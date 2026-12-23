@@ -107,6 +107,21 @@ inline void LogEventStrings(uintptr_t ev, const char* tag, uint32_t state, uint6
 // ---- cutscenes ------------------------------------------------------------
 
 inline uint32_t g_EventFrames = 0;             // goes up while an event is running
+// The event that is running or was the last to. Two matter: Link waking up (welcome_host.hpp),
+// and what follows the last hit on Ganon: tracker_host.hpp stops the clock when it begins, as the
+// game's own flag IsPlayed_Demo147_0 comes only after it.
+enum Scene : uint8_t { kOther, kWakesUp, kGanonFalls };
+inline uint8_t g_Scene = kOther;
+inline Scene LastScene() { return static_cast<Scene>(__atomic_load_n(&g_Scene, __ATOMIC_RELAXED)); }
+// An event's name is at +0x18 of it, the text itself or a pointer to it.
+inline bool IsNamed(uintptr_t ev, const char* name) {
+    if (base::Readable(ev, 0x38) < 0x38) return false;
+    unsigned len = 0;
+    if (const char* s = reinterpret_cast<const char*>(ev + 0x18); PrintableRun(s, 0x20, len)) return Eq(s, name);
+    const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + 0x18);
+    return p >= 0x1000000 && p < 0x8000000000ull && base::Readable(p, 64) == 64 && PrintableRun(reinterpret_cast<const char*>(p), 64, len) &&
+           Eq(reinterpret_cast<const char*>(p), name);
+}
 inline base::Hook<void(void* player)> HandleEventSkipHook;
 inline void OnHandleEventSkip(void* player) {
     HandleEventSkipHook.original(player);
@@ -123,6 +138,7 @@ inline void OnHandleEventSkip(void* player) {
     static unsigned s_Skips = 0, s_Logged = 0;
     if (p != s_Player || ev != s_Event) {
         s_Player = p; s_Event = ev; s_LastState = state;
+        __atomic_store_n(&g_Scene, static_cast<uint8_t>(IsNamed(ev, "Demo102_0") ? kWakesUp : IsNamed(ev, "Demo147_0") ? kGanonFalls : kOther), __ATOMIC_RELAXED);
         if (s_Logged++ < 150) LogEventStrings(ev, "start", state, flags);
     } else if (state != s_LastState) {
         if (s_Logged++ < 150) base::Log("Cutscene: state %u -> %u", s_LastState, state);
@@ -156,8 +172,9 @@ constexpr uint32_t kTyping = 1, kWaiting = 2;
 constexpr unsigned kPressEvery = 10;    // frames between presses in one state
 constexpr unsigned kMaxPresses = 3;     // per state; then wait for it to change
 constexpr unsigned kReadFrames = 90;    // of a page that is to be read (30 a second)
+constexpr unsigned kLongRead = 240;     // of one with something to know in it
 
-inline std::atomic<bool> g_Read{false};
+inline std::atomic<unsigned> g_Read{0};          // frames the page is left alone; Link can go on himself
 
 inline void Press() { base::pad::Press(base::pad::Mask(base::pad::Button::A), 8); }     // 8 polls, should we stop running
 inline void Release() { base::pad::StopPressing(); }
@@ -191,7 +208,7 @@ inline void OnMessageDialogUpdate(void* dialog) {
         if (s_Logged++ < 300)
             base::Log("Talk: state %u -> %u (choices %u, after %u frames, %u press(es))",
                       s_State, state, choices, s_Frames, s_Presses);
-        if (d == s_Dialog && s_State == kWaiting) g_Read.store(false, std::memory_order_relaxed);
+        if (d == s_Dialog && s_State == kWaiting) g_Read.store(0, std::memory_order_relaxed);
         s_Dialog = d; s_State = state; s_Frames = 0; s_Presses = 0;
     } else if (s_Frames < 100000) {
         ++s_Frames;
@@ -199,7 +216,7 @@ inline void OnMessageDialogUpdate(void* dialog) {
 
     if (!Active(Id::TextAdvance) || choices != 0 || s_ReleaseIn) return;
     if (s_Presses >= kMaxPresses || state != kWaiting) return;
-    if (s_Frames < kReadFrames && g_Read.load(std::memory_order_relaxed)) return;
+    if (s_Frames < g_Read.load(std::memory_order_relaxed)) return;
     if (s_Presses && s_Frames - s_LastPress < kPressEvery) return;
     ++s_Presses; s_LastPress = s_Frames;
     Press();
@@ -209,7 +226,7 @@ inline void OnMessageDialogUpdate(void* dialog) {
 }  // namespace impl
 
 // The text about to be shown is not to be hurried past.
-inline void LetRead() { impl::g_Read.store(true, std::memory_order_relaxed); }
+inline void LetRead(unsigned frames = impl::kReadFrames) { impl::g_Read.store(frames, std::memory_order_relaxed); }
 
 inline void Init() {
     impl::HandleEventSkipHook.Set(game::EventPlayer_handleEventSkip, impl::OnHandleEventSkip);

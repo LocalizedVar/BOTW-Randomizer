@@ -152,6 +152,7 @@ private:
             case Where::ShrineChest: case Where::Monk: s.Add("In a shrine, "); break;
             case Where::BeastChest: case Where::BeastHeart: s.Add("In a Divine Beast, "); break;
             case Where::Champion: s.Add("With a Champion, "); break;
+            case Where::Quest: return s.Add("From a side quest");
             case Where::Chest: case Where::Korok: break;
         }
         return s.Add(RegionName(a.spot.region).s);
@@ -175,6 +176,9 @@ private:
             case Where::Korok:
                 line.Add("Near ").Add(Plain([&](Spoiler::Text& t) { Spoiler::Landmark(t, *m_W.names, KorokTable::kKoroks[a.where.index].place); }).s);
                 more.Add("A hidden Korok has it. "); break;
+            case Where::Quest:
+                line.Add(QuestTable::kQuests[a.where.index].title);
+                more.Add("It is the reward of this side quest."); return;
             case Where::Statue:
                 line.Add("Any Goddess Statue");
                 more.Add("It is trade number ").Num(a.where.index + 1).Add(" for four Spirit Orbs, counting every statue together."); return;

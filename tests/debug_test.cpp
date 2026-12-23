@@ -36,6 +36,75 @@ static void TypeText(const char* s, int r) {
 }
 static float Off(const float* a, const float* b) { return fabsf(a[0] - b[0]) + fabsf(a[1] - b[1]) + fabsf(a[2] - b[2]); }
 
+// ---- Give Items: the game's side of it ------------------------------------
+static unsigned g_Orders = 0;
+static bool Answer(const char* why = "", unsigned less = 0) {       // gives what was asked for
+    Order o{};
+    if (!g_Menu.TakeOrder(o)) return false;
+    ++g_Orders;
+    CHECK(o.names >= 1 && o.names <= kAbilityCount && (o.times == 1 || o.times == 10));
+    for (unsigned n = 0; n < o.names; ++n)
+        for (unsigned i = 0; i < kItemCount; ++i) if (Eq(o.name[n], kItemNames[i]) && OnlyOne(i)) { CHECK(!g_World.have[i] && o.times == 1); if (!less) g_World.have[i] = true; }
+    g_Menu.Given(o.names * o.times - less, why, g_World.have);
+    return true;
+}
+static bool Listed(const char* actor) {
+    for (unsigned i = 0; i < g_Menu.GiftCountForTest(); ++i) if (Eq(g_Menu.GiftForTest(i), actor)) return true;
+    return false;
+}
+static void Gifts() {
+    Values v = DefaultValues();
+    v[Id::LinkAbilities] = (1 << kAbilityCount) - 1;
+    BuildRun(g_Run, v, "Zelda");
+    Open("G-7"); Press(L);
+    // Every ability that is an item in this run, in order; jumping comes with climbing.
+    CHECK(g_Menu.GiftCountForTest() == kAbilityCount - 1 && Listed("Obj_Ability_Climb") && !Listed("Obj_Ability_Jump"));
+    Shot("debug_give");
+    CHECK(Press(A) && Answer() && g_World.have[AbilityItem(Ability::Climb)] && g_Orders == 1); Shot("debug_given");
+    Press(A); CHECK(!Answer());                                         // he has it
+    Press(Down); Press(A); Press(A); CHECK(Answer("There is no room for more", 1) && !Answer());    // one order at a time
+    Press(X); CHECK(Answer()); Press(X); CHECK(!Answer());
+    for (unsigned a = 0; a < kAbilityCount; ++a) CHECK(g_World.have[kFirstAbility + a] == (a != static_cast<unsigned>(Ability::Jump)));
+    // All that chests and rewards hold is in one of the groups, except for what is left out on purpose.
+    static bool there[kItemCount];
+    unsigned counts[7], all = 0;
+    for (unsigned g = 0; g < 7; ++g) {
+        counts[g] = g_Menu.GiftCountForTest(); all += counts[g];
+        for (unsigned i = 0; i < kItemCount; ++i) there[i] |= Listed(kItemNames[i]);
+        for (unsigned i = 0; i < counts[g]; ++i) for (unsigned k = 0; k < i; ++k) CHECK(!Eq(g_Menu.GiftForTest(i), g_Menu.GiftForTest(k)) && !Eq(g_Menu.GiftNameForTest(i), g_Menu.GiftNameForTest(k)));
+        if (g == 1) { CHECK(Listed("PlayerStole2") && Listed("Obj_Soul_Urbosa") && Listed("PutRupee_Gold")); Shot("debug_give_special"); Press(X); CHECK(!Answer()); Press(Down); Press(X); CHECK(Answer()); }
+        if (g == 2) { CHECK(Listed("Weapon_Sword_070") && Listed("Weapon_Sword_502")); Shot("debug_give_weapons"); Press(X); CHECK(!Answer()); Press(A); CHECK(Answer()); }
+        if (g == 3) { CHECK(Listed("NormalArrow") && Listed("AncientArrow") && Listed("Weapon_Bow_001")); Shot("debug_give_bows"); }
+        if (g == 5) { CHECK(Listed("Armor_001_Upper") && !Listed("Armor_001_Head_B")); if (g_Names.ok) CHECK(!Listed("Armor_Default_Head")); Shot("debug_give_armor"); }
+        if (g == 6) { Press(X); CHECK(Answer("There is no room for more", 4)); Shot("debug_give_food"); }
+        Press(Right);
+    }
+    CHECK(g_Menu.GiftCountForTest() == counts[0]);                      // around once
+    for (unsigned i = 0; i < kItemCount; ++i) {
+        const char* n = kItemNames[i];
+        const bool out = Eq(n, "KeySmall") || Eq(n, "Obj_Maracas") || Eq(n, "Obj_HintStone") || Eq(n, "Obj_Armor_115_Head") || Eq(n, "Obj_Ability_Jump") || StartsWith(n, "GameRomHorse") ||
+                         (n[0] == 'O' && strstr(n, "Arrow"));
+        if (there[i] == out) printf("  %s: %s\n", n, out ? "listed" : "missing");
+        CHECK(there[i] != out);
+    }
+    printf("give: %u things (%u abilities, %u special, %u weapons, %u bows and arrows, %u shields, %u armor, %u food and materials)\n",
+           all, counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6]);
+    if (g_Names.ok) {                                                   // a search goes through all groups; B ends it
+        Press(Y); TypeText("master", 1); Press(Plus); CHECK(Listed("Weapon_Sword_070") && g_Menu.GiftCountForTest() == 1); Shot("debug_give_search");
+        CHECK(Press(A) && Answer()); CHECK(Press(B)); CHECK(g_Menu.GiftCountForTest() == counts[0]);
+    }
+    CHECK(!Press(B));
+    // What was asked for before the menu closed isn't waited for after.
+    for (bool& h : g_World.have) h = false;
+    Open("G-7"); Press(A); Press(B); Open("G-7"); CHECK(!Answer()); Press(A); CHECK(Answer());
+    // Nothing locked: no abilities to give.
+    v[Id::LinkAbilities] = 0; BuildRun(g_Run, v, "Zelda");
+    Open("G-7"); CHECK(g_Menu.GiftCountForTest() == 0); Press(A); Press(X); CHECK(!Answer()); Shot("debug_give_none");
+    for (bool& h : g_World.have) h = false;
+    BuildRun(g_Run, DefaultValues(), "Zelda");
+    Press(R);                                                           // back to the first page
+}
+
 // Opens the menu on `map`, goes through every item and place and warps to
 // each. Counts what a warp led to; every chest must have been reached.
 static unsigned g_Direct, g_Entrance, g_Loose, g_Refused;
@@ -120,6 +189,8 @@ int main(int argc, char** argv) {
     if (!pack.empty()) CHECK(Spoiler::LoadNames(g_Names, {pack.data(), (uint32_t)pack.size()}, Spoiler::kPacks[0][1], text.data(), (uint32_t)text.size()));
     BuildRun(g_Run, DefaultValues(), "Zelda");
 
+    if (!only && !fuzz) Gifts();
+
     // Items, search, places.
     Open("G-7"); Shot("debug_items");
     float to[3];
@@ -157,7 +228,7 @@ int main(int argc, char** argv) {
     CHECK(Eq(MapSquare(-6000, -9000).s, "MainField/A-1") && Eq(MapSquare(5000, 4000).s, "MainField/J-8"));
 
     // Every item and every place, from the field, a shrine, a Divine Beast.
-    Press(R);
+    Press(R, 2);                // from Map Pins, past Give Items, to Find Items
     if (only) { Everywhere(only, only[1] != '-'); printf("debug_test %s: %s (%d failed)\n", only, g_Fails ? "FAILED" : "ok", g_Fails); return g_Fails != 0; }
 
     if (!fuzz) { printf("debug_test: %s (%d failed)\n", g_Fails ? "FAILED" : "ok", g_Fails); return g_Fails != 0; }
@@ -168,19 +239,22 @@ int main(int argc, char** argv) {
     Pad p{};
     for (int i = 0; i < 50000; ++i) {
         for (auto b : kButtons) if (rand() % 6 == 0) p.*b = rand() % 3 == 0;
-        if (!g_Menu.Tick(p, g_Pos)) {
+        const bool open = g_Menu.Tick(p, g_Pos);
+        if (rand() % 3 == 0) Answer(rand() % 2 ? "There is no room for more" : "", rand() % 4 ? 0 : 1);
+        if (!open) {
             if (g_Menu.TakeWarp(to)) { ++warps; CHECK(to[0] >= -5000.0f && to[0] <= 5000.0f && to[1] > -600 && to[1] < 3100); for (int k = 0; k < 3; ++k) g_Pos[k] = to[k]; }
             static const char* const maps[] = {"G-7", "Dungeon012", "RemainsFire", "", "Dungeon130"};
             g_World.pinCount = rand() % 80;
             for (auto& q : g_World.pins) { q[0] = (float)(rand() % 9000 - 4500); q[1] = (float)(rand() % 1500); q[2] = (float)(rand() % 7000 - 3500); }
             for (float& c : g_World.pins[0]) c = 50;
             g_World.map.Clear().Add(maps[rand() % 5]);
-            if (rand() % 20 == 0) { char s[12]; sprintf(s, "%d", rand()); Values v = DefaultValues(); v[Id::Chests] = (int16_t)(rand() % 3); v[Id::OldMan] = (int16_t)(rand() % 4); v[Id::World] = (int16_t)(rand() % 3); v[Id::Progression] = (int16_t)(rand() % 2); BuildRun(g_Run, v, s); }
+            for (bool& h : g_World.have) h = false;
+            if (rand() % 20 == 0) { char s[12]; sprintf(s, "%d", rand()); Values v = DefaultValues(); v[Id::Chests] = (int16_t)(rand() % 3); v[Id::OldMan] = (int16_t)(rand() % 4); v[Id::World] = (int16_t)(rand() % 3); v[Id::Progression] = (int16_t)(rand() % 2); v[Id::LinkAbilities] = rand() % (1 << kAbilityCount); BuildRun(g_Run, v, s); }
             g_Menu.Open(g_World); ++opens;
         }
         if (i % 50 == 0) Shot(nullptr);
     }
-    printf("fuzz: %u opens, %u warps, at most %u of %u quads\n", opens, warps, g_MaxQuads, Canvas::kMaxQuads);
+    printf("fuzz: %u opens, %u warps, %u orders, at most %u of %u quads\n", opens, warps, g_Orders, g_MaxQuads, Canvas::kMaxQuads);
     printf("debug_test fuzz %d: %s (%d failed)\n", fuzz, g_Fails ? "FAILED" : "ok", g_Fails);
     return g_Fails != 0;
 }

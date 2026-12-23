@@ -2,10 +2,11 @@
 // The items that only exist in the randomizer: everything from kHintItem on in
 // chest_table.hpp (datagen/gen_chest_table.py adds them).
 //
-//   Gossip Shard   a currency for hints
+//   Gossip Shard   a currency for hints, in runs from before 1.1.1
 //   abilities      Climbing, Talking, ...: what Link can't do without them (abilities.hpp)
 //   souls          "Soul of Revali", ...: a Champion's thanks, when the Divine Beasts are
 //                  a win condition (win.hpp)
+//   slots          "Weapon Slot Up", ...: room for one more (slots.hpp)
 //
 // This is what they are called and look like. own_item_hooks.hpp makes them real.
 #include <cstdint>
@@ -61,14 +62,18 @@ inline constexpr OwnItem kOwnItems[] = {
     {u"Soul of Mipha", u"The Zora Champion's soul is free again,\nand so is Vah Ruta.\nIt will stand by you against Ganon.", "Weapon_Spear_050", nullptr},
     {u"Soul of Daruk", u"The Goron Champion's soul is free again,\nand so is Vah Rudania.\nIt will stand by you against Ganon.", "Weapon_Lsword_054", nullptr},
     {u"Soul of Urbosa", u"The Gerudo Champion's soul is free again,\nand so is Vah Naboris.\nIt will stand by you against Ganon.", "Weapon_Sword_052", nullptr},
+    {u"Weapon Slot Up", u"A blessing from the forest.\nEach one of these makes room\nfor one more weapon.", "Weapon_Sword_002", nullptr},
+    {u"Bow Slot Up", u"A blessing from the forest.\nEach one of these makes room\nfor one more bow.", "Weapon_Bow_002", nullptr},
+    {u"Shield Slot Up", u"A blessing from the forest.\nEach one of these makes room\nfor one more shield.", "Weapon_Shield_003", nullptr},
 };
 inline constexpr unsigned kOwnItemCount = sizeof(kOwnItems) / sizeof(kOwnItems[0]);
 static_assert(kHintItem + kOwnItemCount == kItemCount && kFirstAbility == kHintItem + 1 && kFirstSoul == kFirstAbility + kAbilityCount &&
-              kFirstSoul + kSoulCount == kItemCount);
+              kFirstSoul + kSoulCount == kFirstSlot && kFirstSlot + kSlotCount == kItemCount);
 
 inline constexpr bool IsOwn(unsigned item) { return item >= kHintItem && item < kItemCount; }
 inline constexpr bool IsAbility(unsigned item) { return item >= kFirstAbility && item < kFirstSoul; }
-inline constexpr bool IsSoul(unsigned item) { return item >= kFirstSoul && item < kItemCount; }
+inline constexpr bool IsSoul(unsigned item) { return item >= kFirstSoul && item < kFirstSlot; }
+inline constexpr bool IsSlot(unsigned item) { return item >= kFirstSlot && item < kItemCount; }
 inline constexpr uint16_t AbilityItem(Ability a) { return static_cast<uint16_t>(kFirstAbility + static_cast<unsigned>(a)); }
 inline constexpr const OwnItem& Own(unsigned item) { return kOwnItems[item - kHintItem]; }
 inline Str<32> OwnName(unsigned item) {                 // plain ASCII, all of them

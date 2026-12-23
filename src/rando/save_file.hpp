@@ -25,6 +25,8 @@
 #include "events.hpp"
 #include "slot_seed.hpp"
 #include "title_menu.hpp"
+#include "tracker_host.hpp"
+#include "welcome_host.hpp"
 
 namespace Rando::SaveFile {
 
@@ -77,6 +79,7 @@ inline bool Write(const char* path, uint32_t n) {
 
 inline void OnSave(const char* path, unsigned slot) {
     using namespace TitleMenu::impl;
+    Tracker::BeforeSave();
     const Run& r = CurrentRun();
     uint32_t n = r.active ? SerializeRun(r, g_Buffer, kRunFileMax) : 0;
     if (!r.active && g_OpaqueSize) {
@@ -118,6 +121,8 @@ inline void OnLoad(const char* path) {
     Events::Refresh();
     Entrances::Reset();
     const Run& r = CurrentRun();
+    Tracker::OnRun();
+    Welcome::OnLoad();
     if (ok) AskSpoiler();
     const bool over = Challenges::OnLoaded();
     base::Log("Save: %s: %u bytes, result %u, RandomizerVersion %s (this build %s), seed '%s'", path, n, static_cast<unsigned>(res),

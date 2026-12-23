@@ -86,8 +86,20 @@ inline bool LooseItem(void* sensor, const PlainSafeString* name, uintptr_t obj, 
     if (n < 80) { ++n; base::Log("%s: %u %s -> %s", s->flags & Loose::kWild ? "Wild" : "Loose", hash, name->top, *out); }
     return true;
 }
+// What stands on a shop's counter (shop_hooks.hpp), null: that isn't ours.
+inline const char* (*g_OnCounter)(uint32_t hash) = nullptr;
 inline bool OnScaleActor(void* sensor, const PlainSafeString* name, uintptr_t obj, const char** out, void* params, const float* pos) {
     const Run& run = CurrentRun();
+    if (g_OnCounter && Wanted(Id::Shops) && name && name->top && Plausible(obj) &&
+        (StartsWith(name->top, "Item_") || StartsWith(name->top, "Obj_") || StartsWith(name->top, "Mannequin_"))) {
+        const uint32_t hash = ReadHash(obj + 0x28);
+        if (const char* now = g_OnCounter(hash)) {
+            static unsigned s_Logged = 0;
+            if (s_Logged++ < 80) base::Log("Shops: %u %s -> %s", hash, name->top, now);
+            *out = now;
+            return true;
+        }
+    }
     if ((Wanted(Id::LooseItems) || Wanted(Id::WildItems)) && name && name->top && Plausible(obj) &&
         (StartsWith(name->top, "Weapon_") || StartsWith(name->top, "Item_") || StartsWith(name->top, "Obj_")))
         return LooseItem(sensor, name, obj, out, params, pos);

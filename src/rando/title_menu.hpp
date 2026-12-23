@@ -311,6 +311,7 @@ inline bool NewGameWindowsClosed() {
 
 inline bool g_InTitle = false, g_Caught = false, g_HardMode = false;
 inline bool g_AtTitle = false;             // no save loaded since the title screen
+inline uint64_t g_TitleSeen = 0;           // when it was last there. It goes on for a moment after a save is loaded
 inline bool g_NewGame = false;             // started from the menu, nothing saved yet ...
 inline uint32_t g_NewGameSeq = 0;          // ... and Link's tick count at that moment
 inline uint32_t g_DrawSeen = 0, g_NoDraw = 0;
@@ -323,6 +324,8 @@ inline void WatchDrawing() {
 }
 inline bool CanShow() { return g_Texture && g_DrawTicks && g_NoDraw < 60; }
 
+inline void (*g_OnNewRun)() = nullptr;     // welcome_host.hpp
+
 inline void StartRun(const Values& v, const char* seed) {
     BuildRun(SpareRun(), v, seed, static_cast<uint32_t>(Mix64(Tick() ^ Fnv64(seed))));
     Enemies::Prepare(SpareRun().values, SpareRun().seed);
@@ -331,6 +334,7 @@ inline void StartRun(const Values& v, const char* seed) {
     Events::Refresh();
     Entrances::Reset();
     Challenges::OnNewRun();
+    if (g_OnNewRun) g_OnNewRun();
     g_NewGame = true; g_AtTitle = false;
     g_NewGameSeq = PosHud::impl::g_TickSeq;
     g_OpaqueSize = 0;
@@ -406,6 +410,7 @@ inline void OnTitleUpdate(void* screen) {
     }
 
     g_NewGame = false; g_AtTitle = true;   // whatever ran before is over
+    __atomic_store_n(&g_TitleSeen, Tick(), __ATOMIC_RELAXED);
     Challenges::OnTitle();
     g_InTitle = true; g_Caught = false;
     TitleUpdateHook.original(screen);

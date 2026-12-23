@@ -251,6 +251,25 @@ inline const void* OnSet(uintptr_t mgr, const Chests::impl::PlainSafeString* nam
 
 }  // namespace impl
 
+// What someone says instead of a text of the game, whether Link can talk or not. Null: that text.
+// Hestu, when he has no use for Korok Seeds, and the Great Deku Tree without the Master Sword.
+inline constexpr const char16_t* kHestuSays = u"Shalaka! Korok Seeds are of no use to me\nany more. But I heard there are things\nout there that let you carry more gear!";
+inline constexpr const char16_t* kDekuSays = u"Sorry, but Zelda never gave me the\nMaster Sword. It must be in a chest\nsomewhere in Hyrule.";
+inline const char16_t* Answer(const void* set, const char* label) {
+    static constexpr uint32_t kHestu[] = {Fnv32("Npc_OldKorok:talk32"), Fnv32("OldKorok_Help:Talk12"), Fnv32("Npc_OldKorok_Forest:talk02"),
+                                          Fnv32("Npc_OldKorok_Rvs:talk02"), Fnv32("Npc_OldKorok_WetLand:talk02")};
+    static constexpr uint32_t kSword = Fnv32("Get_MasterSword");
+    const Run& r = CurrentRun();
+    if (!r.active || !set || !label || (!r.values[Id::SlotItems] && r.values[Id::MasterSword] != Val::SwordChest)) return nullptr;
+    const uintptr_t p = reinterpret_cast<uintptr_t>(set);
+    const uint64_t known = impl::SetAt(p).load(std::memory_order_relaxed);
+    if ((known & 0xffffffffffffull) != p) return nullptr;
+    const uint32_t file = TalkTable::kFiles[(known >> 48) - 1];
+    if (file == kSword) return r.values[Id::MasterSword] == Val::SwordChest && StartsWith(label, "Deku_Cancel") ? kDekuSays : nullptr;
+    if (r.values[Id::SlotItems]) for (uint32_t h : kHestu) if (h == Fnv32(label, Fnv32(":", file))) return kHestuSays;
+    return nullptr;
+}
+
 // While Link can't talk: what is said instead of a text of `length` letters. Null: that text.
 inline const char16_t* Instead(const void* set, const char* label, int length) {
     if (!impl::g_Locked || !set || !label || length <= 0) return nullptr;
@@ -274,8 +293,8 @@ inline void SetLocked(bool talk, bool ride) {
 }
 
 inline void Init() {
-    Events::impl::g_OnLoad = impl::OnLoad;
-    Events::impl::g_OnUnload = impl::OnUnload;
+    Events::impl::g_OnLoad[0] = impl::OnLoad;
+    Events::impl::g_OnUnload[0] = impl::OnUnload;
     impl::BuildHook.Set(game::Builder_Build, impl::OnBuild);
     impl::SetHook.Set(game::MessageMgr_getMessageSet, impl::OnSet);
 }

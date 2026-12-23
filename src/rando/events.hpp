@@ -82,7 +82,22 @@ inline constexpr Patch kPatches[] = {      // datagen/check_events.py compares t
     {"Demo017_0", 12, "CheckTargetActorName", "Obj_KorokNuts"},
     {"Demo017_0", 43, "CheckTargetActorName", "Obj_KorokNuts"},
 };
-inline constexpr unsigned kPatchCount = sizeof(kPatches) / sizeof(kPatches[0]);
+// Where Hestu, and the scenes around him, look whether Link has a Korok Seed. With Slot Up items
+// to find (slots.hpp) he looks for something Link never has, and so asks for nothing and gives nothing.
+struct SeedCheck { const char* flowchart; uint16_t event; };
+inline constexpr SeedCheck kSeedChecks[] = {  // datagen/check_events.py compares these, too
+    {"Npc_OldKorok", 12}, {"Npc_OldKorok", 83}, {"Npc_OldKorok", 103}, {"Npc_OldKorok", 125}, {"Npc_OldKorok", 142}, {"Npc_OldKorok", 208}, {"Npc_OldKorok", 237},
+    {"OldKorok_Help", 33}, {"OldKorok_Help", 119}, {"OldKorok_Help", 121}, {"OldKorok_Help", 131}, {"OldKorok_Help", 145}, {"OldKorok_Help", 152}, {"OldKorok_Help", 160},
+    {"OldKorok_Help", 162}, {"Npc_OldKorok_Forest", 0}, {"Npc_OldKorok_Rvs", 0}, {"Npc_OldKorok_WetLand", 0},
+};
+// All of them: those above, the side quests' rewards (quest_table.hpp), Hestu's.
+inline constexpr unsigned kOwnCount = sizeof(kPatches) / sizeof(kPatches[0]), kFirstSeedCheck = kOwnCount + QuestTable::kCallCount,
+                          kPatchCount = kFirstSeedCheck + sizeof(kSeedChecks) / sizeof(kSeedChecks[0]);
+inline constexpr Patch PatchAt(unsigned i) {
+    if (i < kOwnCount) return kPatches[i];
+    if (i < kFirstSeedCheck) { const QuestTable::Call& c = QuestTable::kCalls[i - kOwnCount]; return {c.flowchart, c.event, "CheckTargetActorName", c.vanilla}; }
+    return {kSeedChecks[i - kFirstSeedCheck].flowchart, kSeedChecks[i - kFirstSeedCheck].event, "PorchItemName", "Obj_KorokNuts"};
+}
 
 // Where Link is, as spot numbers (placement.hpp), or -1.
 inline int g_Shrine = -1, g_Trade = -1;
@@ -112,8 +127,9 @@ inline int CurrentTrade() {
 inline int Item(unsigned patch) {
     const Run& r = CurrentRun();
     if (!r.active) return -1;
+    if (patch >= kFirstSeedCheck) return r.values[Id::SlotItems] ? kHintItem : -1;
     if (patch == 0) return r.placement.oldMan < kItemCount ? r.placement.oldMan : -1;
-    const int spot = patch <= 3 ? g_Shrine : patch <= 5 ? g_Trade : patch >= 10 ? g_Korok : static_cast<int>(kFirstChampion + patch - 6);
+    const int spot = patch >= kOwnCount ? static_cast<int>(kFirstQuest + QuestTable::kCalls[patch - kOwnCount].quest) : patch <= 3 ? g_Shrine : patch <= 5 ? g_Trade : patch >= 10 ? g_Korok : static_cast<int>(kFirstChampion + patch - 6);
     if (spot < 0) return -1;
     const uint16_t item = r.placement.spot[spot];
     return item < kItemCount ? item : -1;
@@ -128,13 +144,13 @@ struct Lock {                       // loader and save threads both get here
     Lock() { while (__atomic_test_and_set(&s_Held, __ATOMIC_ACQUIRE)) {} }
     ~Lock() { __atomic_clear(&s_Held, __ATOMIC_RELEASE); }
 };
-inline Applied g_Applied[32];
+inline Applied g_Applied[128];
 inline unsigned g_AppliedCount = 0;
 
 inline void Point(const Applied& a) {
     const int item = Item(a.patch);
     *a.slot = item >= 0 ? reinterpret_cast<uintptr_t>(&g_Names[item]) : a.orig;
-    base::Log("Events: %s event %u gives %s", kPatches[a.patch].flowchart, kPatches[a.patch].event,
+    base::Log(a.patch < kFirstSeedCheck ? "Events: %s event %u gives %s" : "Events: %s event %u looks for %s", PatchAt(a.patch).flowchart, PatchAt(a.patch).event,
               item >= 0 ? kItemNames[item] : "its vanilla item");
 }
 inline void Forget(uintptr_t file) {
@@ -176,9 +192,9 @@ inline uintptr_t* FindStringParam(uintptr_t container, const char* key) {
     return nullptr;
 }
 
-// talk.hpp's share of a flow being loaded and unloaded, under Lock.
-inline void (*g_OnLoad)(uintptr_t file) = nullptr;
-inline void (*g_OnUnload)(uintptr_t file) = nullptr;
+// talk.hpp's, welcome_host.hpp's and sword.hpp's share of a flow being loaded and unloaded, under Lock.
+inline void (*g_OnLoad[3])(uintptr_t file) = {};
+inline void (*g_OnUnload[3])(uintptr_t file) = {};
 
 inline void PatchFile(uintptr_t file) {
     if (!Plausible(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
@@ -192,11 +208,11 @@ inline void PatchFile(uintptr_t file) {
         const uint16_t nev = *reinterpret_cast<const uint16_t*>(fc + 0x16);
         const uintptr_t events = U64(fc + 0x30);
         for (unsigned k = 0; k < kPatchCount; ++k) {
-            const Patch& pt = kPatches[k];
+            const Patch pt = PatchAt(k);
             if (!ResStrEq(name, pt.flowchart) || pt.event >= nev || !Plausible(events)) continue;
             const uintptr_t e = events + 0x28u * pt.event;
-            if (*reinterpret_cast<const uint8_t*>(e + 8) != 4) {  // 4 = subflow
-                base::Log("Events: %s event %u is not a subflow - left alone", pt.flowchart, pt.event);
+            if (*reinterpret_cast<const uint8_t*>(e + 8) != (k < kFirstSeedCheck ? 4 : 1)) {     // 4 = subflow, 1 = switch; both have their parameters at +0x10
+                base::Log("Events: %s event %u is of another kind - left alone", pt.flowchart, pt.event);
                 continue;
             }
             uintptr_t* slot = FindStringParam(U64(e + 0x10), pt.key);
@@ -222,14 +238,14 @@ inline void* OnResCast(void* file) {
         Lock lock;
         Forget(reinterpret_cast<uintptr_t>(r));  // stale entries of a file freed without Unrelocate
         PatchFile(reinterpret_cast<uintptr_t>(r));
-        if (g_OnLoad) g_OnLoad(reinterpret_cast<uintptr_t>(r));
+        for (auto* f : g_OnLoad) if (f) f(reinterpret_cast<uintptr_t>(r));
     }
     return r;
 }
 
 inline base::Hook<void(void* file)> UnrelocateHook;
 inline void OnUnrelocate(void* file) {
-    { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); if (g_OnUnload) g_OnUnload(reinterpret_cast<uintptr_t>(file)); }
+    { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); for (auto* f : g_OnUnload) if (f) f(reinterpret_cast<uintptr_t>(file)); }
     UnrelocateHook.original(file);
 }
 

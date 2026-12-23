@@ -202,12 +202,13 @@ inline bool IsRod(const char* w) {
     for (const char* r : kRods) if (Eq(w, r)) return true;
     return false;
 }
-inline const char* AnyWeapon(SplitMix64& rng, int cls, bool hot) {
+inline const char* AnyWeapon(SplitMix64& rng, int cls, bool hot, bool all) {       // all: also what only came with logic 14
     const Pool& p = kPools[cls];
+    auto fits = [&](const Weapon& w) { return (!hot || w.hot) && (all || !w.added); };    // wood burns near Death Mountain
     unsigned n = 0;
-    for (unsigned i = 0; i < p.count; ++i) n += !hot || p.list[i].hot;       // wood burns near Death Mountain
+    for (unsigned i = 0; i < p.count; ++i) n += fits(p.list[i]);
     unsigned k = rng.Below(n);
-    for (unsigned i = 0; i < p.count; ++i) if ((!hot || p.list[i].hot) && k-- == 0) return p.list[i].name;
+    for (unsigned i = 0; i < p.count; ++i) if (fits(p.list[i]) && k-- == 0) return p.list[i].name;
     return p.list[0].name;
 }
 
@@ -226,7 +227,7 @@ inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsi
         {"Weapon_Spear_016", "Weapon_Spear_017", "Weapon_Spear_018"}, {"Weapon_Bow_009", "Weapon_Bow_026", "Weapon_Bow_032"},
         {"Weapon_Shield_016", "Weapon_Shield_017", "Weapon_Shield_018"}};
     if (slot > 5) return nullptr;
-    const bool random = v[Id::EnemyWeapons] != 0;
+    const bool random = v[Id::EnemyWeapons] != 0, all = v[Id::AllWeapons] != 0;
     const Spawn* s = FindSpawn(hash);
     const Who who = s ? Pick(v, seed, *s) : Who{};
     const Species* to = who.species;
@@ -234,7 +235,7 @@ inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsi
     SplitMix64 rng = Roll(seed, "enemy/weapon", hash + slot);
     auto swap = [&]() -> const char* {
         const int cls = slot && random && !IsRod(was) ? ClassOf(was) : -1;
-        return cls < 0 ? nullptr : AnyWeapon(rng, cls, hot);
+        return cls < 0 ? nullptr : AnyWeapon(rng, cls, hot, all);
     };
     if (!to) return swap();
     if (to->arms == Arms::Human && (s->kind & kArmed)) {
@@ -246,7 +247,7 @@ inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsi
     const unsigned rank = who.rank > 2 ? 2 : who.rank;
     const uint32_t style = Roll(seed, "enemy/style", hash).Below(100);
     auto give = [&](int cls) {
-        if (random || hot) return AnyWeapon(rng, cls, hot);
+        if (random || hot) return AnyWeapon(rng, cls, hot, all);
         return to->arms == Arms::Lynel ? kLynel[cls][rank] : kPlain[cls][rank];
     };
     switch (to->arms) {

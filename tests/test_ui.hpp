@@ -24,15 +24,15 @@ static bool g_Render = false;
 static constexpr int W = 1280, H = 720;
 static float g_Fb[W * H * 3];
 
-static float Sample(float u, float v) {
+static void Sample(float u, float v, float (&out)[4]) {
     const float x = u * kAtlasW - 0.5f, y = v * kAtlasH - 0.5f;
     const int ix = (int)floorf(x), iy = (int)floorf(y);
     const float fx = x - ix, fy = y - iy;
-    auto at = [](int i, int j) {
+    auto at = [](int i, int j, int k) {
         i = i < 0 ? 0 : i >= kAtlasW ? kAtlasW - 1 : i; j = j < 0 ? 0 : j >= kAtlasH ? kAtlasH - 1 : j;
-        return g_Atlas[(j * kAtlasW + i) * 4 + 3] / 255.0f;
+        return g_Atlas[(j * kAtlasW + i) * 4 + k] / 255.0f;
     };
-    return (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
+    for (int k = 0; k < 4; ++k) out[k] = (at(ix, iy, k) * (1 - fx) + at(ix + 1, iy, k) * fx) * (1 - fy) + (at(ix, iy + 1, k) * (1 - fx) + at(ix + 1, iy + 1, k) * fx) * fy;
 }
 // Quads are axis-aligned: vertices 0 (top left) and 2 (bottom right) say it all.
 static void DrawAll() {
@@ -45,11 +45,13 @@ static void DrawAll() {
                 if (x < 0 || y < 0 || x >= W || y >= H) continue;
                 const float s = (x + 0.5f - x0) / (x1 - x0), t = (y + 0.5f - y0) / (y1 - y0);
                 auto mix = [&](float Vertex::*m) { return (tl.*m * (1 - s) + tr.*m * s) * (1 - t) + (bl.*m * (1 - s) + br.*m * s) * t; };
-                float a = mix(&Vertex::a) * Sample(mix(&Vertex::u), mix(&Vertex::v));
+                float tex[4];
+                Sample(mix(&Vertex::u), mix(&Vertex::v), tex);
+                float a = mix(&Vertex::a) * tex[3];
                 if (a < 0.004f) continue;
                 if (a > 1) a = 1;
                 float* p = g_Fb + (y * W + x) * 3;
-                const float c[3] = {mix(&Vertex::r), mix(&Vertex::g), mix(&Vertex::b)};
+                const float c[3] = {mix(&Vertex::r) * tex[0], mix(&Vertex::g) * tex[1], mix(&Vertex::b) * tex[2]};
                 for (int k = 0; k < 3; ++k) p[k] = p[k] * (1 - a) + c[k] * a;
             }
     }

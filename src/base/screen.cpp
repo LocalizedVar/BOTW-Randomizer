@@ -280,6 +280,12 @@ bool SetTexture(const uint8_t* pixels) {
     g_HasTexture = true;
     return true;
 }
+bool ChangeTexture(unsigned x, unsigned y, unsigned width, unsigned height, const uint8_t* pixels) {
+    if (!g_HasTexture || x + width > kTextureWidth || y + height > kTextureHeight) return false;
+    for (unsigned row = 0; row < height; ++row)
+        __builtin_memcpy(g_TextureMemory + ((y + row) * kTextureWidth + x) * 4, pixels + row * width * 4, width * 4);
+    return true;
+}
 bool HasTexture() { return g_HasTexture; }
 
 uint8_t* Scratch() { return g_Scratch; }

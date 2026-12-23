@@ -19,6 +19,7 @@
 #include "hints.hpp"
 #include "loose_items.hpp"
 #include "run_state.hpp"
+#include "shops.hpp"
 #include "stats.hpp"
 #include "ui_font.hpp"
 
@@ -44,6 +45,7 @@ struct Names {
     View gear[Loose::kGearCount];
     View lying[Loose::kPlaceCount];
     View stats[Stats::kRowCount];
+    View seller[Shops::kSellerCount], shop[Shops::kPlaceCount], ware[Shops::kWareCount], sold[Shops::kGoodCount];
     bool ok;
 };
 
@@ -94,6 +96,7 @@ inline bool LoadNames(Names& out, const View& pack, const char* archive, uint8_t
         if (!out.place[i].n) out.place[i] = Message(shrines, ChestPlaces::kPlaceLabels[i]);
     }
     for (unsigned i = 0; i < EnemyTable::kPlaceCount; ++i) out.near[i] = Message(places, EnemyTable::kPlaceLabels[i]);
+    for (unsigned i = 0; i < Shops::kPlaceCount; ++i) out.shop[i] = Message(places, Shops::kPlaceLabels[i]);
     for (unsigned i = 0; i < Loose::kPlaceCount; ++i) out.lying[i] = Message(places, Loose::kPlaceLabels[i]);
     for (unsigned i = 0; i < ChestPlaces::kBeastRegion; ++i) {
         Str<16> t; t.Add("Tower").Ch(i < 9 ? '0' : '1').Ch(static_cast<char>('0' + (i + 1) % 10));
@@ -119,6 +122,9 @@ inline bool LoadNames(Names& out, const View& pack, const char* archive, uint8_t
         for (unsigned i = 0; i < EnemyTable::kDropCount; ++i) find(out.drop[i], EnemyTable::kDrops[i].name);
         for (unsigned i = 0; i < Loose::kGearCount; ++i) find(out.gear[i], Loose::kGear[i].name);
         for (unsigned i = 0; i < Stats::kRowCount; ++i) find(out.stats[i], Stats::kRows[i].name);
+        for (unsigned i = 0; i < Shops::kSellerCount; ++i) find(out.seller[i], Shops::kSellers[i].actor);
+        for (unsigned i = 0; i < Shops::kWareCount; ++i) find(out.ware[i], Shops::kWares[i].item);
+        for (unsigned i = 0; i < Shops::kGoodCount; ++i) if (Shops::FindWare(Shops::kGoods[i].was) < 0) find(out.sold[i], Shops::kGoods[i].item);
         for (unsigned i = 0; i < Enemies::kSpeciesCount; ++i)
             for (unsigned r = 0; r < 4; ++r) find(out.enemy[i][r], Enemies::kSpecies[i].name[r]);
     }
@@ -175,7 +181,8 @@ inline void Item(Text& t, const Names& names, unsigned item) {
         {"PlayerStole2", "Paraglider"}, {"Obj_AncientArrow_A_01", "Ancient Arrow"}, {"Obj_BombArrow_A_01", "Bomb Arrow"},
         {"Obj_DungeonClearSeal", "Spirit Orb"}, {"Obj_HeartUtuwa_A_01", "Heart Container"}, {"Obj_StaminaUtuwa_A_01", "Stamina Vessel"},
         {"Obj_HeroSoul_Rito", "Revali's Gale"}, {"Obj_HeroSoul_Zora", "Mipha's Grace"}, {"Obj_HeroSoul_Goron", "Daruk's Protection"},
-        {"Obj_HeroSoul_Gerudo", "Urbosa's Fury"},
+        {"Obj_HeroSoul_Gerudo", "Urbosa's Fury"}, {"Obj_DLC_HeroSoul_Rito", "Revali's Gale +"}, {"Obj_DLC_HeroSoul_Zora", "Mipha's Grace +"},
+        {"Obj_DLC_HeroSoul_Goron", "Daruk's Protection +"}, {"Obj_DLC_HeroSoul_Gerudo", "Urbosa's Fury +"},
     };
     if (item >= kItemCount) { t.Add("(nothing)"); return; }
     if (IsOwn(item)) { t.Add(OwnName(item).s); return; }
@@ -274,7 +281,7 @@ inline void WriteKeyItems(Text& t, const Run& run, const Names& names) {
     t.Part("KEY ITEMS").Add("Item").Bar(24).Add("From").Bar(42).Add("Place").Bar(74).Add("Way In").Bar(106).Add("Region").Line();
     for (unsigned i = 0; i < Hints::kItemHints; ++i) {
         using W = Hints::Where;
-        if (IsAbility(Hints::kItems[i].item) && !Hints::Hidden(run, i)) continue;
+        if ((IsAbility(Hints::kItems[i].item) || Hints::kItems[i].item == kMasterSword) && !Hints::Hidden(run, i)) continue;
         const Hints::Answer a = Hints::Ask(run, gates, 0, Hints::kFirstItem + i);
         Item(t, names, Hints::kItems[i].item);
         t.Bar(24);
@@ -285,12 +292,14 @@ inline void WriteKeyItems(Text& t, const Run& run, const Names& names) {
             case W::Champion: t.Add("Champion"); break;
             case W::BeastHeart: t.Add("Heart Container"); break;
             case W::Korok: t.Add("Korok"); break;
+            case W::Quest: t.Add("Side Quest"); break;
             default: t.Add("Chest");
         }
         t.Bar(42);
         if (a.where.type == W::Chest) Place(t, names, ChestPlaces::kRows[a.where.index]);
         else if (a.where.type == W::Korok) { t.Add("Near "); Landmark(t, names, KorokTable::kKoroks[a.where.index].place); }
         else if (a.where.type == W::Statue) t.Add("Trade ").Num(a.where.index + 1);
+        else if (a.where.type == W::Quest) t.Add(QuestTable::kQuests[a.where.index].title);
         else if (a.where.type == W::Nowhere) t.Add("Temple of Time");
         else ShrineOrBeast(t, names, static_cast<unsigned>(a.where.inside));
         t.Bar(74);
@@ -327,7 +336,7 @@ inline void WriteRewards(Text& t, const Run& run, const Names& names) {
     bool any = run.placement.paragliderChest >= 0;
     for (unsigned s = 0; s < kFirstKorok; ++s) any |= run.placement.spot[s] < kItemCount;
     if (!any) return;
-    if (HasDlc(run.values)) t.Line().Add("# Last come the DLC's monks, in the four shrines of the One-Hit Obliterator.");
+    if (HasDlc(run.values)) t.Line().Add("# The DLC's monks are those of the four shrines of the One-Hit Obliterator.");
     t.Line().Add("# Goddess Statue trades count every statue together: four Spirit Orbs each.");
     t.Part("REWARDS").Add("From").Bar(18).Add("Who").Bar(46).Add("Item").Bar(76).Add("Original").Bar(100).Add("Region").Line();
     if (run.placement.paragliderChest >= 0) {
@@ -338,6 +347,13 @@ inline void WriteRewards(Text& t, const Run& run, const Names& names) {
         const unsigned item = run.placement.spot[s];
         const int monk = MonkShrine(s);
         if (item >= kItemCount || IsKorok(s)) continue;
+        if (IsQuest(s)) {
+            t.Add(IsDlcSpot(s) ? "Champions' Ballad" : "Side Quest").Bar(18).Add(QuestTable::kQuests[s - kFirstQuest].title);
+            t.Bar(46); Item(t, names, item);
+            t.Bar(76); Item(t, names, SpotVanilla(s));
+            t.Bar(100).Line();
+            continue;
+        }
         t.Add(kFrom[monk >= 0 ? 0 : s < kFirstChampion ? 1 : s < kFirstHeart ? 2 : 3]).Bar(18);
         if (monk >= 0) Shrine(t, names, static_cast<unsigned>(monk));
         else if (s < kFirstChampion) t.Add("Trade ").Num(s - kFirstStatue + 1);
@@ -369,6 +385,42 @@ inline void WriteChests(Text& t, const Run& run, const Names& names) {
     if (!HasDlc(run.values)) return;
     t.Line().Add("# These only appear in Master Mode, most of them on rafts in the sky.");
     WriteChestPart(t, run, names, "MASTER MODE CHESTS", kMaster);
+}
+
+// Bundles and single arrows have no name in the game's files.
+inline void Ware(Text& t, const Names& names, unsigned ware) {
+    static constexpr const char* kArrows[][2] = {{"Obj_Arrow", "Arrow"}, {"Obj_FireArrow", "Fire Arrow"}, {"Obj_IceArrow", "Ice Arrow"},
+                                                 {"Obj_ElectricArrow", "Shock Arrow"}, {"Obj_BombArrow", "Bomb Arrow"}};
+    const char* item = Shops::kWares[ware].item;
+    for (const auto& a : kArrows) if (StartsWith(item, a[0])) {
+        const bool plain = &a == &kArrows[0];
+        const char size = item[Len(item) - 1];                // _01: one of them, or five of the plain ones
+        const int n = plain ? StartsWith(item, "Obj_ArrowNormal") ? 1 : size == '1' ? 5 : 10 : size == '1' ? 1 : size == '2' ? 5 : 10;
+        t.Add(a[1]);
+        if (n > 1) t.Add("s x").Num(n);
+        return;
+    }
+    if (names.ware[ware].n) t.Game(names.ware[ware]); else t.Add(item);
+}
+inline void WriteShops(Text& t, const Run& run, const Names& names) {
+    if (!Shops::On(run.values)) return;
+    const Shops::Stock& stock = Shops::Prepare(run.seed);
+    t.Line().Add("# Prices are in rupees, Kilton's in mon. Not every good is there at any time.");
+    t.Part("SHOPS").Add("Region").Bar(18).Add("Place").Bar(46).Add("Seller").Bar(62).Add("Item").Bar(92).Add("Price").Bar(100).Add("Original").Line();
+    for (unsigned region = 0; region < 256; ++region) for (unsigned g = 0; g < Shops::kGoodCount; ++g) {
+        const Shops::Good& good = Shops::kGoods[g];
+        const Shops::Seller& s = Shops::kSellers[good.seller];
+        if (s.region != region) continue;
+        if (region < 255) { Region(t, names, region); t.Bar(18); if (names.shop[s.place].n) t.Game(names.shop[s.place]); else t.Add(Shops::kPlaceLabels[s.place]); }
+        else t.Add("On the road").Bar(18);
+        t.Bar(46); if (names.seller[good.seller].n) t.Game(names.seller[good.seller]); else t.Add(StartsWith(s.actor, "Npc_TripMaster") ? "Beedle" : "Vendor");
+        t.Bar(62); Ware(t, names, stock.ware[g]);
+        t.Bar(92).Num(Shops::Price(run.seed, Shops::kWares[stock.ware[g]], Eq(s.actor, "Npc_MamonoShop")));
+        t.Bar(100);
+        if (const int was = Shops::FindWare(good.was); was >= 0) Ware(t, names, static_cast<unsigned>(was));
+        else if (names.sold[g].n) t.Game(names.sold[g]); else t.Add(good.item);
+        t.Line();
+    }
 }
 
 // Every Korok that gives something else than a Korok Seed.
@@ -480,6 +532,7 @@ inline uint32_t Write(const Run& run, const Names& names, char* out, uint32_t ca
     WriteStats(t, run, names);
     WriteChests(t, run, names);
     WriteKoroks(t, run, names);
+    WriteShops(t, run, names);
     WriteLoose(t, run, names);
     WriteEnemies(t, run, names);
     return t.Size();

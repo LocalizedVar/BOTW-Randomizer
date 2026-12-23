@@ -31,6 +31,7 @@
 #include "notice.hpp"
 #include "skip.hpp"
 #include "talk.hpp"
+#include "welcome.hpp"
 #endif
 
 namespace Rando::OwnItems {
@@ -79,24 +80,30 @@ struct MessageString {
     MessageString(const char16_t* t, int32_t n) : text(t), length(n) {}
     MessageString(const MessageString& o) : text(o.text), length(o.length) {}
 };
+inline const char16_t* Instead(const void* set, const char* label, int length) {
+    const char16_t* answer = Talk::Answer(set, label);
+    if (answer) Skip::LetRead(Skip::impl::kLongRead);
+    return answer ? answer : Talk::Instead(set, label, length);
+}
 inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook;
 inline MessageString OnFindMessage(const void* set, const char* label) {
     const char16_t* text = FindText(label);
     if (!text) text = Notice::FindText(label);
+    if (!text) text = Welcome::FindText(label);
     if (!text) {
         const MessageString found = FindMessageHook.original(set, label);
-        if (const char16_t* said = found.text ? Talk::Instead(set, label, found.length) : nullptr) {
+        if (const char16_t* said = found.text ? Instead(set, label, found.length) : nullptr) {
             int32_t n = 0;
             while (said[n]) ++n;
             static unsigned s_Said = 0;
-            if (s_Said < 60) { ++s_Said; base::Log("Talk: nonsense for '%s'", label); }
+            if (s_Said < 60) { ++s_Said; base::Log("Talk: something else for '%s'", label); }
             return MessageString(said, n);
         }
         static unsigned s_Logged = 0;
         if (!found.text && s_Logged < 200) { ++s_Logged; base::Log("Text: no '%s'", label ? label : "(null)"); }
         return found;
     }
-    if (StartsWith(label, kBabbleLabel)) Skip::LetRead();
+    if (StartsWith(label, kBabbleLabel) || Welcome::ToBeRead(label)) Skip::LetRead();
     int32_t n = 0;
     while (text[n]) ++n;
     return MessageString(text, n);

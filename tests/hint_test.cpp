@@ -31,7 +31,7 @@ static void Open(int balance, unsigned cleared = 0) {
 static void Fresh(const Values& v, const char* seed, uint32_t id = 1) { BuildRun(g_Run, v, seed, id); memset(g_World.done, 0, sizeof g_World.done); }
 
 // Every answer of a run against what is really there.
-static unsigned g_Type[9];
+static unsigned g_Type[10];
 static void Answers(const Values& v, const char* seed) {
     BuildRun(g_Run, v, seed);
     for (unsigned cleared = 0; cleared < 16; ++cleared) {
@@ -50,12 +50,12 @@ static void Answers(const Values& v, const char* seed) {
             unsigned places = 0;
             for (uint16_t it : g_Run.placement.item) places += it == want;
             for (unsigned s = 0; s < kSpotCount; ++s) places += (g_Run.placement.spot[s] < kItemCount ? g_Run.placement.spot[s] : SpotVanilla(s)) == want;
-            CHECK(places == ((want == kParagliderItem && g_Run.placement.paragliderChest < 0) || (IsAbility(want) && !(v[Id::LinkAbilities] >> (want - kFirstAbility) & 1)) ? 0u : 1u));      // one of a kind
+            CHECK(places == ((want == kParagliderItem && g_Run.placement.paragliderChest < 0) || (IsAbility(want) && !(v[Id::LinkAbilities] >> (want - kFirstAbility) & 1)) || (want == kMasterSword && v[Id::MasterSword] != Val::SwordChest) ? 0u : 1u));      // one of a kind
             CHECK((a.where.type == Hints::Where::Nowhere) == !places);
             if (Hints::Hidden(g_Run, i)) CHECK(places == 1);
             if (!cleared) ++g_Type[a.where.type];
             if (a.where.type == Hints::Where::Chest || a.where.type == Hints::Where::ShrineChest) CHECK(g_Run.placement.item[ChestPlaces::kRows[a.where.index].chest] == want);
-            if (a.where.type == Hints::Where::Statue) CHECK(!a.star && a.gate < 0); else if (places) CHECK(a.star);
+            if (a.where.type == Hints::Where::Statue || a.where.type == Hints::Where::Quest) CHECK(!a.star && a.gate < 0); else if (places) CHECK(a.star);
             if (a.where.inside >= 0) CHECK((int)m.Out(a.where.inside, cleared) == a.gate);
             if ((want == kParagliderItem || want == AbilityItem(Ability::Climb) || want == AbilityItem(Ability::Talk) || want == AbilityItem(Ability::Eat)) && places) CHECK(a.spot.region == 6);       // the Great Plateau
         }
@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
 
     // Link's abilities are special items, too. Climbing and Talking have no region hint.
     v = DefaultValues(); v[Id::LinkAbilities] = Val::AbilitiesAll; Fresh(v, "abilities", 5); Open(30);
-    CHECK(g_Menu.CountForTest() == Hints::kItemHints - 1);              // no Jumping
+    CHECK(g_Menu.CountForTest() == Hints::kItemHints - 2);              // no Jumping, no Master Sword
     { Run old = g_Run; old.logic = 7; CHECK(Hints::Hidden(old, 7) && !Hints::Hidden(g_Run, 7) && Hints::kItems[7].item == AbilityItem(Ability::Jump));
       // Riding, Swimming, Bullet Time and Charged Attack: only in worlds that have them.
       for (unsigned i = 16; i < 20; ++i) { old.logic = 8; CHECK(!Hints::Hidden(old, i)); old.logic = 9; CHECK(Hints::Hidden(old, i) && Hints::kItems[i].item == kFirstAbility + i - 5); }

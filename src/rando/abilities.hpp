@@ -64,8 +64,10 @@
 #include "../game/addresses.hpp"
 #include "hint_host.hpp"
 #include "notice.hpp"
+#include "pouch.hpp"
 #include "skip.hpp"
 #include "stats_hooks.hpp"
+#include "sword.hpp"
 #include "talk.hpp"
 
 namespace Rando::Abilities {
@@ -114,7 +116,10 @@ inline bool Refuse(int action, bool trig) {
             g_Attack = PosHud::impl::g_TickSeq;
             return true;
         case 0x11: if (Locked(Ability::Crouch)) { Tell(Ability::Crouch); return true; } break;
-        case 0x12: if (Locked(Ability::Bow)) { Tell(Ability::Bow); return true; } break;
+        case 0x12:
+            if (!Locked(Ability::Bow)) break;
+            if (Pouch::Worn(Pouch::kBow)) Tell(Ability::Bow);       // without a bow, the button would do nothing anyway
+            return true;
         case 0x1c: if (Locked(Ability::Throw)) { Tell(Ability::Throw); return true; } break;
         case 0x05:                             // held, it is for shield surfing
             if (!trig || !Locked(Ability::Parry)) break;
@@ -127,7 +132,7 @@ inline bool Refuse(int action, bool trig) {
 }
 
 inline base::Hook<bool(uintptr_t controller, int action)> HoldHook;
-inline bool OnHold(uintptr_t controller, int action) { return HoldHook.original(controller, action) && !(g_Locked && Refuse(action, false)); }
+inline bool OnHold(uintptr_t controller, int action) { return HoldHook.original(controller, action) && !Sword::g_LetGo && !(g_Locked && Refuse(action, false)); }
 inline base::Hook<bool(uintptr_t controller, int action)> TrigHook;
 inline bool OnTrig(uintptr_t controller, int action) { return TrigHook.original(controller, action) && !(g_Locked && Refuse(action, true)); }
 // Does he touch a wall that can be climbed? The game looks at this bit once Player::
@@ -256,9 +261,8 @@ inline bool Undress() {
     static uint32_t s_Next = 0;
     const uint32_t now = PosHud::impl::g_TickSeq;
     if (now % 10 || now - g_EventTick < 30) return false;
-    const uintptr_t pouch = HintHost::impl::Pouch(), worn = base::At(game::PauseMenuDataMgr_getEquippedItem);
-    const int type = 4 + static_cast<int>(s_Next++ % 3);
-    if (!pouch || !worn || !reinterpret_cast<uintptr_t (*)(uintptr_t, int)>(worn)(pouch, type)) return false;
+    const int type = Pouch::kHead + static_cast<int>(s_Next++ % 3);
+    if (!Pouch::Worn(type)) return false;
     const bool off = reinterpret_cast<bool (*)(int)>(base::At(game::takeArmorOff))(type);
     base::Log("Abilities: armor of kind %d taken off: %d", type, off);
     return off;
@@ -330,7 +334,7 @@ inline void OnTick(uintptr_t player) {
     if (!r.active || !picked) {
         locked = 0;
     } else {
-        auto has = [](Ability a) { return HintHost::impl::HasItem(kItemNames[AbilityItem(a)]); };
+        auto has = [](Ability a) { return Pouch::Has(kItemNames[AbilityItem(a)]); };
         auto check = [&](unsigned i) {
             const uint32_t bit = 1u << i;
             const Ability a = static_cast<Ability>(i);

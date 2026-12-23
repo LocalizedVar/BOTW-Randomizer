@@ -17,7 +17,7 @@
 
 namespace Rando {
 
-enum class Section : uint8_t { Randomization, Enemies, Logic, Hints, Challenge, Story, Debug, Count, Hidden = Count };
+enum class Section : uint8_t { Randomization, Enemies, Logic, Hints, Challenge, Story, Tracker, Debug, Count, Hidden = Count };
 
 // wordId feeds the section's keywords: never change or reuse one. 7 was Win Conditions.
 struct SectionInfo { const char* title; const char* help; uint8_t wordId; };
@@ -28,20 +28,22 @@ inline constexpr SectionInfo kSections[] = {
     {"Hints", "What you pay for a hint. While playing, L and Down on the D-Pad open the Hints page.", 6},
     {"Challenges", "Harder ways to play.", 5},
     {"Quality of Life", "How fast the story parts go by.", 2},
+    {"On-Screen Tracker", "A panel in the top right corner while you play.", 8},
     {"Debug", "Helpers for testing and practice. Most races leave these off.", 3},
 };
 inline constexpr unsigned kSectionCount = static_cast<unsigned>(Section::Count);
 static_assert(sizeof(kSections) / sizeof(kSections[0]) == kSectionCount);
 
 enum class Id : uint8_t {
-    Chests, Progression, World, ShrineEntrances, BeastEntrances, Dlc,
+    Chests, Progression, World, Shops, ShrineEntrances, BeastEntrances, Dlc,
     EnemySpawns, EnemyWeapons, EnemyDrops,
-    OldMan, LinkAbilities, WinConditions,
+    OldMan, MasterSword, LinkAbilities, WinConditions,
     HintCurrency, HintItemRegion, HintItemExact, HintShrineRegion, HintShrineExact, HintBeastRegion, HintBeastExact,
-    Hearts, Permadeath, RandomStats, StatsDeviation, StatsCustom,
+    Hearts, InventorySlots, Permadeath, RandomStats, StatsDeviation, StatsCustom,
     Cutscenes, InstantText, TextAdvance,
+    Timer, BeastTracker, PlateauTracker, GanonTracker,
     PositionHud, MarkerWarp,
-    LooseItems, WildItems, BeastGates,   // not in the menu: see Derive
+    LooseItems, WildItems, BeastGates, SlotItems, AllWeapons,   // not in the menu: see Derive
     Count
 };
 inline constexpr unsigned kSettingCount = static_cast<unsigned>(Id::Count);
@@ -57,6 +59,9 @@ enum { EnemiesVanilla, EnemiesShuffledTame, EnemiesShuffledExtreme, EnemiesRando
 enum { OldManVanilla, OldManShrine, OldManPlateau, OldManAll };
 enum { HintsOff, HintsSeeds, HintsStars, HintsShards };
 enum { HeartsThree, HeartsOne };
+enum { ShopsVanilla, ShopsRandom };
+enum { SwordVanilla, SwordChest };
+enum { SlotsUsual, SlotsOne };
 enum { DeviationMax, DeviationCustom };
 enum { CutOff, CutOn, CutExperimental };
 // Settings with flags: one bit per choice, any number of them at once.
@@ -78,12 +83,13 @@ struct SettingInfo {
     Id needs;                   // only matters while `needs` isn't at its vanilla
     bool hasNeeds;              //   value; greyed out otherwise
     bool flags = false;         // choices[n] is bit n: append only, a bit is never reused
+    uint8_t retired = 0;        // so many of the last choices only work in older saves: not offered any more
 };
 
 inline constexpr Choice kChestChoices[] = {
     {"Vanilla", "No change in chest contents."},
     {"Shuffled", "Chest contents are shuffled around."},
-    {"Random", "Every chest rolls its own item. Expect repeats, and some items to be missing."},
+    {"Random", "Every chest rolls its own item. Expect repeats, and some items to be missing. Every weapon is somewhere."},
 };
 inline constexpr Choice kProgressionChoices[] = {
     {"Vanilla", "The basic rewards: Spirit Orbs, Heart Containers and so on."},
@@ -93,6 +99,10 @@ inline constexpr Choice kWorldChoices[] = {
     {"Vanilla", "The usual items."},
     {"Same Kind", "Loose weapons become other weapons, while mushrooms become fruit or other food."},
     {"Anything", "Literally anything: weapons, bows, shields, arrows, ores, food and monster parts."},
+};
+inline constexpr Choice kShopChoices[] = {
+    {"Vanilla", "The usual goods at the usual prices."},
+    {"Random", "Every shop sells something else, and every item has a new price. Clothing stores trade their armor. What the story needs stays: the Flamebreaker set, the Gerudo clothes and the ancient gear."},
 };
 inline constexpr Choice kShrineEntranceChoices[] = {
     {"Vanilla", "Every shrine is behind its own entrance."},
@@ -127,6 +137,10 @@ inline constexpr Choice kOldManChoices[] = {
     {"Random Plateau Chest", "Gives you a random item. The Paraglider is in a chest out on the Great Plateau."},
     {"Random All", "Gives you a random item. The Paraglider is in any chest on the Great Plateau, shrines included."},
 };
+inline constexpr Choice kSwordChoices[] = {
+    {"Vanilla", "In its pedestal in Korok Forest. As always, pulling it out takes 13 hearts. At least 15 Heart Containers are in chests, shrines and Divine Beasts."},
+    {"Random Chest", "In a chest somewhere in Hyrule. The Great Deku Tree doesn't have it. Hints tell where it is."},
+};
 inline constexpr Choice kAbilityChoices[] = {          // what he can't do before he has found the item
     {"Climb & Jump", "Without it: no climbing walls, cliffs and trees, no jumping. It is in one of the first two chests."},
     {"Talk", "Without it: everyone speaks gibberish. It is on the Great Plateau, as the Old Man won't hand over his reward without a word."},
@@ -153,17 +167,21 @@ inline constexpr Choice kWinChoices[] = {
     {"Divine Beasts", "Clear all four. With random Progression Rewards, each Champion gives you their soul to show for it instead of a random item."},
     {"Champion Abilities", "Find Revali's Gale, Mipha's Grace, Daruk's Protection and Urbosa's Fury, wherever they are."},
     {"Memories", "Recover all 13: the twelve of the pictures on the Sheikah Slate, and the last one after them."},
-    {"Master Sword", "Pull it out of its pedestal in Korok Forest. As always, that takes 13 hearts."},
+    {"Master Sword", "Have it: out of its pedestal in Korok Forest, or out of its chest if it is randomized."},
 };
 inline constexpr Choice kHintCurrencyChoices[] = {
     {"No Hints", "You are on your own. There is no Hints page."},
-    {"Korok Seeds", "Hints cost Korok Seeds. Hestu can't use the ones you spend."},
+    {"Korok Seeds", "Hints cost Korok Seeds. They are good for nothing else: Hestu doesn't take them any more."},
     {"Star Fragments", "Hints cost Star Fragments. There are few of them, so keep the prices low."},
     {"Gossip Shards", "Hints cost Gossip Shards, an item of their own. Some of the ores, food and monster parts in chests and rewards become shards."},
 };
 inline constexpr Choice kHeartChoices[] = {
     {"Three Hearts", "The usual start."},
     {"One Heart", "You start with a single heart. Heart Containers still add one each."},
+};
+inline constexpr Choice kSlotChoices[] = {
+    {"Usual", "Room for 8 weapons, 5 bows and 4 shields."},
+    {"One of Each", "Room for a single weapon, a single bow and a single shield. The Slot Up items you find still add one each, and there are more of them."},
 };
 inline constexpr Choice kPermadeathChoices[] = {
     {"Off", "Dying takes you back to your last save."},
@@ -198,11 +216,14 @@ inline constexpr SettingInfo kSettings[] = {
      "What you find in chests across Hyrule.",
      kChestChoices, 0, 2, 1, Val::ChestsShuffled, Val::ChestsVanilla, "", Id::Chests, false},
     {Section::Randomization, "progression", "Progression Rewards",
-     "What progression events give you: monks in shrines, Goddess Statues, Champions, Divine Beasts and Koroks.",
+     "What progression events give you: monks in shrines, Goddess Statues, Champions, Divine Beasts, Koroks and side quests.",
      kProgressionChoices, 0, 1, 1, Val::RewardRandom, Val::RewardVanilla, "", Id::Chests, false},
     {Section::Randomization, "world", "World Randomization",
      "Items lying around and plants become something else. The Master Sword never moves.",
      kWorldChoices, 0, 2, 1, Val::WorldAnything, Val::WorldVanilla, "", Id::Chests, false},
+    {Section::Randomization, "shops", "Shops",
+     "What shops and travelling merchants sell, and what they ask for it.",
+     kShopChoices, 0, 1, 1, Val::ShopsRandom, Val::ShopsVanilla, "", Id::Chests, false},
     {Section::Randomization, "shrine_entrances", "Shrine Entrances",
      "Which shrine is behind each shrine entrance.",
      kShrineEntranceChoices, 0, 1, 1, 0, 0, "", Id::Chests, false},
@@ -226,6 +247,9 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Logic, "old_man_completion", "Old Man's Completion",
      "The item the Old Man gives you when you complete the Great Plateau.",
      kOldManChoices, 0, 3, 1, Val::OldManAll, Val::OldManVanilla, "", Id::Chests, false},
+    {Section::Logic, "master_sword", "Master Sword",
+     "Where the Master Sword is.",
+     kSwordChoices, 0, 1, 1, Val::SwordVanilla, Val::SwordVanilla, "", Id::Chests, false},
     {Section::Logic, "locked_abilities", "Link's Abilities",
      "What Link has to learn again. He can't do what you pick here before he has found its item in a chest, also in shrines. Hints tell where they are.",
      kAbilityChoices, 0, Val::AbilitiesAll, 1, 0, 0, "", Id::Chests, false, true},
@@ -235,7 +259,7 @@ inline constexpr SettingInfo kSettings[] = {
 
     {Section::Hints, "hint_currency", "Hint Currency",
      "What you pay for hints with. The prices below are in this currency; 0 is free.",
-     kHintCurrencyChoices, 0, 3, 1, Val::HintsSeeds, Val::HintsOff, "", Id::Chests, false},
+     kHintCurrencyChoices, 0, 3, 1, Val::HintsSeeds, Val::HintsOff, "", Id::Chests, false, false, 2},
     {Section::Hints, "hint_item_region", "Item Region",
      "Price for the region a special item is in, or that it is in a shrine.",
      nullptr, 0, 50, 1, 1, 1, "", Id::HintCurrency, true},
@@ -258,6 +282,9 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Challenge, "starting_hearts", "Starting Hearts",
      "How many hearts Link wakes up with.",
      kHeartChoices, 0, 1, 1, Val::HeartsThree, Val::HeartsThree, "", Id::Chests, false},
+    {Section::Challenge, "inventory_slots", "Inventory Slots",
+     "How many weapons, bows and shields Link has room for at the start.",
+     kSlotChoices, 0, 1, 1, Val::SlotsUsual, Val::SlotsUsual, "", Id::Chests, false},
     {Section::Challenge, "permadeath", "Permadeath",
      "When Link dies, the run is over.",
      kPermadeathChoices, 0, 1, 1, 0, 0, "", Id::Chests, false},
@@ -281,6 +308,19 @@ inline constexpr SettingInfo kSettings[] = {
      "Whether you have to press A after every text box.",
      kAdvanceChoices, 0, 1, 1, 1, 0, "", Id::Chests, false},
 
+    {Section::Tracker, "timer", "Timer",
+     "Shows how long this run has taken. The time is kept in your save, runs in menus and loading screens, and stops when Ganon is defeated.",
+     kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
+    {Section::Tracker, "track_beasts", "Divine Beast Requirements",
+     "Shows which of Link's Abilities each Divine Beast takes, and lights up those he has. With shuffled entrances it goes by the way that really leads there, which gives a little away. A ? is a shrine that a quest or trial opens.",
+     kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
+    {Section::Tracker, "track_plateau", "Great Plateau Requirements",
+     "Shows what is still missing to leave the Great Plateau: abilities, runes, shrines and the Paraglider.",
+     kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
+    {Section::Tracker, "track_ganon", "Ganon Requirements",
+     "Shows how far you are with the Win Conditions, and the abilities the last fight takes.",
+     kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
+
     {Section::Debug, "position_hud", "Position Display",
      "Shows your map coordinates in the top left corner.",
      kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
@@ -292,10 +332,18 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Hidden, "wild_items", "Growing Things", "", kWildChoices, 0, 3, 1, Val::WildVanilla, Val::WildVanilla, "", Id::Chests, false},
     // Not a choice but progress: the Divine Beasts whose own entrance has been used, one bit each (entrance_hooks.hpp).
     {Section::Hidden, "beast_gates", "Used Beast Entrances", "", nullptr, 0, 15, 1, 0, 0, "", Id::Chests, false},
+    // Rules that came with 1.1.1. Runs from before go on without them.
+    // Slots are items to find, and Hestu takes no seeds (slots.hpp).
+    {Section::Hidden, "slot_items", "Slot Items", "", kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
+    // Enemies hold and the ground has every weapon there is, not only those from the original game's maps.
+    {Section::Hidden, "all_weapons", "All Weapons", "", kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
 };
 static_assert(sizeof(kSettings) / sizeof(kSettings[0]) == kSettingCount, "one row per Id, in order");
 
 inline constexpr const SettingInfo& Info(Id id) { return kSettings[static_cast<unsigned>(id)]; }
+
+// The last choice the menu offers.
+inline constexpr int32_t Top(const SettingInfo& s) { return s.max - s.retired; }
 
 struct Values {
     int32_t v[kSettingCount];
@@ -391,6 +439,13 @@ inline void Derive(Values& v) {
     v[Id::LooseItems] = v[Id::World];
     v[Id::WildItems] = v[Id::World] == Val::WorldAnything ? Val::WildAnything : v[Id::World];
     v[Id::BeastGates] = 0;
+    // With everything where it was, there is nowhere to find them: Hestu does what he always did.
+    v[Id::SlotItems] = v[Id::Chests] != Val::ChestsVanilla || v[Id::Progression] != Val::RewardVanilla;
+    v[Id::AllWeapons] = 1;
+}
+// Choices that are not offered any more, in a preset or a new run: what a new player gets.
+inline void Retire(Values& v) {
+    for (unsigned i = 0; i < kSettingCount; ++i) if (kSettings[i].retired && v.v[i] > Top(kSettings[i])) v.v[i] = kSettings[i].def;
 }
 
 // Collects the settings of a file, and translates those that no longer exist.
