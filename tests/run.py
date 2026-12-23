@@ -44,13 +44,14 @@ def main():
 
     bad, times, begun = 0, [], time.time()
     with ThreadPoolExecutor(9) as ex:
-        for rc, text in ex.map(build, ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test', 'hint_test', 'stats_test')):
+        for rc, text in ex.map(build, ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test', 'hint_test', 'stats_test', 'arm64_test')):
             if rc:
                 sys.exit(text)
             if 'warning' in text:
                 print(text)
         times.append(f'{time.time() - begun:5.1f} s  compiling')
-        jobs = [ex.submit(run, [f'{tmp}\\data_test.exe']),
+        jobs = [ex.submit(run, [f'{tmp}\\arm64_test.exe']),
+                ex.submit(run, [f'{tmp}\\data_test.exe']),
                 ex.submit(run, [f'{tmp}\\entrance_test.exe']),
                 ex.submit(run, [f'{tmp}\\enemy_test.exe']),
                 ex.submit(run, [f'{tmp}\\stats_test.exe']),

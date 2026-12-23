@@ -96,8 +96,9 @@ void Log(const char* format, ...) {
     constexpr unsigned kHead = 13;
     va_list args;
     va_start(args, format);
-    const unsigned n = kHead + Format(line + kHead, sizeof(line) - kHead, format, args);
+    unsigned n = kHead + Format(line + kHead, sizeof(line) - kHead - 1, format, args);
     va_end(args);
+    line[n++] = '\n';
     DebugText(line, n);
 }
 
