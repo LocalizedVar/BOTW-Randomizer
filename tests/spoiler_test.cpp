@@ -12,7 +12,7 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "wiixlaunch/botw/rando/spoiler.hpp"
+#include "rando/spoiler.hpp"
 
 using namespace WiiXLaunch::BotW::Rando;
 

@@ -3,7 +3,7 @@
 //   menu_test <Font_US.sbfarc or "-"> [render]
 #define _CRT_SECURE_NO_WARNINGS
 #include "test_ui.hpp"
-#include "wiixlaunch/botw/rando/menu.hpp"
+#include "rando/menu.hpp"
 
 static Menu g_Menu;
 

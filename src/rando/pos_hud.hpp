@@ -3,7 +3,7 @@
 //
 // Position: the translation column of ksys::act::Actor::mMtx (0x398 on 1.5.0,
 // so +0x3a4 / +0x3b4 / +0x3c4). On 1.9.0 the aligned-use vote keeps all three
-// (64% / 79% / 66%, exefs-work/tools/fieldmap.py), as Actor+0x640 was kept.
+// (64% / 79% / 66%, tools/fieldmap.py), as Actor+0x640 was kept.
 // The player pointer comes from the per-frame Player::updateMtxFromPhysics hook
 // (player.hpp, port row 0x873374): it is read on the game thread inside that
 // hook and copied out; the draw callback only reads the copy. If the hook has

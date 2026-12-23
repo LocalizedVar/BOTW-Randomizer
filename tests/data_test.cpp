@@ -7,9 +7,9 @@
 #include <cstring>
 #include <initializer_list>
 #include <utility>
-#include "wiixlaunch/botw/rando/run_state.hpp"
-#include "wiixlaunch/botw/rando/presets.hpp"
-#include "wiixlaunch/botw/rando/fallen.hpp"
+#include "rando/run_state.hpp"
+#include "rando/presets.hpp"
+#include "rando/fallen.hpp"
 using namespace WiiXLaunch::BotW::Rando;
 int fails=0;
 #define CHECK(c) do{ if(!(c)){ printf("FAIL %d: %s\n",__LINE__,#c); ++fails; } }while(0)

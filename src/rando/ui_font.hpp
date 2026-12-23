@@ -12,9 +12,9 @@
 // are a BNTX texture, BC4 (one coverage channel), block-linear, stored bottom
 // row first. Every offset read from the file is bounds-checked.
 //
-// No game access here: tools/rando_test builds the same atlas on a PC.
+// No game access here: tests builds the same atlas on a PC.
 #include <cstdint>
-#include "../graphics/font5x7.hpp"
+#include "font5x7.hpp"
 #include "text_util.hpp"
 
 namespace WiiXLaunch::BotW::Rando::Ui {

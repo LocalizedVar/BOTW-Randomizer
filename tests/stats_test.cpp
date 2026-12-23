@@ -4,8 +4,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
-#include "wiixlaunch/botw/rando/run_state.hpp"
-#include "wiixlaunch/botw/rando/stats.hpp"
+#include "rando/run_state.hpp"
+#include "rando/stats.hpp"
 
 using namespace WiiXLaunch::BotW::Rando;
 using namespace Stats;

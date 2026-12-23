@@ -12,7 +12,7 @@
 // written (Pack/Bootup_USen.pack -> Message/Msg_USen.product.ssarc). Without
 // them the file is still written, with the game's internal names.
 // No game access here: title_menu.hpp does the reading and writing, and
-// tools/rando_test/spoiler_test.cpp runs the same code on a PC.
+// tests/spoiler_test.cpp runs the same code on a PC.
 #include <cstdint>
 #include "chest_places.hpp"
 #include "entrances.hpp"

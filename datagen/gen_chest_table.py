@@ -65,8 +65,7 @@ NEEDS_ARMOR = {0x1fcc3f39, 0x243bfece, 0x4eb5c2a4, 0x6b98d275, 0x77cca592, 0x7b5
 PARAGLIDER_CHEST_KINDS = {'TBox_Field_Iron', 'TBox_Field_Stone', 'TBox_Dungeon_Iron', 'TBox_Dungeon_Stone'}
 SOLID_KINDS = PARAGLIDER_CHEST_KINDS | {'TBox_Field_Iron_NoReaction_Aoc', 'TBox_Dungeon_Iron_FinalTrial'}
 
-RANDO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'WiiXLaunch-full', 'vendor', 'wiixlaunch-botw',
-                     'include', 'wiixlaunch', 'botw', 'rando')
+RANDO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'rando')
 
 
 def fillers():

@@ -3,7 +3,7 @@
 // where it is. In the game L + D-Pad Down opens it.
 //
 // No game access here: hint_host.hpp feeds it the controller and the number of
-// seeds and places its stars on the map; tools/rando_test drives it on a PC.
+// seeds and places its stars on the map; tests drives it on a PC.
 #include <cstdint>
 #include "hints.hpp"
 #include "ui_lists.hpp"

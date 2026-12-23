@@ -3,7 +3,7 @@
 // position, jump to map pins. Opened with D-Pad Up + A while playing.
 //
 // No game access here, like menu.hpp: debug_host.hpp feeds it the controller
-// and Link's position and carries out its warps; tools/rando_test drives the
+// and Link's position and carries out its warps; tests drives the
 // same code on a PC.
 //
 // WHERE A WARP CAN GO. Moving Link only works inside the map he is on. Shrines

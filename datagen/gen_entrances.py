@@ -16,8 +16,7 @@ sys.path.insert(0, HERE)
 from formats import Sarc, byml_load, yaz0_decompress  # noqa: E402
 from gen_chest_places import Beco  # noqa: E402
 
-OUT = os.path.join(HERE, '..', 'WiiXLaunch-full', 'vendor', 'wiixlaunch-botw', 'include', 'wiixlaunch', 'botw', 'rando',
-                   'entrance_table.hpp')
+OUT = os.path.join(HERE, '..', 'src', 'rando', 'entrance_table.hpp')
 BEASTS = ('RemainsWind', 'RemainsWater', 'RemainsFire', 'RemainsElectric')      # placement.hpp's order
 PLATEAU = ((38, 'Oman Au (Magnesis)'), (9, 'Owa Daim (Stasis)'), (41, 'Ja Baij (Bombs)'), (65, 'Keh Namut (Cryonis)'))
 

@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
-#include "wiixlaunch/botw/rando/loose_items.hpp"
+#include "rando/loose_items.hpp"
 
 using namespace WiiXLaunch::BotW::Rando;
 

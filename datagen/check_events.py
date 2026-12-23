@@ -14,8 +14,7 @@ from evfl import read_bfevfl  # noqa: E402
 from formats import Sarc, dlc_romfs, yaz0_decompress  # noqa: E402
 import gen_talk_table as talk  # noqa: E402
 
-HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'WiiXLaunch-full', 'vendor', 'wiixlaunch-botw',
-                      'include', 'wiixlaunch', 'botw', 'rando', 'events.hpp')
+HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'rando', 'events.hpp')
 
 
 def raw(b):

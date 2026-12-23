@@ -11,7 +11,7 @@
 // and actor below. Anything that stacks in the inventory works.
 //
 // No game access here: hint_menu.hpp shows this, hint_host.hpp runs it in the
-// game, tools/rando_test/hint_test.cpp checks it.
+// game, tests/hint_test.cpp checks it.
 #include <cstdint>
 #include "chest_places.hpp"
 #include "entrances.hpp"

@@ -2,7 +2,7 @@
 //   debug_test <Font_US.sbfarc or "-"> <Bootup_USen.pack or "-"> [render | a map: G-7, Dungeon012, RemainsWater]
 #define _CRT_SECURE_NO_WARNINGS
 #include "test_ui.hpp"
-#include "wiixlaunch/botw/rando/debug_menu.hpp"
+#include "rando/debug_menu.hpp"
 
 static DebugMenu g_Menu;
 static Run g_Run;

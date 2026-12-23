@@ -15,8 +15,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INC = os.path.normpath(os.path.join(HERE, '..', '..', 'include'))
-ROOT = os.path.normpath(os.path.join(HERE, *['..'] * 5))
+ROOT = os.path.dirname(HERE)
+INC = os.path.join(ROOT, 'src')
 
 
 def main():

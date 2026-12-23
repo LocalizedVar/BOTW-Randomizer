@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
-#include "wiixlaunch/botw/rando/enemies.hpp"
+#include "rando/enemies.hpp"
 
 using namespace WiiXLaunch::BotW::Rando;
 using namespace WiiXLaunch::BotW::Rando::Enemies;

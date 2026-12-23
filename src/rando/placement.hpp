@@ -1,7 +1,7 @@
 #pragma once
 // Seed + settings -> (with generate.hpp, which adds Link's abilities) what is in every chest, and what the Old Man, the shrine
 // monks, the Goddess Statues, the Champions, the Divine Beasts and the Koroks give.
-// No game access here, so the PC tests (tools/rando_test) run the same code.
+// No game access here, so the PC tests (tests) run the same code.
 //
 // datagen/shuffle.py mirrors this to print a spoiler; keep them in step, and
 // bump kLogicVersion (version.hpp) when the result for a seed changes.

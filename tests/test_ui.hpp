@@ -5,8 +5,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
-#include "wiixlaunch/botw/rando/ui_widgets.hpp"
-#include "wiixlaunch/botw/rando/watermark.hpp"
+#include "rando/ui_widgets.hpp"
+#include "rando/watermark.hpp"
 
 using namespace WiiXLaunch::BotW::Rando;
 using namespace Ui;

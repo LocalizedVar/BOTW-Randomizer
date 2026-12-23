@@ -17,7 +17,7 @@
 // gate that led to it leads on to whatever was behind the beast's own entrance,
 // and nothing is ever cut off. Out() follows the same path backwards.
 //
-// No game access here: entrance_hooks.hpp applies it, tools/rando_test checks it.
+// No game access here: entrance_hooks.hpp applies it, tests checks it.
 #include <cstdint>
 #include "entrance_table.hpp"
 #include "placement.hpp"

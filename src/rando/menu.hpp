@@ -3,7 +3,7 @@
 //
 // No game access here. rando/title_menu.hpp feeds it the controller, plays its
 // sounds, reads and writes the preset file and acts on the result;
-// tools/rando_test drives the same code on a PC and renders it to images.
+// tests drives the same code on a PC and renders it to images.
 //
 // Pages: Start, then one per settings section (settings.hpp). A new setting or
 // section shows up here by itself. The list of presets opens from Start; a setting with

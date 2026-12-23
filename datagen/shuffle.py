@@ -323,7 +323,7 @@ LOCKS = (0, 0xFFFFB, 0x60001, 0x30002, 0x9A5A8, 0x200, 0xFFFFB)     # all; Climb
 
 
 def check(items, rows, exe):
-    """Compares with the mod's own code (tools/rando_test/data_test.cpp)."""
+    """Compares with the mod's own code (tests/data_test.cpp)."""
     import random
     import subprocess
     rnd = random.Random(5)

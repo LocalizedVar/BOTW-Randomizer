@@ -2,8 +2,8 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <cstdio>
 #include <cstring>
-#include "wiixlaunch/botw/rando/entrances.hpp"
-#include "wiixlaunch/botw/rando/run_state.hpp"
+#include "rando/entrances.hpp"
+#include "rando/run_state.hpp"
 
 using namespace WiiXLaunch::BotW::Rando;
 using namespace WiiXLaunch::BotW::Rando::Entrances;

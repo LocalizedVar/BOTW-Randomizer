@@ -2,10 +2,10 @@
 //   hint_test <Font_US.sbfarc or "-"> <Bootup_USen.pack or "-"> [render]
 #define _CRT_SECURE_NO_WARNINGS
 #include "test_ui.hpp"
-#include "wiixlaunch/botw/rando/own_item_hooks.hpp"
-#include "wiixlaunch/botw/rando/hint_menu.hpp"
-#include "wiixlaunch/botw/rando/notice.hpp"
-#include "wiixlaunch/botw/rando/win.hpp"
+#include "rando/own_item_hooks.hpp"
+#include "rando/hint_menu.hpp"
+#include "rando/notice.hpp"
+#include "rando/win.hpp"
 
 static HintMenu g_Menu;
 static Run g_Run, g_Copy;
