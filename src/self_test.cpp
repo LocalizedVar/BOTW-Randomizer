@@ -7,6 +7,9 @@
 #include "base/log.hpp"
 #include "base/pad.hpp"
 #include "base/screen.hpp"
+#if SELF_TEST == 2
+#include "rando/rando.hpp"
+#endif
 #include "base/system.hpp"
 #include "game/addresses.hpp"
 
@@ -75,7 +78,7 @@ void ReadAutopilot() {
         else if (*c >= 'a' && *c <= 'f') mask = mask * 16 + static_cast<unsigned>(*c - 'a' + 10);
         else break;
     }
-    int stick[2] = {};
+    int stick[6] = {};                         // then, for a warp: its number (from 1) and the place
     for (int& v : stick) {
         while (*c == ' ') ++c;
         const bool minus = *c == '-';
@@ -84,6 +87,15 @@ void ReadAutopilot() {
         if (minus) v = -v;
     }
     base::pad::Pretend(mask, static_cast<float>(stick[0]) / 100.0f, static_cast<float>(stick[1]) / 100.0f);
+#if SELF_TEST == 2
+    static int s_Warp = 0;
+    if (stick[2] && stick[2] != s_Warp && Rando::CurrentRun().active) {
+        s_Warp = stick[2];
+        for (int i = 0; i < 3; ++i) Rando::DebugHost::impl::g_WarpTo[i] = static_cast<float>(stick[3 + i]);
+        Rando::DebugHost::impl::g_WarpRun = Rando::CurrentRun().id;
+        Rando::DebugHost::impl::Store(Rando::DebugHost::impl::g_WarpAsked, 1);
+    }
+#endif
 }
 
 void OnPicture(base::screen::Size size) {
