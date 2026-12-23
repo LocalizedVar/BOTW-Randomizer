@@ -1,0 +1,2 @@
+/* The loader looks for names in every module: export none, or the game could end up with our memcpy. */
+{ local: *; };
