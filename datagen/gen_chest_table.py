@@ -1,0 +1,168 @@
+"""Generate the in-game chest table header from datagen/out/chests_190.json, and the chests of
+the DLC from chests_dlc.json next to it (gen_dlc_chests.py).
+
+Usage: python -I gen_chest_table.py <chests.json> <out chest_table.hpp>
+
+One entry per distinct HashId (the Divine Beast units exist twice, as
+*_Static and *_Static_NoGrudgeMerge, with identical chests). Entries are sorted
+by HashId so the game can binary-search them. Flags:
+  kFixed      the chest keeps its vanilla item (progression keys, quest items)
+  kParaglider the chest may receive the Paraglider: on the Great Plateau and
+              indestructible (not a wooden chest, which bombs and fire break,
+              and not an enemy-camp chest, which only appears once the camp
+              is cleared)
+  kShrine     inside a shrine (a DungeonNNN map unit)
+  kBeast      inside a Divine Beast (a Remains* map unit, or Vah Ruta's
+              Set_Dungeon_RemainsWater)
+  kBreakable  a wooden chest: fire and bombs destroy it
+  kAbility    may hold one of Link's abilities (generate.hpp): a plain iron or stone
+              chest out in the world or in a shrine that is simply there. Not one that
+              something else makes appear or keeps in ice, that burns, or in a Divine Beast,
+              which can't be entered again. What a shrine takes is in needs_table.hpp
+  kFirst      the two chests in the Shrine of Resurrection
+  kWarm       kAbility, on the Great Plateau and not in its cold part. That is all of Mount
+              Hylia and the River of the Dead: area 47 of Ecosystem/FieldMapArea.sbeco; the
+              rest is area 46
+  kNeedsArmor kAbility, but Link needs armor to get there: on Death Mountain where he catches
+              fire (the areas with the climate EldinClimateLv1 or Lv2 in
+              Ecosystem/AreaData.sbyml), and in Gerudo Town, which lets no man in
+  kDlc        only there with the DLC installed; kMaster, kTrial: see gen_dlc_chests.py. The
+              Final Trial counts as a Divine Beast. None of them ever holds anything needed
+`shrine` is the number of the shrine a chest is in, or kNoShrine.
+The rewards that are not in chests (spirit orbs, heart and stamina vessels, the
+champions' abilities, Korok seeds) are in the item list too, at kSpecials, and
+so are the ores, foods and monster parts that fill up the pool (kFillers: the
+enemy drops of enemy_table.hpp).
+The shuffle itself runs in game from the seed (rando/chests.hpp); shuffle.py
+mirrors it offline to print a spoiler.
+"""
+import json
+import os
+import re
+import sys
+
+# Items that stay where they are. KeySmall opens doors inside its own shrine;
+# moving it can lock the shrine. The others are one-off quest/collab items or
+# an actor name that does not look like a normal item ("IceArrow").
+FIXED_ITEMS = {'KeySmall', 'Obj_Maracas', 'Obj_Armor_115_Head', 'IceArrow'}
+PARAGLIDER = 'PlayerStole2'
+# Rewards that are only a number or an ability, in the order placement.hpp names them.
+SPECIALS = ['Obj_DungeonClearSeal', 'Obj_HeartUtuwa_A_01', 'Obj_StaminaUtuwa_A_01',
+            'Obj_HeroSoul_Rito', 'Obj_HeroSoul_Zora', 'Obj_HeroSoul_Goron', 'Obj_HeroSoul_Gerudo', 'Obj_KorokNuts']
+# The randomizer's own items (rando/own_items.hpp). Last, so that the other numbers stay
+# as they are: the Gossip Shard, Link's abilities, the souls of the Champions.
+HINT_ITEM = 'Obj_HintStone'
+ABILITIES = ['Obj_Ability_' + n for n in ('Climb', 'Talk', 'Jump', 'Sprint', 'Crouch', 'Whistle', 'Parry', 'Flurry', 'Throw', 'Bow', 'Travel',
+                                          'Ride', 'Swim', 'Bullet', 'Charge', 'Shield', 'Weapon', 'Eat', 'Armor', 'Cook')]
+SOULS = ['Obj_Soul_' + n for n in ('Revali', 'Mipha', 'Daruk', 'Urbosa')]
+# The hut the Old Man lives in: that chest comes and goes with his quests.
+NOT_FOR_PARAGLIDER = {4141537481}
+FIRST_CHESTS = {1122331722, 1335244483}      # Shrine of Resurrection: the old shirt and trousers
+WARM = {0x386f5e5b, 0x38acfcef, 0x4e44ed23, 0x68be4d6a, 0xa2a08719, 0xa6c8694c, 0xb6978c9b}
+NEEDS_ARMOR = {0x1fcc3f39, 0x243bfece, 0x4eb5c2a4, 0x6b98d275, 0x77cca592, 0x7b576534, 0x812738ce, 0x90c8e74b, 0xa1fbea85, 0xa657edfb,
+               0xeb7fd2de, 0xf30dddd7, 0xff88e274,
+               0x896a8925}      # Gerudo Town
+PARAGLIDER_CHEST_KINDS = {'TBox_Field_Iron', 'TBox_Field_Stone', 'TBox_Dungeon_Iron', 'TBox_Dungeon_Stone'}
+SOLID_KINDS = PARAGLIDER_CHEST_KINDS | {'TBox_Field_Iron_NoReaction_Aoc', 'TBox_Dungeon_Iron_FinalTrial'}
+
+RANDO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'WiiXLaunch-full', 'vendor', 'wiixlaunch-botw',
+                     'include', 'wiixlaunch', 'botw', 'rando')
+
+
+def fillers():
+    """[(item, weight)]: EnemyTable::kDrops, in its order."""
+    text = open(os.path.join(RANDO, 'enemy_table.hpp'), encoding='utf-8').read()
+    return [(n, int(w)) for n, w in re.findall(r'\{"(\w+)", (\d+)\}', text[text.index('kDrops[kDropCount]'):])]
+
+
+def load(path):
+    rows = json.load(open(path))
+    by_hash = {}
+    for r in rows:
+        h = r['hash_id']
+        if h in by_hash:
+            assert by_hash[h]['drop_actor'] == r['drop_actor'], h
+            by_hash[h]['paraglider_eligible'] |= r['paraglider_eligible']
+            continue
+        by_hash[h] = dict(r)
+    for r in json.load(open(os.path.join(os.path.dirname(path), 'chests_dlc.json'))):
+        assert r['hash_id'] not in by_hash
+        by_hash[r['hash_id']] = dict(r, paraglider_eligible=False)
+    return [by_hash[h] for h in sorted(by_hash)]
+
+
+def build(path):
+    chests = load(path)
+    items = sorted({c['drop_actor'] for c in chests} | {PARAGLIDER} | set(SPECIALS) | {n for n, _ in fillers()}) + [HINT_ITEM] + ABILITIES + SOULS
+    index = {n: i for i, n in enumerate(items)}
+    group = {None: 0, 'field': 512, 'master': 512 | 1024, 'trial': 512 | 2048}
+    out = []
+    for c in chests:
+        glide = c['paraglider_eligible'] and c['actor'] in PARAGLIDER_CHEST_KINDS and c['hash_id'] not in NOT_FOR_PARAGLIDER
+        flags = (1 if c['drop_actor'] in FIXED_ITEMS else 0) | (2 if glide else 0)
+        flags |= (4 if c['unit'].startswith('Dungeon') else 0) | (8 if c['unit'].startswith(('Remains', 'Set_Dungeon_Remains', 'FinalTrial')) else 0)
+        flags |= 16 if c['actor'] not in SOLID_KINDS else 0
+        flags |= group[c.get('group')]
+        if not flags & 512 and c['actor'] in PARAGLIDER_CHEST_KINDS and not flags & (1 | 8) and not c['linked_by']:
+            flags |= 32
+        flags |= 64 if c['hash_id'] in FIRST_CHESTS else 0
+        flags |= (128 if c['hash_id'] in WARM else 0) | (256 if c['hash_id'] in NEEDS_ARMOR else 0)
+        assert not flags & 384 or flags & 36 == 32
+        out.append((c['hash_id'], index[c['drop_actor']], flags, c))
+    return items, out
+
+
+def dlc_items(items, rows):
+    """Indices of the items that only the DLC's chests hold."""
+    base = {r[1] for r in rows if not r[2] & 512} | {items.index(n) for n in [PARAGLIDER] + SPECIALS + [f for f, _ in fillers()]}
+    return sorted({r[1] for r in rows} - base)
+
+
+def main():
+    src, dst = sys.argv[1], sys.argv[2]
+    items, rows = build(src)
+    L = ['#pragma once',
+         '// GENERATED by datagen/gen_chest_table.py from the 1.9.0 RomFS map units.',
+         '// Do not edit by hand.',
+         '#include <cstdint>',
+         '',
+         'namespace WiiXLaunch::BotW::Rando::ChestTable {',
+         '',
+         'enum : uint16_t { kFixed = 1, kParaglider = 2, kShrine = 4, kBeast = 8, kBreakable = 16, kAbility = 32, kFirst = 64, kWarm = 128, kNeedsArmor = 256,',
+         '                 kDlc = 512, kMaster = 1024, kTrial = 2048 };',
+         f'inline constexpr unsigned kItemCount = {len(items)};',
+         f'inline constexpr unsigned kChestCount = {len(rows)};',
+         f'inline constexpr uint16_t kParagliderItem = {items.index(PARAGLIDER)};',
+         '// Spirit orb, heart vessel, stamina vessel, Revali, Mipha, Daruk, Urbosa, Korok seed.',
+         f'inline constexpr uint16_t kSpecials[{len(SPECIALS)}] = {{{", ".join(str(items.index(n)) for n in SPECIALS)}}};',
+         '// The randomizer\'s own items, see own_items.hpp. All from kHintItem on are.',
+         f'inline constexpr uint16_t kHintItem = {items.index(HINT_ITEM)};',
+         f'inline constexpr uint16_t kFirstAbility = {items.index(ABILITIES[0])}, kFirstSoul = {items.index(SOULS[0])};',
+         f'inline constexpr unsigned kAbilityCount = {len(ABILITIES)}, kSoulCount = {len(SOULS)};',
+         '',
+         'inline constexpr const char* kItemNames[kItemCount] = {']
+    L += [f'    "{n}",  // {i}' for i, n in enumerate(items)]
+    fill = fillers()
+    L += ['};', '', '// Ores, foods and monster parts, by index in kItemNames. The weight falls with the price.',
+          'struct Filler { uint16_t item; uint8_t weight; };', f'inline constexpr Filler kFillers[{len(fill)}] = {{']
+    L += ['    ' + ' '.join(f'{{{items.index(n)}, {w}}},' for n, w in fill[i:i + 10]) for i in range(0, len(fill), 10)]
+    only = dlc_items(items, rows)
+    L += ['};', '', '// Items that only lie in chests of the DLC.', f'inline constexpr uint16_t kDlcItems[{len(only)}] = {{{", ".join(map(str, only))}}};']
+    L += ['', 'inline constexpr uint8_t kNoShrine = 255;',
+          'struct Entry { uint32_t hash; uint16_t item, flags; uint8_t shrine; };',
+          '// Sorted by hash. Comment: map unit, position, vanilla item.',
+          'inline constexpr Entry kChests[kChestCount] = {']
+    for h, it, fl, c in rows:
+        x, y, z = c['pos']
+        L.append(f'    {{ {h}u, {it}, {fl}, {int(c["unit"][7:10]) if fl & 4 else 255} }},  // {c["unit"]} ({x:.0f},{y:.0f},{z:.0f}) {c["drop_actor"]}')
+    L += ['};', '', '}  // namespace WiiXLaunch::BotW::Rando::ChestTable', '']
+    open(dst, 'w', newline='\n').write('\n'.join(L))
+    print(f'{len(rows)} chests, {len(items)} item names, '
+          f'{sum(1 for r in rows if r[2] & 1)} fixed, {sum(1 for r in rows if r[2] & 2)} Paraglider-eligible, '
+          f'{sum(1 for r in rows if r[2] & 4)} shrine, {sum(1 for r in rows if r[2] & 8)} Divine Beast, {sum(1 for r in rows if r[2] & 16)} breakable, '
+          f'{sum(1 for r in rows if r[2] & 512)} of the DLC with {len(only)} new items, '
+          f'{sum(1 for r in rows if r[2] & 32)} for abilities ({sum(1 for r in rows if r[2] & 36 == 36)} in shrines), {sum(1 for r in rows if r[2] & 34 == 34)} of them on the Great Plateau -> {dst}')
+
+
+if __name__ == '__main__':
+    main()

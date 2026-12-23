@@ -1,0 +1,408 @@
+#pragma once
+// Link's abilities as items (setting locked_abilities): what he hasn't found, he can't do.
+//
+// Which ones he has is asked of the inventory, on the game's own frame (OnTick), so a
+// loaded save, a new run or an item just found are all noticed the same way. The hooks
+// only read g_Locked. Offsets 1.5.0 / 1.9.0:
+//
+//   Jump, sprint, crouch, parry, bow, throw
+//       isPlayerActionButtonTrig / Hold(controller, action) (0x8bd430 / 0xd16f74 and
+//       0x8bd3bc / 0xd16f0c). The player's code asks for actions, not buttons, by
+//       number, so an action can be taken away without the other uses of its button.
+//       Sprinting is 0x0c, held; 0x09 (Player::isDashInputActive) is the same button
+//       putting his weapon away. Crouching is 0x11; 0x0f, the other stick, is the scope.
+//   Whistle      PlayerNormal::x_6e (0x837d3c / 0xcb1208) sees to it once a frame. Down on the
+//                D-Pad does other things as well (it pulls with Magnesis), so the game itself
+//                is asked whether this is a whistle: its timer at +0x50 only runs if it is.
+//                Set far too high, it runs and never ends.
+//   Climb        Player::canStartClimb (0x86cb30 / 0xcd9244). Ladders are something else.
+//   Flurry Rush  Player::checkStartFlurryRush (0x865650 / 0xcd4774) starts one if +0x1278
+//                is set (Y pressed after a perfect dodge); it clears it either way.
+//   Fast Travel  gdt::isWarpProhibited (0x8fdb3c / 0xd394c0), which the map asks before
+//                it offers to travel. The debug menu's warp doesn't go through it.
+//   Talk         talk.hpp
+//   Ride         Player::updateDoCommandFromAttentionType (0x86b204 / 0xcd82d8) decides what
+//                A would do, +0x1cb0: 0x24 is to ride what he stands next to, 0x54 nothing.
+//                Landing on a horse from the air needs no button: HorseRideInfo::rideActorByLink
+//                (0xe7c054 / 0x11b74b0) is what every way to mount ends in. Riders on the other
+//                side use it, too, so only the player's ride info, +0x26b0, is refused.
+//                Sidon takes Link along in a conversation: talk.hpp.
+//   Swim         Player::updateGroundContactState (0x87f9fc / 0xce5240) sets bit 3 of +0xcfc
+//                where the water is a bog. Deeper than he can stand, a bog pulls Link under:
+//                he loses a heart and is put back on firm ground. Without Swimming all
+//                water is like that.
+//   Bullet Time  Player::canStartBowSlowTime (0x86dbd0 / 0xcda080)
+//   Charge       action 3 is asked, held, only to see whether an attack goes on charging
+//                (and in the spin and the horseback attack). Not held, it is a plain attack.
+//   Weapon       action 3, pressed, is Y everywhere: draw a weapon, attack (PlayerBase::
+//                isYButtonTrig). Held, see Charge.
+//   Shield       Player::isShieldEquippedImpl (0x888294 / 0xcec33c), "is there a shield on
+//                his arm or back", says no: the game then locks on without guarding, and
+//                has no parry and no shield surfing. Not to the two that ask before they
+//                put on a shield he picks up. drawShield (0x88a048 / 0xced2c0) does nothing.
+//   Armor        ScreenPauseMenu::equipOrUnequipSelectedPouchItem (0xa3b994 / 0xe3f378) puts on
+//                what is picked in the inventory. Scenes dress Link, too (the clothes from
+//                Kara Kara Bazaar), and a run from 0.17.0 may have him dressed: he takes
+//                that off again (0x766990, only a function of its own in 1.9.0: what
+//                action::SwitchPlayerEquipment does for "UnequipArmorHead" and so on).
+//   Eat          ScreenPauseMenu::useInventoryItemAndApplyEffect (0xa3b2e8 / 0xe3ed1c) uses
+//                up what is eaten; after it Link eats in the menu (0x907c88 / 0xd4279c).
+//   Both         are greyed out in the item's window to begin with: ScreenSystemWindow00's
+//                setupButtonsForUnequippedItem (0xa62044 / 0xe57d90), ...ForUsableItem
+//                (0xa61f04 / 0xe57c68). A press comes to onButtonDownEnd (0xa64864 / 0xe59948).
+//   Cook         CookPotRoot::handleMessage (0x358920 / 0x81af24): message 0x180001b is A
+//                next to a lit pot with something in his hands.
+//
+// Climbing and jumping are one item, Climbing: the way out of the Shrine of Resurrection
+// needs both. Runs made before that (logic 7) have an item for jumping, too; it still works.
+// Riding, Swimming, Bullet Time and Charge came with logic 9, Shield and on with logic 10:
+// in older runs there is no such item, so nothing is locked (IsAbilityIn).
+#include <cstdint>
+#include <wiixlaunch.hpp>
+#include "hint_host.hpp"
+#include "notice.hpp"
+#include "skip.hpp"
+#include "stats_hooks.hpp"
+#include "talk.hpp"
+
+namespace WiiXLaunch::BotW::Rando::Abilities {
+
+#if WIIXL_SWITCH
+
+namespace impl {
+
+inline constexpr uint32_t kAll = (1u << kAbilityCount) - 1;
+inline uint32_t g_Locked = 0;                  // one bit each, as in enum Ability
+inline uint32_t g_Asked[kAbilityCount] = {};   // the player tick of the last try
+inline uint32_t g_Tries[kAbilityCount] = {};
+inline uint32_t g_Refused = 0;                 // tried on another thread than the player's: OnTick tells
+inline uint32_t g_EventTick = 0;               // the player tick an event was last running
+
+inline bool Locked(Ability a) { return __atomic_load_n(&g_Locked, __ATOMIC_RELAXED) >> static_cast<unsigned>(a) & 1; }
+
+// Link tries what he can't. Says so once per try, not for as long as the button is held.
+inline void Tell(Ability a, uint32_t after = 1) {
+    const unsigned i = static_cast<unsigned>(a);
+    const uint32_t now = PosHud::impl::g_TickSeq;
+    if (now - g_Asked[i] > 30) g_Tries[i] = 0;
+    else if (now == g_Asked[i] && g_Tries[i]) return;
+    g_Asked[i] = now;
+    if (++g_Tries[i] == after) Notice::Show(Own(AbilityItem(a)).cant, "", 150);
+}
+
+inline float Stick() {                         // how far it is pushed
+    const uintptr_t p = reinterpret_cast<uintptr_t>(::WiiXLaunch::BotW::impl::RawPlayerRef());
+    return p ? *reinterpret_cast<const float*>(p + 0x209c) : 0.0f;
+}
+
+inline uint32_t g_Attack = 0;                  // the player tick an attack last asked for its button
+
+inline bool Refuse(int action, bool trig) {
+    switch (action) {
+        case 0x02: if (Locked(Ability::Jump)) { Tell(Ability::Jump); return true; } break;
+        case 0x0c:                             // asked in every frame B is held
+            if (!Locked(Ability::Sprint)) break;
+            // The stick (+0x209c) is pushed, as the game wants it, and B isn't just tapped.
+            if (Stick() > 0.05f) Tell(Ability::Sprint, 8);
+            return true;
+        case 0x03:
+            if (Locked(Ability::Weapon)) { if (trig) Tell(Ability::Weapon); return true; }
+            if (trig || !Locked(Ability::Charge)) break;       // pressed, it draws the weapon and attacks
+            g_Attack = PosHud::impl::g_TickSeq;
+            return true;
+        case 0x11: if (Locked(Ability::Crouch)) { Tell(Ability::Crouch); return true; } break;
+        case 0x12: if (Locked(Ability::Bow)) { Tell(Ability::Bow); return true; } break;
+        case 0x1c: if (Locked(Ability::Throw)) { Tell(Ability::Throw); return true; } break;
+        case 0x05:                             // held, it is for shield surfing
+            if (!trig || !Locked(Ability::Parry)) break;
+            // Asked on every press of A; it is a parry only while he guards (+0xc40 bit 3).
+            if (const uintptr_t p = reinterpret_cast<uintptr_t>(::WiiXLaunch::BotW::impl::RawPlayerRef()); p && (*reinterpret_cast<const uint8_t*>(p + 0xc40) & 8)) Tell(Ability::Parry);
+            return true;
+        default: break;
+    }
+    return false;
+}
+
+WIIXL_HOOK_DEFINE_TRAMPOLINE(HoldHook) {
+    static bool Callback(uintptr_t controller, int action) { return Orig(controller, action) && !(g_Locked && Refuse(action, false)); }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(TrigHook) {
+    static bool Callback(uintptr_t controller, int action) { return Orig(controller, action) && !(g_Locked && Refuse(action, true)); }
+};
+// Does he touch a wall that can be climbed? The game looks at this bit once Player::
+// canStartClimb has said yes (Player::updateWallContactState, 1.9.0 0xce3394).
+inline bool AtWall(uintptr_t player) {
+    const uintptr_t body = *reinterpret_cast<const uintptr_t*>(player + 0x1870);
+    const uintptr_t wall = Skip::impl::Plausible(body) ? *reinterpret_cast<const uintptr_t*>(body + 0xc8) : 0;
+    return Skip::impl::Plausible(wall) && (*reinterpret_cast<const uint8_t*>(wall + 0x1f0) & 0x10);
+}
+WIIXL_HOOK_DEFINE_TRAMPOLINE(ClimbHook) {
+    static bool Callback(uintptr_t player) {
+        if (!Orig(player)) return false;
+        if (!Locked(Ability::Climb)) return true;
+        // Asked in every step he takes, wall or not: only if he is made to, and keeps at it.
+        if (Stick() > 0.3f && AtWall(player) && PosHud::impl::g_TickSeq - g_EventTick > 15) Tell(Ability::Climb, 12);
+        return false;
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(FlurryHook) {
+    static void Callback(uintptr_t player) {
+        if (uint8_t& asked = *reinterpret_cast<uint8_t*>(player + 0x1278); asked && Locked(Ability::Flurry)) {
+            asked = 0;
+            Tell(Ability::Flurry);
+        }
+        Orig(player);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(TravelHook) {
+    static bool Callback() { return Orig() || Locked(Ability::Travel); }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(CommandHook) {
+    static void Callback(uintptr_t player) {
+        Orig(player);
+        int32_t& command = *reinterpret_cast<int32_t*>(player + 0x1cb0);
+        if (command != 0x24 || !Locked(Ability::Ride)) return;
+        command = 0x54;
+        if (TrigHook::Orig(*reinterpret_cast<const uintptr_t*>(player + 0x17d0), 0)) Tell(Ability::Ride);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(MountHook) {
+    static bool Callback(uintptr_t info, void* mount) {
+        if (Locked(Ability::Ride)) {
+            const uintptr_t p = reinterpret_cast<uintptr_t>(::WiiXLaunch::BotW::impl::RawPlayerRef());
+            if (p && info == p + 0x26b0) { Tell(Ability::Ride); return false; }
+        }
+        return Orig(info, mount);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(WhistleHook) {
+    static bool Callback(uintptr_t ai) {
+        if (!Locked(Ability::Whistle)) return Orig(ai);
+        constexpr float kNever = 1000.0f;
+        float& left = *reinterpret_cast<float*>(ai + 0x50);
+        const float was = left;
+        left = kNever;
+        const bool did = Orig(ai);
+        // Put back to the start: no button, or it means something else. Untouched: he can't now.
+        if (left > 500.0f) {
+            if (left < kNever) Tell(Ability::Whistle, 8);
+            left = was;
+        }
+        return did;
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(GroundHook) {
+    static void Callback(uintptr_t player) {
+        Orig(player);
+        if (!Locked(Ability::Swim) || !*reinterpret_cast<const uint8_t*>(player + 0x68f)) return;     // in water
+        const float deep = *reinterpret_cast<const float*>(player + 0x6f0) - *reinterpret_cast<const float*>(player + 0x3b4);
+        if (!(deep > 0.6f)) return;
+        *reinterpret_cast<uint32_t*>(player + 0xcfc) |= 8;
+        if (deep > 1.1f) Tell(Ability::Swim, 3);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(SlowTimeHook) {
+    static bool Callback(uintptr_t player) {
+        if (!Orig(player)) return false;
+        if (!Locked(Ability::Bullet)) return true;
+        Tell(Ability::Bullet);
+        return false;
+    }
+};
+
+// The little window of an item in the inventory (ScreenSystemWindow00). Its first button,
+// Equip or Eat, is greyed out the way the game does it where a scene forbids eating: the
+// button's vtable +0x120. The game then takes no press of it. The buttons in 1.9.0: +0x36b8
+// is the first of three, +0x36b0 the first of two.
+inline uintptr_t g_Grey = 0;                   // the button greyed out now, all on the menu's thread
+inline Ability g_GreyFor = Ability::Eat;
+inline void Refused(Ability a) { __atomic_fetch_or(&g_Refused, 1u << static_cast<unsigned>(a), __ATOMIC_RELAXED); }    // told once the menu is closed
+inline void GreyOut(uintptr_t window, unsigned at, Ability a) {
+    const uintptr_t button = *reinterpret_cast<const uintptr_t*>(window + at);
+    if (!Skip::impl::Plausible(button)) return;
+    const uintptr_t table = *reinterpret_cast<const uintptr_t*>(button);
+    reinterpret_cast<void (*)(uintptr_t, bool)>(*reinterpret_cast<const uintptr_t*>(table + 0x120))(button, true);
+    g_Grey = button;
+    g_GreyFor = a;
+}
+WIIXL_HOOK_DEFINE_TRAMPOLINE(GearWindowHook) {     // of gear he doesn't wear
+    static void Callback(uintptr_t window, const Chests::impl::PlainSafeString* name) {
+        g_Grey = 0;
+        Orig(window, name);
+        if (Locked(Ability::Armor) && name && name->top && StartsWith(name->top, "Armor_")) GreyOut(window, 0x36b0, Ability::Armor);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(FoodWindowHook) {     // of what can be used up
+    static void Callback(uintptr_t window, const Chests::impl::PlainSafeString* name, uintptr_t item) {
+        g_Grey = 0;
+        Orig(window, name, item);
+        if (!Locked(Ability::Eat) || !name || !name->top) return;
+        // Which of the game's four layouts it took: materials and most food have three buttons.
+        const int type = reinterpret_cast<int (*)(const void*, uintptr_t)>(WiiXLaunch::ResolveTargetRaw(0xd91414))(name, 0);
+        if (type != 7 && type != 8) return;
+        const uintptr_t info = *reinterpret_cast<const uintptr_t*>(*reinterpret_cast<const uintptr_t*>(WiiXLaunch::ResolveTargetRaw(0x1d66570)));
+        const bool two = type == 8 && reinterpret_cast<bool (*)(uintptr_t, const char*, uint32_t)>(WiiXLaunch::ResolveTargetRaw(0x108e8bc))(info, name->top, 0x812ee444);
+        GreyOut(window, two ? 0x36b0 : 0x36b8, Ability::Eat);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(WindowPressHook) {
+    static void Callback(uintptr_t window, uintptr_t button) {
+        if (g_Grey && button == g_Grey && Locked(g_GreyFor)) Refused(g_GreyFor);
+        Orig(window, button);
+    }
+};
+
+inline bool IsArmor(uintptr_t item) { const int type = *reinterpret_cast<const int32_t*>(item + 0x18); return type >= 4 && type <= 6; }      // head, body, legs
+inline bool IsFood(uintptr_t item) { const int type = *reinterpret_cast<const int32_t*>(item + 0x18); return type == 7 || type == 8; }        // materials, meals and elixirs
+WIIXL_HOOK_DEFINE_TRAMPOLINE(EquipHook) {
+    static void Callback(uintptr_t screen, bool on) {
+        const uintptr_t item = *reinterpret_cast<const uintptr_t*>(screen + 0x3648);
+        if (!on || !Locked(Ability::Armor) || !Skip::impl::Plausible(item) || !IsArmor(item)) { Orig(screen, on); return; }
+        Refused(Ability::Armor);
+        WIIXL_LOG("Abilities: armor not put on");
+    }
+};
+// Takes off what he wears all the same. One piece at a time, not in the middle of a scene.
+inline bool Undress() {
+    static uint32_t s_Next = 0;
+    const uint32_t now = PosHud::impl::g_TickSeq;
+    if (now % 10 || now - g_EventTick < 30) return false;
+    const uintptr_t pouch = HintHost::impl::Pouch(), worn = WiiXLaunch::ResolveTarget(0x009792f4);
+    const int type = 4 + static_cast<int>(s_Next++ % 3);
+    if (!pouch || !worn || !reinterpret_cast<uintptr_t (*)(uintptr_t, int)>(worn)(pouch, type)) return false;
+    const bool off = reinterpret_cast<bool (*)(int)>(WiiXLaunch::ResolveTargetRaw(0x766990))(type);
+    WIIXL_LOG("Abilities: armor of kind %d taken off: %d", type, off);
+    return off;
+}
+
+WIIXL_HOOK_DEFINE_TRAMPOLINE(HasShieldHook) {
+    static bool Callback(uintptr_t player) {
+        const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+        if (!Orig(player)) return false;
+        if (!Locked(Ability::Shield)) return true;
+        // Picking one up: with none on, it would be put on in the place of his own.
+        return from == WiiXLaunch::ResolveTargetRaw(0xcd8c9c) || from == WiiXLaunch::ResolveTargetRaw(0xcded40);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(DrawShieldHook) {
+    static void Callback(uintptr_t player) { if (!Locked(Ability::Shield)) Orig(player); }
+};
+// ZL also looks ahead and locks on to enemies, so he is only told if he keeps holding it,
+// and not every time.
+inline void WatchShield(uintptr_t player) {
+    static unsigned s_Held = 0, s_Quiet = 0;
+    if (s_Quiet) --s_Quiet;
+    if (!Locked(Ability::Shield) || !HoldHook::Orig(*reinterpret_cast<const uintptr_t*>(player + 0x17d0), 0x0d)) { s_Held = 0; return; }
+    if (++s_Held != 20 || s_Quiet || !HasShieldHook::Orig(player)) return;
+    s_Quiet = 900;
+    Tell(Ability::Shield);
+}
+
+inline bool g_NotEaten = false;                // both on the menu's thread, one after the other
+WIIXL_HOOK_DEFINE_TRAMPOLINE(EatHook) {
+    static void Callback(uintptr_t screen) {
+        const uintptr_t item = *reinterpret_cast<const uintptr_t*>(screen + 0x3648);
+        g_NotEaten = Locked(Ability::Eat) && !(Skip::impl::Plausible(item) && !IsFood(item));
+        if (!g_NotEaten) { Orig(screen); return; }
+        Refused(Ability::Eat);
+        WIIXL_LOG("Abilities: not eaten");
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(EatMotionHook) {
+    static void Callback(uintptr_t mgr, const void* item) {
+        if (g_NotEaten) { g_NotEaten = false; return; }
+        Orig(mgr, item);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(CookHook) {
+    static bool Callback(uintptr_t pot, uintptr_t message) {
+        if (!Locked(Ability::Cook)) return Orig(pot, message);
+        const uintptr_t table = *reinterpret_cast<const uintptr_t*>(message);
+        const uint32_t* type = reinterpret_cast<const uint32_t* (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + 0x20))(message);
+        if (*type != 0x180001b) return Orig(pot, message);
+        Refused(Ability::Cook);
+        return true;                           // as the game does while a menu is open
+    }
+};
+
+// The button is held on after an attack that would have been charged.
+inline void WatchCharge(uintptr_t player) {
+    static unsigned s_Held = 0;
+    if (!Locked(Ability::Charge) || Locked(Ability::Weapon)) { s_Held = 0; return; }
+    const uint32_t now = PosHud::impl::g_TickSeq;
+    if (!HoldHook::Orig(*reinterpret_cast<const uintptr_t*>(player + 0x17d0), 3)) { s_Held = 0; return; }
+    if (!s_Held && now - g_Attack > 5) return;
+    if (++s_Held == 25) Notice::Show(Own(AbilityItem(Ability::Charge)).cant, "", 150);
+}
+
+// Once per frame while Link exists and the game isn't paused.
+inline void OnTick(uintptr_t player) {
+    static uint32_t s_Run = ~0u, s_Next = 0, s_Events = 0, s_Since = 0;
+    const Run& r = CurrentRun();
+    const uint32_t index = g_RunIndex.load(std::memory_order_acquire), was = g_Locked;
+    uint32_t locked = was;
+    const int32_t picked = r.values[Id::LinkAbilities];
+    if (const uint32_t n = __atomic_load_n(&Skip::impl::g_EventFrames, __ATOMIC_RELAXED); n != s_Events) { s_Events = n; g_EventTick = PosHud::impl::g_TickSeq; }
+    if (!r.active || !picked) {
+        locked = 0;
+    } else {
+        auto has = [](Ability a) { return HintHost::impl::HasItem(kItemNames[AbilityItem(a)]); };
+        auto check = [&](unsigned i) {
+            const uint32_t bit = 1u << i;
+            const Ability a = static_cast<Ability>(i);
+            const bool jump = a == Ability::Jump;          // comes with Climb, too, and only with it since logic 8
+            const bool item = IsAbilityIn(picked, jump && r.logic >= 8 ? Ability::Climb : a, r.logic);
+            locked = item && !has(a) && !(jump && has(Ability::Climb)) ? locked | bit : locked & ~bit;
+        };
+        if (index != s_Run) for (unsigned i = 0; i < kAbilityCount; ++i) check(i);
+        else check(s_Next = (s_Next + 1) % kAbilityCount);
+    }
+    if (index != s_Run) s_Since = 0; else ++s_Since;
+    s_Run = index;
+    if (locked != was) {
+        __atomic_store_n(&g_Locked, locked, __ATOMIC_RELAXED);
+        WIIXL_LOG("Abilities: locked %x", locked);
+    }
+    // He isn't told about what he loads in with.
+    if (Locked(Ability::Armor) && Undress() && s_Since > 300) Tell(Ability::Armor);
+    if (const uint32_t tried = __atomic_exchange_n(&g_Refused, 0u, __ATOMIC_RELAXED))
+        for (unsigned i = 0; i < kAbilityCount; ++i) if (tried >> i & 1) Tell(static_cast<Ability>(i));
+    WatchShield(player);
+    Talk::SetLocked(Locked(Ability::Talk), Locked(Ability::Ride));
+    WatchCharge(player);
+    Notice::Tick();
+}
+
+}  // namespace impl
+
+inline void Init() {
+    if (!TitleMenu::impl::Is190()) return;     // player fields and the inventory above are 1.9.0's
+    Talk::Init();
+    impl::HoldHook::Install(0x008bd3bc, 0);
+    impl::TrigHook::Install(0x008bd430, 0);
+    impl::ClimbHook::Install(0x0086cb30, 0);
+    impl::FlurryHook::Install(0x00865650, 0);
+    impl::TravelHook::Install(0x008fdb3c, 0);
+    impl::CommandHook::Install(0x0086b204, 0);
+    impl::GroundHook::Install(0x0087f9fc, 0);
+    impl::MountHook::Install(0x00e7c054, 0);
+    impl::WhistleHook::Install(0x00837d3c, 0);
+    impl::SlowTimeHook::Install(0x0086dbd0, 0);
+    impl::HasShieldHook::Install(0x00888294, 0);
+    impl::DrawShieldHook::Install(0x0088a048, 0);
+    impl::GearWindowHook::Install(0x00a62044, 0);
+    impl::FoodWindowHook::Install(0x00a61f04, 0);
+    impl::WindowPressHook::Install(0x00a64864, 0);
+    impl::EatHook::Install(0x00a3b2e8, 0);
+    impl::EquipHook::Install(0x00a3b994, 0);
+    impl::EatMotionHook::Install(0x00907c88, 0);
+    impl::CookHook::Install(0x00358920, 0);
+    Notice::g_Ready.store(true, std::memory_order_relaxed);
+    PosHud::impl::g_OnTick[2] = impl::OnTick;
+}
+
+#else
+inline void Init() {}
+#endif
+
+}  // namespace WiiXLaunch::BotW::Rando::Abilities

@@ -1,0 +1,2637 @@
+[
+ {
+  "flow": "Npc_oasis007",
+  "event": 43,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Weapon_Sword_052"
+  }
+ },
+ {
+  "flow": "Npc_oasis007",
+  "event": 44,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Weapon_Shield_037"
+  }
+ },
+ {
+  "flow": "Npc_oasis007",
+  "event": 45,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Weapon_Shield_037"
+  }
+ },
+ {
+  "flow": "Npc_oasis007",
+  "event": 46,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Weapon_Sword_052"
+  }
+ },
+ {
+  "flow": "Bottle_Mes",
+  "event": 19,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Carnivorous_Boy",
+  "event": 35,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "ClearRemains",
+  "event": 0,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_HeroSoul_Rito"
+  }
+ },
+ {
+  "flow": "ClearRemains",
+  "event": 1,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_HeroSoul_Zora"
+  }
+ },
+ {
+  "flow": "ClearRemains",
+  "event": 2,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_HeroSoul_Goron"
+  }
+ },
+ {
+  "flow": "ClearRemains",
+  "event": 5,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_HeroSoul_Gerudo"
+  }
+ },
+ {
+  "flow": "Demo021_0",
+  "event": 64,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "Demo029_0",
+  "event": 70,
+  "entry": "ShopDressFairyGetDemo",
+  "params": null
+ },
+ {
+  "flow": "Demo029_0",
+  "event": 71,
+  "entry": "ShopDressFairyGetDemo",
+  "params": null
+ },
+ {
+  "flow": "Demo029_0",
+  "event": 72,
+  "entry": "ShopDressFairyGetDemo",
+  "params": null
+ },
+ {
+  "flow": "Demo029_0",
+  "event": 73,
+  "entry": "ShopDressFairyGetDemo",
+  "params": null
+ },
+ {
+  "flow": "Npc_AncientAssistant001",
+  "event": 149,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_ProofBook"
+  }
+ },
+ {
+  "flow": "Npc_AncientAssistant001",
+  "event": 208,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "IncreaseTargetActorName": "Item_Mushroom_F",
+   "GetNumber": 3,
+   "ShowDialogTargetActorName": "Item_Mushroom_F_00"
+  }
+ },
+ {
+  "flow": "Demo033_0",
+  "event": 2,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DungeonClearSeal"
+  }
+ },
+ {
+  "flow": "Demo034_0",
+  "event": 126,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "CheckTargetActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo205_1",
+  "event": 40,
+  "entry": "ShowGetDemoDialogByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Sword_080"
+  }
+ },
+ {
+  "flow": "Demo210_0",
+  "event": 59,
+  "entry": "ShowGetDemoDialogByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Sword_081"
+  }
+ },
+ {
+  "flow": "Get_MasterSword",
+  "event": 51,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Weapon_Sword_070",
+   "IsInvalidOpenPouch": false
+  }
+ },
+ {
+  "flow": "Demo344_0",
+  "event": 110,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_006_Upper"
+  }
+ },
+ {
+  "flow": "Electric_Relic",
+  "event": 100,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "Electric_Relic",
+  "event": 156,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "Electric_Relic",
+  "event": 159,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "Electric_Relic",
+  "event": 165,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "Electric_Relic",
+  "event": 168,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko001",
+  "event": 300,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_116_Upper"
+  }
+ },
+ {
+  "flow": "Demo601_1",
+  "event": 43,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Weapon_Sword_502",
+   "IsInvalidOpenPouch": false
+  }
+ },
+ {
+  "flow": "Demo604_0",
+  "event": 2,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DungeonClearSeal"
+  }
+ },
+ {
+  "flow": "Demo611_0",
+  "event": 0,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DLC_HeroSeal_Zora"
+  }
+ },
+ {
+  "flow": "Demo611_0",
+  "event": 85,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DLC_HeroSeal_Rito"
+  }
+ },
+ {
+  "flow": "Demo611_0",
+  "event": 87,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DLC_HeroSeal_Goron"
+  }
+ },
+ {
+  "flow": "Demo611_0",
+  "event": 89,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DLC_HeroSeal_Gerudo"
+  }
+ },
+ {
+  "flow": "Demo622_0",
+  "event": 150,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Obj_DLC_HeroSoul_Goron",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Demo622_1",
+  "event": 168,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Obj_DLC_HeroSoul_Rito",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Demo622_2",
+  "event": 157,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Obj_DLC_HeroSoul_Zora",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Demo622_3",
+  "event": 172,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Obj_DLC_HeroSoul_Gerudo",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Demo646_0",
+  "event": 73,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Get_TwnObj_DLC_MemorialPicture_A_01"
+  }
+ },
+ {
+  "flow": "Demo700_0",
+  "event": 8,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DRStone_Get"
+  }
+ },
+ {
+  "flow": "GerudoMiniJewel",
+  "event": 25,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_026_Head"
+  }
+ },
+ {
+  "flow": "GerudoMiniJewel",
+  "event": 26,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_025_Head"
+  }
+ },
+ {
+  "flow": "GerudoMiniJewel",
+  "event": 27,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_027_Head"
+  }
+ },
+ {
+  "flow": "DisplayShop",
+  "event": 50,
+  "entry": "GetItemByActorIdentifier_VisibleOn",
+  "params": {
+   "Arg_IsInvalidOpenPouch": false,
+   "Current": [
+    "actor",
+    "Argument",
+    ""
+   ],
+   "Arg_CurrentActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "DisplayShop",
+  "event": 54,
+  "entry": "OpenOperationAndShortCutGuide",
+  "params": {
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "DisplayShop",
+  "event": 55,
+  "entry": "GetItemPouchFullWithNameByCurrent_VisibleOn_NoChkEquipItemType",
+  "params": {
+   "PorchItemName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ],
+   "Arg_IsInvalidOpenPouch": true,
+   "Current": [
+    "actor",
+    "Argument",
+    ""
+   ]
+  }
+ },
+ {
+  "flow": "DisplayShop",
+  "event": 56,
+  "entry": "ShowGetDemoDialogByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Npc_SmallOasis008",
+  "event": 80,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_053_Lower"
+  }
+ },
+ {
+  "flow": "Npc_SmallOasis008",
+  "event": 81,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_053_Upper"
+  }
+ },
+ {
+  "flow": "Npc_SmallOasis008",
+  "event": 82,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_053_Head"
+  }
+ },
+ {
+  "flow": "FindDungeon",
+  "event": 3,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PlayerStole2"
+  }
+ },
+ {
+  "flow": "FironeMini_GiantHorse",
+  "event": 37,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "FironeMini_HeartPond",
+  "event": 23,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "FironeMini_HeartPond",
+  "event": 46,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "FironeMini_HeartPond",
+  "event": 140,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_PlantGet_I"
+  }
+ },
+ {
+  "flow": "FironeMini_HorseEnemy",
+  "event": 20,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_PlantGet_Q"
+  }
+ },
+ {
+  "flow": "FironeMini_TerribleThunder",
+  "event": 30,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_046_Head"
+  }
+ },
+ {
+  "flow": "Gerudo_CarryIce_mini",
+  "event": 104,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Gerudo_CarryIce_mini",
+  "event": 106,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_FindingValetta",
+  "event": 12,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_Helmet",
+  "event": 15,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Armor_115_Head"
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_Poison",
+  "event": 14,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Fruit_F"
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_SandWarm",
+  "event": 11,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_SnowBoots",
+  "event": 3,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Armor_141_Lower",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_SnowMT",
+  "event": 69,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Armor_140_Lower",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_SnowMT",
+  "event": 78,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Armor_140_Lower",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Gerudo_Ch_SnowMT",
+  "event": 93,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Armor_049_Lower",
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Gerudo_HorseBuyer",
+  "event": 13,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Npc_Zora036",
+  "event": 51,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "GoronCamp_mini",
+  "event": 140,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Item_Mushroom_O",
+   "IsInvalidOpenPouch": false
+  }
+ },
+ {
+  "flow": "GoronCamp_mini",
+  "event": 142,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Item_MushroomGet_D",
+   "IsInvalidOpenPouch": false
+  }
+ },
+ {
+  "flow": "GoronCamp_mini",
+  "event": 148,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "GoronCamp_mini",
+  "event": 150,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "Npc_Goron017",
+  "event": 56,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "HatenoMini_BlueFire",
+  "event": 118,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_AncientArrow_C_01"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage025",
+  "event": 49,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "IncreaseTargetActorName": "Item_Material_05",
+   "GetNumber": 10,
+   "ShowDialogTargetActorName": "Item_Material_05_00"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage022",
+  "event": 73,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage008",
+  "event": 47,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "Reward"
+   ]
+  }
+ },
+ {
+  "flow": "Npc_TamourHatago004",
+  "event": 33,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "HutagoHatago_Ch_001",
+  "event": 8,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "HyruleDepthMini_WhiteHorse",
+  "event": 15,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "GameRomHorseSaddle_02"
+  }
+ },
+ {
+  "flow": "HyruleDepthMini_WhiteHorse",
+  "event": 16,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "GameRomHorseReins_02"
+  }
+ },
+ {
+  "flow": "HyrulePlainMini_Balloon",
+  "event": 22,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_J"
+  }
+ },
+ {
+  "flow": "Kakariko_Ch_004",
+  "event": 27,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko004",
+  "event": 49,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_H"
+  }
+ },
+ {
+  "flow": "Kakariko_Ch_005",
+  "event": 51,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_F"
+  }
+ },
+ {
+  "flow": "Kakariko_Ch_005",
+  "event": 53,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_H"
+  }
+ },
+ {
+  "flow": "Kakariko_Ch_005",
+  "event": 66,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_H"
+  }
+ },
+ {
+  "flow": "Kakariko_Ch_005",
+  "event": 98,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_H"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko010",
+  "event": 32,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko005",
+  "event": 43,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko005",
+  "event": 46,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "KorokMini_KorokShiren",
+  "event": 67,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Mushroom_N",
+   "IncreaseTargetActorName": "Item_Mushroom_N",
+   "GetNumber": 3,
+   "ShowDialogTargetActorName": "Item_Mushroom_N_00"
+  }
+ },
+ {
+  "flow": "KorokMini_RiddleShiren",
+  "event": 66,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_A"
+  }
+ },
+ {
+  "flow": "KorokMini_RodShiren",
+  "event": 31,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "KorokMini_RodShiren",
+  "event": 32,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "KorokMini_UMAShiren",
+  "event": 27,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MarittaMini_BigWhales",
+  "event": 35,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MarittaMini_BigWhales",
+  "event": 39,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MarittaMini_BigWhales",
+  "event": 42,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Npc_TamourPlainHatago_002",
+  "event": 111,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_Bowling",
+  "event": 77,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_Bowling",
+  "event": 175,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_Bowling",
+  "event": 184,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Sword_049"
+  }
+ },
+ {
+  "flow": "MiniGame_Bowling",
+  "event": 185,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_Bowling",
+  "event": 188,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MiniGame_Bowling",
+  "event": 206,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MiniGame_Crosscountry",
+  "event": 155,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_HillTower_BirdMan",
+  "event": 57,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_HillTower_BirdMan",
+  "event": 58,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 38,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "GameRomHorseReins_05"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 39,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "GameRomHorseSaddle_05"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 84,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Plant_M"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 85,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_PlantGet_Q"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 86,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 138,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 141,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_HorseRace",
+  "event": 237,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "GameRomHorseReins_05"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 72,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_BombArrow_A_03"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 73,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "GameRomHorseReins_03"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 74,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "GameRomHorseSaddle_03"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 168,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 169,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "ShowDialogTargetActorName": "Obj_ArrowBundle_A_10",
+   "IncreaseTargetActorName": "Obj_ArrowNormal_A_01",
+   "GetNumber": 15
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 176,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "GameRomHorseReins_03"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 182,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 185,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MiniGame_HorsebackArchery",
+  "event": 186,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MiniGame_KitakkareBF",
+  "event": 91,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "RupeeColor"
+   ]
+  }
+ },
+ {
+  "flow": "MiniGame_KitakkareBF",
+  "event": 104,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailArchery",
+  "event": 97,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailArchery",
+  "event": 99,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailArchery",
+  "event": 101,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailArchery",
+  "event": 103,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailRide",
+  "event": 83,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailRide",
+  "event": 84,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailRide",
+  "event": 85,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_ParasailRide",
+  "event": 150,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 216,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_022"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 218,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_003"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 220,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 225,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 230,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_002"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 232,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 236,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_042"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 238,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 242,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_035"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 244,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 248,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_032"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 250,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 253,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_034"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 255,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Blue"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 265,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_031"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 267,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Blue"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 270,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_001"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 272,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 296,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 299,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 302,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 305,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 308,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 311,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 314,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Blue"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 317,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Blue"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 319,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 425,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_022"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 432,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_003"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 452,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_002"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 455,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_042"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 464,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_035"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 469,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_032"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 472,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_034"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 475,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_031"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 478,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Shield_001"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 530,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_ShieldSurfing",
+  "event": 531,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_SmashGolf",
+  "event": 208,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "MiniGame_SmashGolf",
+  "event": 211,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_SmashGolf",
+  "event": 214,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_TimeLimitHunting",
+  "event": 25,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "MiniGame_TimeLimitHunting",
+  "event": 54,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee"
+  }
+ },
+ {
+  "flow": "MiniGame_TimeLimitHunting",
+  "event": 63,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "MiniGame_TimeLimitHunting",
+  "event": 64,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Blue"
+  }
+ },
+ {
+  "flow": "My_Hero",
+  "event": 37,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_J"
+  }
+ },
+ {
+  "flow": "OneHundred",
+  "event": 4,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Npc_Attacked_005",
+  "event": 32,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Material_08"
+  }
+ },
+ {
+  "flow": "Npc_DeathEastHatago_002",
+  "event": 4,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "Npc_DungeonPriest001",
+  "event": 16,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_DungeonClearSeal"
+  }
+ },
+ {
+  "flow": "Npc_FirstColony004",
+  "event": 58,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_Goron016",
+  "event": 68,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Lsword_054"
+  }
+ },
+ {
+  "flow": "Npc_Goron022",
+  "event": 77,
+  "entry": "GetItemByName",
+  "params": {
+   "CheckTargetActorName": "Item_Ore_F",
+   "IsInvalidOpenPouch": false
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage001",
+  "event": 46,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "Npc_HatenoVillage001",
+  "event": 47,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "Npc_HatenoVillage001",
+  "event": 82,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "Npc_HatenoVillage001",
+  "event": 83,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "Npc_HatenoVillage033",
+  "event": 2,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Material_04"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage033",
+  "event": 18,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Material_04"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage033",
+  "event": 47,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Material_04"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage033",
+  "event": 56,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Material_04"
+  }
+ },
+ {
+  "flow": "Npc_HatenoVillage033",
+  "event": 72,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Material_04"
+  }
+ },
+ {
+  "flow": "Npc_HighMountain005",
+  "event": 55,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_BombArrow_A_03"
+  }
+ },
+ {
+  "flow": "Npc_HighMountain009",
+  "event": 82,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Bow_028"
+  }
+ },
+ {
+  "flow": "Npc_HighMountain037",
+  "event": 48,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_HighMountain040",
+  "event": 77,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_HighMountain041",
+  "event": 84,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_HyruleDepthHatago003",
+  "event": 34,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko006",
+  "event": 40,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Fruit_J"
+  }
+ },
+ {
+  "flow": "Npc_Kakariko012",
+  "event": 53,
+  "entry": "ShowGetDemoDialogByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Npc_Kakariko013",
+  "event": 56,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Plant_M"
+  }
+ },
+ {
+  "flow": "Npc_King_Common",
+  "event": 6,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_044_Upper"
+  }
+ },
+ {
+  "flow": "Npc_MamonoShop",
+  "event": 105,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_ProofSandwormKiller"
+  }
+ },
+ {
+  "flow": "Npc_MamonoShop",
+  "event": 133,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_ProofGiantKiller"
+  }
+ },
+ {
+  "flow": "Npc_MamonoShop",
+  "event": 155,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_ProofGolemKiller"
+  }
+ },
+ {
+  "flow": "Npc_OldKorok",
+  "event": 183,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_ProofKorok"
+  }
+ },
+ {
+  "flow": "Npc_RitoHatago001",
+  "event": 12,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "Item_Material_03"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago001",
+  "event": 30,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 89,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 91,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_C"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 92,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_D"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 93,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 94,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_C"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 95,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_D"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 96,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 97,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_C"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 98,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_D"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 99,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 100,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_C"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 101,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_D"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 102,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 103,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_C"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 104,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_D"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 141,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 163,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 168,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 174,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_RiverSideHatago002",
+  "event": 180,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_B"
+  }
+ },
+ {
+  "flow": "Npc_TripMaster_00",
+  "event": 81,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_AncientArrow_A_01"
+  }
+ },
+ {
+  "flow": "Npc_UMiiVillage010",
+  "event": 52,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "Npc_UMiiVillage009",
+  "event": 49,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Npc_UMiiVillage009",
+  "event": 50,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Red"
+  }
+ },
+ {
+  "flow": "Npc_UMiiVillage031",
+  "event": 188,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "IncreaseTargetActorName": "Item_Ore_A",
+   "ShowDialogTargetActorName": "Item_Ore_A_00",
+   "GetNumber": 3
+  }
+ },
+ {
+  "flow": "Npc_Zora010",
+  "event": 53,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "GetNumber": 5,
+   "IncreaseTargetActorName": "Item_FishGet_L",
+   "ShowDialogTargetActorName": "Item_FishGet_L_00"
+  }
+ },
+ {
+  "flow": "Npc_Zora011",
+  "event": 56,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_PlantGet_H"
+  }
+ },
+ {
+  "flow": "Npc_Zora013",
+  "event": 72,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_A"
+  }
+ },
+ {
+  "flow": "Npc_Zora013",
+  "event": 82,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_A"
+  }
+ },
+ {
+  "flow": "Npc_Zora013",
+  "event": 91,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_A"
+  }
+ },
+ {
+  "flow": "Npc_Zora033",
+  "event": 22,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Spear_050"
+  }
+ },
+ {
+  "flow": "Npc_Zora033",
+  "event": 87,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Spear_049"
+  }
+ },
+ {
+  "flow": "Npc_Zora035",
+  "event": 28,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Item_Ore_A"
+  }
+ },
+ {
+  "flow": "Oasis_Drug_Challenge",
+  "event": 5,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "RinelSearch",
+  "event": 36,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_006_Lower"
+  }
+ },
+ {
+  "flow": "RitoUmayadoMini_HotRecipe",
+  "event": 30,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "Rito_BrosRock",
+  "event": 158,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Weapon_Lsword_056"
+  }
+ },
+ {
+  "flow": "Rito_KeelSearch",
+  "event": 30,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "RiversideMini_CastleWeapon",
+  "event": 50,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "RiversideMini_RoyalRecipe",
+  "event": 42,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "SanrokuMini_Lizard",
+  "event": 15,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_011_Upper"
+  }
+ },
+ {
+  "flow": "SetugenUmayadoMini_Umahonephoto",
+  "event": 24,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "ShieldofKolog_mini",
+  "event": 42,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "ShieldofKolog_mini",
+  "event": 128,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "SunazarashiRace_mini",
+  "event": 67,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Gold"
+  }
+ },
+ {
+  "flow": "SunazarashiRace_mini",
+  "event": 130,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "UotoriMini_RecipeSea",
+  "event": 43,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Purple"
+  }
+ },
+ {
+  "flow": "UotoriMini_RecoverBay",
+  "event": 27,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "PutRupee_Silver"
+  }
+ },
+ {
+  "flow": "Water_Relic",
+  "event": 108,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Armor_006_Upper"
+  }
+ },
+ {
+  "flow": "Wind_Relic",
+  "event": 192,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_BombArrow_A_04"
+  }
+ },
+ {
+  "flow": "Wind_Relic",
+  "event": 221,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "Wind_Relic",
+  "event": 285,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "ZoraMini_DiveChallenge",
+  "event": 52,
+  "entry": "GetManyItemsByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "IncreaseTargetActorName": "Item_Fruit_E",
+   "GetNumber": 5,
+   "ShowDialogTargetActorName": "Item_Fruit_E_00"
+  }
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 100,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 101,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 104,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 106,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 108,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 110,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 112,
+  "entry": "PorchProhibitionON",
+  "params": null
+ },
+ {
+  "flow": "OperationGuide",
+  "event": 114,
+  "entry": "PorchProhibitionOFF",
+  "params": null
+ },
+ {
+  "flow": "Demo002_0",
+  "event": 4,
+  "entry": "GetItemByActorIdentifier",
+  "params": {
+   "Arg_IsInvalidOpenPouch": false,
+   "Current": [
+    "actor",
+    "Argument",
+    ""
+   ],
+   "Arg_CurrentActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo002_0",
+  "event": 5,
+  "entry": "GetItemPouchFullWithNameByCurrent",
+  "params": {
+   "Arg_IsInvalidOpenPouch": true,
+   "Current": [
+    "actor",
+    "Argument",
+    ""
+   ],
+   "PorchItemName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo002_0",
+  "event": 9,
+  "entry": "ShowGetDemoDialogByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo002_0",
+  "event": 12,
+  "entry": "ShowGetDemoDialogByName",
+  "params": {
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ],
+   "IsInvalidOpenPouch": true
+  }
+ },
+ {
+  "flow": "Demo002_0",
+  "event": 14,
+  "entry": "OpenOperationAndShortCutGuide",
+  "params": {
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo002_0",
+  "event": 21,
+  "entry": "OpenOperationAndShortCutGuide",
+  "params": {
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo001_0",
+  "event": 50,
+  "entry": "ShowGetDemoCookResult",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "EnableMultiGet": true
+  }
+ },
+ {
+  "flow": "Demo001_0",
+  "event": 53,
+  "entry": "ShowGetDemoCookResult",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "EnableMultiGet": false
+  }
+ },
+ {
+  "flow": "Demo000_0",
+  "event": 17,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo000_0",
+  "event": 20,
+  "entry": "OpenOperationAndShortCutGuide",
+  "params": {
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo000_2",
+  "event": 2,
+  "entry": "TresureBoxPorchFull",
+  "params": {
+   "IsInvalidOpenPouch": true,
+   "CheckTargetActorName": [
+    "arg",
+    "Arg_CurrentActorName"
+   ]
+  }
+ },
+ {
+  "flow": "Demo017_0",
+  "event": 12,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_KorokNuts"
+  }
+ },
+ {
+  "flow": "Demo017_0",
+  "event": 43,
+  "entry": "GetItemByName",
+  "params": {
+   "IsInvalidOpenPouch": false,
+   "CheckTargetActorName": "Obj_KorokNuts"
+  }
+ }
+]

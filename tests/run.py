@@ -1,0 +1,84 @@
+"""Builds and runs the randomizer's PC tests with MSVC.
+
+  python -I run.py [romfs dir] [folder for menu images]
+
+Without a romfs the menu is tested with its built-in font only. With an image
+folder the menu pages are rendered there as .ppm files. datagen/shuffle.py is
+checked against the C++ shuffle when the chest list is present.
+"""
+import glob
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INC = os.path.normpath(os.path.join(HERE, '..', '..', 'include'))
+ROOT = os.path.normpath(os.path.join(HERE, *['..'] * 5))
+
+
+def main():
+    vc = sorted(glob.glob(r'C:\Program Files*\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat'))
+    if not vc:
+        sys.exit('no Visual C++ found')
+    pack = os.path.join(sys.argv[1], 'Pack', 'Bootup_USen.pack') if len(sys.argv) > 1 else '-'
+    font = os.path.join(sys.argv[1], 'Font', 'Font_US.sbfarc') if len(sys.argv) > 1 else '-'
+    out = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None
+    tmp = tempfile.mkdtemp(prefix='rando_test_')
+
+    def build(name):
+        bat = os.path.join(tmp, name + '.bat')
+        with open(bat, 'w') as f:
+            f.write(f'@call "{vc[-1]}" >nul 2>nul\n@cl /nologo /std:c++20 /EHsc /O2 /W3 /wd4244 /wd4305 /wd4838 /wd4267 '
+                    f'/F8000000 /I "{INC}" "{os.path.join(HERE, name)}.cpp" /Fe:"{tmp}\\{name}.exe" /Fo:"{tmp}\\{name}.obj"\n')
+        r = subprocess.run(['cmd', '/c', bat], capture_output=True, text=True, cwd=tmp)
+        return r.returncode, r.stdout
+
+    def run(args, cwd=None):
+        start = time.time()
+        r = subprocess.run(args, capture_output=True, text=True, cwd=cwd or tmp)
+        name = ' '.join(os.path.basename(a) for a in args if a not in (sys.executable, '-I'))
+        return r.returncode, r.stdout + r.stderr, f'{time.time() - start:5.1f} s  {name[:90]}'
+
+    bad, times, begun = 0, [], time.time()
+    with ThreadPoolExecutor(9) as ex:
+        for rc, text in ex.map(build, ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test', 'hint_test', 'stats_test')):
+            if rc:
+                sys.exit(text)
+            if 'warning' in text:
+                print(text)
+        times.append(f'{time.time() - begun:5.1f} s  compiling')
+        jobs = [ex.submit(run, [f'{tmp}\\data_test.exe']),
+                ex.submit(run, [f'{tmp}\\entrance_test.exe']),
+                ex.submit(run, [f'{tmp}\\enemy_test.exe']),
+                ex.submit(run, [f'{tmp}\\stats_test.exe']),
+                ex.submit(run, [f'{tmp}\\loose_test.exe']),
+                ex.submit(run, [f'{tmp}\\spoiler_test.exe', pack]),
+                ex.submit(run, [f'{tmp}\\hint_test.exe', font, pack] + (['render'] if out else []), out),
+                ex.submit(run, [f'{tmp}\\menu_test.exe', font] + (['render'] if out else []), out),
+                ex.submit(run, [f'{tmp}\\debug_test.exe', font, pack] + (['render'] if out else []), out)]
+        jobs += [ex.submit(run, [f'{tmp}\\debug_test.exe', font, pack, m]) for m in ('G-7', 'Dungeon012', 'RemainsWater')]
+        jobs += [ex.submit(run, [f'{tmp}\\debug_test.exe', font, pack, 'fuzz', str(s)]) for s in (7, 8, 9, 10)]
+        chests = os.path.join(ROOT, 'datagen', 'out', 'chests_190.json')
+        if os.path.exists(chests):
+            jobs.append(ex.submit(run, [sys.executable, '-I', os.path.join(ROOT, 'datagen', 'shuffle.py'), chests,
+                                        '--check', f'{tmp}\\data_test.exe']))
+            if len(sys.argv) > 1:
+                jobs.append(ex.submit(run, [sys.executable, '-I', os.path.join(ROOT, 'datagen', 'shuffle.py'), chests,
+                                            '--check-log', f'{tmp}\\spoiler_test.exe', sys.argv[1]]))
+        if len(sys.argv) > 1:
+            jobs.append(ex.submit(run, [sys.executable, '-I', os.path.join(ROOT, 'datagen', 'check_events.py'), sys.argv[1]]))
+        for j in jobs:
+            rc, text, took = j.result()
+            times.append(took)
+            print(text.rstrip())
+            bad += rc != 0
+    print('\n'.join(times))
+    print('ALL OK' if not bad else f'{bad} TEST(S) FAILED')
+    return bad
+
+
+if __name__ == '__main__':
+    sys.exit(main())

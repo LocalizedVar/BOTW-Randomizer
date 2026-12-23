@@ -1,0 +1,184 @@
+// Seed -> placement, the save record, presets and keywords (rando/*.hpp) on a PC.
+// With arguments, prints one placement for datagen/shuffle.py --check:
+//   data_test <seed text> <chests> <progression> <old man> <hint currency> <locked abilities> <win conditions> <shrine entrances> <beast entrances> <dlc>
+#define _CRT_SECURE_NO_WARNINGS
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#include <utility>
+#include "wiixlaunch/botw/rando/run_state.hpp"
+#include "wiixlaunch/botw/rando/presets.hpp"
+#include "wiixlaunch/botw/rando/fallen.hpp"
+using namespace WiiXLaunch::BotW::Rando;
+int fails=0;
+#define CHECK(c) do{ if(!(c)){ printf("FAIL %d: %s\n",__LINE__,#c); ++fails; } }while(0)
+static Run a,b; static uint8_t buf[kRunFileMax+64], buf2[kRunFileMax+64]; static char txt[kPresetFileMax]; static PresetList pl,pl2;
+// Plays a world: Link picks up every ability he can get to, over and over. Written apart from generate.hpp's
+// own rule (which looks for loops), so that one checks the other. -> the abilities he can't get.
+static uint32_t Play(const Run& r){
+  const Entrances::Map doors=Entrances::Build(r.values,r.seed); const uint32_t locks=(uint32_t)r.values[Id::LinkAbilities]; uint32_t have=~locks; bool left=false; have&=~(15u<<NeedsTable::kFirstRune);
+  auto can=[&](uint32_t need){ return !(need&NeedsTable::kHit&&!((have>>(int)Ability::Weapon|have>>(int)Ability::Bow)&1))&&!(need&~NeedsTable::kHit&~have); };
+  auto has=[&](Ability a){ return (have>>(int)a&1)!=0; };
+  auto enter=[&](unsigned s){ const unsigned g=doors.from[s]; return ((g!=9&&g!=65)||has(Ability::Eat))&&can(NeedsTable::kGate[g])&&can(NeedsTable::kInside[s]); };
+  // What a chest on the Great Plateau takes, wherever its shrine is.
+  auto reach=[&](const Entry& c){ if(c.shrine!=kNoShrine) return enter(c.shrine); if(c.flags&kNeedsArmor) return has(Ability::Armor); if(!(c.flags&kParaglider)) return true;
+    for(const auto& p:NeedsTable::kPlateauChests) if(p.hash==c.hash&&!can(p.need)) return false; return (c.flags&(kWarm|kFirst))!=0||has(Ability::Eat); };
+  for(bool more=true;more;){ more=false;
+    if(has(Ability::Climb)) for(unsigned k=0;k<4;k++) if(!(have>>(NeedsTable::kFirstRune+k)&1)&&enter(NeedsTable::kRuneShrine[k])){ have|=1u<<(NeedsTable::kFirstRune+k); more=true; }
+    for(unsigned i=0;i<kChestCount;i++){ const uint16_t it=r.placement.item[i]; if(!IsAbility(it)||has((Ability)(it-kFirstAbility))) continue; const Entry& c=kChests[i];
+      if(!(c.flags&kFirst)&&!has(Ability::Climb)) continue;                                   // still in the Shrine of Resurrection
+      if(!(c.flags&kParaglider)&&!left) continue;                                             // still on the Great Plateau
+      if(c.flags&kDlc||!reach(c)) continue;
+      have|=1u<<(it-kFirstAbility); more=true; }
+    if(!left&&has(Ability::Climb)&&has(Ability::Talk)){ bool all=has(Ability::Climb); for(unsigned s:{9u,38u,41u,65u}) all=all&&enter(s); if(r.placement.paragliderChest>=0) all=all&&reach(kChests[r.placement.paragliderChest]); if(all) left=more=true; } }
+  return ~have|(left?0u:1u<<31); }
+// What the DLC may and may not do to a world.
+static void CheckDlc(const Run& r){ const bool dlc=r.values[Id::Dlc]!=0; const int c=r.values[Id::Chests]; static int was[2][kItemCount],now[2][kItemCount]; memset(was,0,sizeof was); memset(now,0,sizeof now);
+  auto needed=[](unsigned it){ bool champ=false; for(unsigned k=3;k<7;k++) champ|=it==kSpecials[k]; return champ||IsAbility(it)||IsSoul(it)||it==kParagliderItem; };
+  for(unsigned i=0;i<kChestCount;i++){ const Entry& e=kChests[i]; const uint16_t it=r.placement.item[i]; if(!(e.flags&kDlc)){ if(!dlc) CHECK(!IsDlcItem(it)); continue; }
+    CHECK(!needed(it)); if(!dlc) CHECK(it==e.item); if(!(e.flags&(kMaster|kTrial))) continue; const int g=(e.flags&kTrial)!=0; ++was[g][e.item]; ++now[g][it]; CHECK(!IsSpecial(it)&&it!=kHintItem); }
+  for(int g=0;g<2;g++) for(unsigned i=0;i<kItemCount;i++) CHECK(c==2?!now[g][i]||was[g][i]:now[g][i]==was[g][i]);
+  for(unsigned s=0;s<kSpotCount;s++){ const uint16_t it=r.placement.spot[s]; if(IsDlcSpot(s)){ CHECK(it==kNoItem||!needed(it)); CHECK((it!=kNoItem)==(dlc&&r.values[Id::Progression]!=0)); } else if(!dlc&&it!=kNoItem) CHECK(!IsDlcItem(it)); }
+  if(!dlc&&r.placement.oldMan!=kNoItem) CHECK(!IsDlcItem(r.placement.oldMan)); }
+int main(int argc,char**argv){
+  if(argc==11){ Values v=DefaultValues(); v[Id::Chests]=atoi(argv[2]);v[Id::Progression]=atoi(argv[3]);v[Id::OldMan]=atoi(argv[4]);v[Id::HintCurrency]=atoi(argv[5]);v[Id::LinkAbilities]=atoi(argv[6]);v[Id::WinConditions]=atoi(argv[7]);v[Id::ShrineEntrances]=atoi(argv[8]);v[Id::BeastEntrances]=atoi(argv[9]);v[Id::Dlc]=atoi(argv[10]);
+    BuildRun(a,v,argv[1]); printf("%d %d",a.placement.paragliderChest,a.placement.oldMan==kNoItem?-1:a.placement.oldMan); for(unsigned i=0;i<kChestCount;i++) printf(" %u",a.placement.item[i]); for(uint16_t s:a.placement.spot) printf(" %d",s==kNoItem?-1:s); printf("\n"); return 0; }
+  for(unsigned i=0;i<256;i++)for(unsigned j=i+1;j<256;j++) CHECK(!Eq(kWords[i],kWords[j]));
+  unsigned combos=0; static int glider[4][2];
+  for(unsigned i=1;i<KorokTable::kKorokCount;i++) CHECK(KorokTable::kKoroks[i-1].hash<KorokTable::kKoroks[i].hash);
+  for(unsigned i=0;i<KorokTable::kKorokCount;i++) CHECK(FindKorok(KorokTable::kKoroks[i].hash)==(int)(kFirstKorok+i));
+  CHECK(FindKorok(0)==-1&&FindKorok(0xFFFFFFFF)==-1);
+  for(const Filler& f:kFillers) CHECK(StartsWith(kItemNames[f.item],"Item_")&&f.weight);
+  { static uint32_t key[kSpotCount]; for(unsigned i=0;i<kSpotCount;i++){ key[i]=Fnv32(SpotKey(i).s); CHECK(SpotKey(i).n<23); for(unsigned k=0;k<i;k++) CHECK(key[k]!=key[i]); } }
+  for(int c=0;c<3;c++)for(int g=0;g<4;g++)for(int kor=0;kor<2;kor++)for(int seed=0;seed<250;seed++){
+    Values v=DefaultValues(); v[Id::Chests]=c;v[Id::OldMan]=g;v[Id::Progression]=kor;v[Id::Dlc]=seed&1;
+    char st[20]; sprintf(st,"%d",seed*7919); BuildRun(a,v,st); ++combos; CheckDlc(a);
+    int gl=0; for(unsigned i=0;i<kChestCount;i++){ gl+=a.placement.item[i]==kParagliderItem;
+      if(kChests[i].flags&kFixed) CHECK(a.placement.item[i]==kChests[i].item);
+      CHECK(a.placement.item[i]<kItemCount);}
+    CHECK(gl==(g==Val::OldManVanilla?0:1));
+    if(!c) for(unsigned i=0;i<kChestCount;i++) CHECK(a.placement.item[i]==kChests[i].item||(int)i==a.placement.paragliderChest);
+    // Specials exist exactly as often as in the original game (of the seeds, kSeedCount), never where they could be lost.
+    { static int want[kItemCount],got[kItemCount]; memset(want,0,sizeof want);memset(got,0,sizeof got);
+      for(unsigned i=0;i<kSpotCount;i++){ const uint16_t it=a.placement.spot[i]; want[SpotVanilla(i)]+=!(kor&&IsKorok(i)&&i>=kFirstKorok+kSeedCount);
+        if(!kor||!SpotInWorld(i,a.values)){ CHECK(it==kNoItem); got[SpotVanilla(i)]++; continue; }
+        CHECK(it<kItemCount&&it!=kParagliderItem&&SpotTakes(i,it)&&IsInventoryItem(it)); if(it<kItemCount) got[it]++; }
+      for(unsigned i=0;i<kChestCount;i++) if(IsSpecial(a.placement.item[i])){ got[a.placement.item[i]]++; CHECK(ChestTakesSpecials(kChests[i])); }
+      CHECK(a.placement.oldMan==kNoItem||!IsSpecial(a.placement.oldMan));
+      for(uint16_t sp:kSpecials) CHECK(got[sp]==want[sp]); }
+    if(g!=Val::OldManVanilla){ CHECK(a.placement.paragliderChest>=0); const Entry& e=kChests[a.placement.paragliderChest]; CHECK(e.flags&kParaglider);
+      glider[g][(e.flags&kShrine)!=0]++;
+      CHECK(IsInventoryItem(a.placement.oldMan)); if(!c&&IsInventoryItem(e.item)) CHECK(a.placement.oldMan==e.item);
+      // Shuffled: his gift is what the Paraglider replaced, so nothing is lost.
+      if(c==1&&!kor){ static int left[kItemCount]; memset(left,0,sizeof left); for(unsigned i=0;i<kChestCount;i++){ ++left[kChests[i].item]; if((int)i!=a.placement.paragliderChest) --left[a.placement.item[i]]; } --left[a.placement.oldMan]; bool same=true; for(int l:left) same&=l==0; CHECK(same); }
+    } else CHECK(a.placement.oldMan==kNoItem);
+    if(c==1&&g==0&&!kor){ static int h1[kItemCount],h2[kItemCount]; memset(h1,0,sizeof h1);memset(h2,0,sizeof h2);
+      for(unsigned i=0;i<kChestCount;i++){h1[a.placement.item[i]]++;h2[kChests[i].item]++;}
+      for(unsigned i=0;i<kSpotCount;i++){h2[SpotVanilla(i)]++;h1[a.placement.spot[i]==kNoItem?SpotVanilla(i):a.placement.spot[i]]++;} CHECK(!memcmp(h1,h2,sizeof h1)); }
+    if(seed<2){ uint32_t n=SerializeRun(a,buf,kRunFileMax); CHECK(n>0); CHECK(DeserializeRun(buf,n,b)==LoadResult::Ok);
+      CHECK(!memcmp(&a.placement.item,&b.placement.item,sizeof a.placement.item)); CHECK(!memcmp(a.placement.spot,b.placement.spot,sizeof a.placement.spot)); CHECK(a.placement.oldMan==b.placement.oldMan); CHECK(a.placement.paragliderChest==b.placement.paragliderChest);
+      CHECK(!memcmp(&a.values,&b.values,sizeof(Values))); CHECK(a.seed==b.seed&&!strcmp(a.seedText,b.seedText)); }
+  }
+  // Gossip Shards: only in place of common things, about every third; the rest of the world stays as it is.
+  { unsigned lo=~0u,hi=0,star[4]={}; for(int c=0;c<3;c++)for(int kor=0;kor<2;kor++)for(int seed=0;seed<200;seed++){ Values v=DefaultValues(); v[Id::Chests]=c;v[Id::Progression]=kor;v[Id::Dlc]=seed%3!=0; char st[20]; sprintf(st,"%d",seed*31+1);
+      BuildRun(b,v,st); for(int cur:{0,2}){ v[Id::HintCurrency]=cur; BuildRun(a,v,st); CHECK(!memcmp(&a.placement,&b.placement,sizeof a.placement)); }
+      v[Id::HintCurrency]=Val::HintsShards; BuildRun(a,v,st); unsigned n=0,common=0; auto one=[&](uint16_t was,uint16_t now,bool may){ common+=may&&was<kItemCount&&IsCommon(was); if(was==now) return; CHECK(may&&now==kHintItem&&IsCommon(was)); ++n; };
+      for(unsigned i=0;i<kChestCount;i++) one(b.placement.item[i],a.placement.item[i],!(kChests[i].flags&kFixed)&&InPool(kChests[i],a.values)); CheckDlc(a); for(unsigned i=0;i<kSpotCount;i++) one(b.placement.spot[i],a.placement.spot[i],true);
+      for(uint16_t it:b.placement.item) CHECK(it!=kHintItem); CHECK(a.placement.oldMan==b.placement.oldMan&&a.placement.paragliderChest==b.placement.paragliderChest);
+      { const double off=3.0*n-common; CHECK(off*off<50.0*common); }   /* a third, within five standard deviations */ if(c==1&&kor){ if(n<lo) lo=n; if(n>hi) hi=n; } if(!c&&!kor&&n>star[0]) star[0]=n;
+      if(seed<3){ const uint32_t k=SerializeRun(a,buf,kRunFileMax); CHECK(DeserializeRun(buf,k,b)==LoadResult::Ok&&!memcmp(a.placement.item,b.placement.item,sizeof a.placement.item)&&!memcmp(a.placement.spot,b.placement.spot,sizeof a.placement.spot)); } }
+    printf("gossip shards: %u to %u in a standard world, up to %u with nothing else shuffled\n",lo,hi,star[0]);
+    CHECK(!strcmp(kItemNames[kHintItem],"Obj_HintStone")&&IsOwn(kHintItem)&&!IsCommon(kHintItem)&&!IsSpecial(kHintItem)&&NeedsStandIn(kHintItem)); CHECK(!IsCommon(FindItem(Fnv32("Item_Ore_J")))&&IsCommon(FindItem(Fnv32("Item_Ore_I")))); }
+  // Abilities, souls and the Champions' abilities as win conditions, in every kind of world.
+  { static unsigned at[kAbilityCount],inShrine[kAbilityCount]; static bool used[kChestCount]; unsigned open=0,plateau=0; for(const Entry& e:kChests){ CHECK((e.shrine!=kNoShrine)==((e.flags&kShrine)!=0)&&(e.shrine==kNoShrine||(e.shrine<kShrineCount&&(e.shrine>=kMonkCount)==((e.flags&kDlc)!=0)))); CHECK(!(e.flags&kDlc)||!(e.flags&(kFixed|kParaglider|kAbility|kFirst))); CHECK(!(e.flags&(kMaster|kTrial))||(e.flags&kDlc)); open+=(e.flags&kAbility)!=0; plateau+=(e.flags&(kAbility|kParaglider|kFirst))==(kAbility|kParaglider); }
+    for(int c=0;c<3;c++)for(int g=0;g<4;g++)for(int kor=0;kor<2;kor++)for(int w=0;w<4;w++)for(int seed=0;seed<60;seed++){
+      Values v=DefaultValues(); v[Id::Chests]=c;v[Id::OldMan]=g;v[Id::Progression]=kor;v[Id::Dlc]=seed%7>2; char st[20]; sprintf(st,"%d",seed*104729+w); BuildRun(b,v,st);
+      const int32_t locks=seed%3?(int32_t)((seed*0x9E3779B1u>>7)&Val::AbilitiesAll):Val::AbilitiesAll; v[Id::LinkAbilities]=locks; v[Id::WinConditions]=w|(seed%4)<<2; v[Id::ShrineEntrances]=seed%5>1; v[Id::BeastEntrances]=seed%5>2; BuildRun(a,v,st); CHECK(Play(a)==0); CheckDlc(a);
+      const Entrances::Map doors=Entrances::Build(v,a.seed); bool hit=false;
+      CHECK(a.placement.paragliderChest==b.placement.paragliderChest);
+      unsigned n[kItemCount]={}; for(unsigned i=0;i<kChestCount;i++){ const uint16_t it=a.placement.item[i]; const uint16_t f=kChests[i].flags; ++n[it]; if(f&kFixed) CHECK(it==kChests[i].item); if(IsSpecial(it)) CHECK(ChestTakesSpecials(kChests[i]));
+        if(!IsAbility(it)) continue; ++at[it-kFirstAbility]; used[i]=true; CHECK(f&kAbility); CHECK(!(f&(kFixed|kBeast|kBreakable))); const unsigned sh=kChests[i].shrine; inShrine[it-kFirstAbility]+=sh!=kNoShrine; if((f&kParaglider)&&sh!=9) hit|=it==AbilityItem(Ability::Weapon)||it==AbilityItem(Ability::Bow); CHECK(((f&kFirst)!=0)==(it==AbilityItem(Ability::Climb))); if(it==AbilityItem(Ability::Talk)) CHECK(f&kParaglider); if(it==AbilityItem(Ability::Eat)) CHECK((f&kParaglider)&&(sh==kNoShrine?(f&kWarm)!=0:doors.from[sh]!=9&&doors.from[sh]!=65)); if(it==AbilityItem(Ability::Armor)) CHECK(!(f&kNeedsArmor)); }
+      CHECK(hit||!(locks>>(int)Ability::Weapon&1));
+      for(unsigned k=0;k<kAbilityCount;k++) CHECK(n[kFirstAbility+k]==(unsigned)(locks>>k&1));
+      CHECK(n[kParagliderItem]==(g?1u:0u));
+      for(unsigned i=0;i<kSpotCount;i++){ const uint16_t it=a.placement.spot[i]; if(it==kNoItem){ ++n[SpotVanilla(i)]; continue; } ++n[it]; CHECK(!IsAbility(it)&&SpotTakes(i,it)&&IsInventoryItem(it)); CHECK(IsSoul(it)==(kor&&(w&1)&&i>=kFirstChampion&&i<kFirstHeart)); if(IsSoul(it)) CHECK(it==kFirstSoul+i-kFirstChampion);
+        if((w&2)&&i>=kFirstStatue&&i<kFirstChampion) for(unsigned k=3;k<7;k++) CHECK(it!=kSpecials[k]); }
+      CHECK(n[kOrbItem]==kMonkCount+kDlcMonkCount&&n[kStaminaItem]==kStatueCount-kStatueHearts&&n[kHeartItem]==kStatueHearts+kBeastCount&&n[kSeedItem]==(kor?kSeedCount:KorokTable::kKorokCount)); for(unsigned k=3;k<7;k++) CHECK(n[kSpecials[k]]==1);
+      // Gear isn't lost, unless its chest was never shuffled into the count (Random rolls).
+      if(c==1&&!(w&1)){ unsigned m[kItemCount]={}; for(uint16_t it:b.placement.item) ++m[it]; for(uint16_t it:b.placement.spot) if(it!=kNoItem) ++m[it]; if(a.placement.oldMan!=kNoItem){ ++m[b.placement.oldMan]; ++n[a.placement.oldMan]; } for(unsigned i=0;i<kItemCount;i++) if(IsGear(i)) CHECK(n[i]==m[i]); }
+      if(seed<2){ uint32_t k=SerializeRun(a,buf,kRunFileMax); CHECK(k&&DeserializeRun(buf,k,b)==LoadResult::Ok&&!memcmp(&a.placement,&b.placement,sizeof a.placement)&&!memcmp(&a.values,&b.values,sizeof(Values))); } }
+    unsigned u=0; for(bool x:used) u+=x; printf("abilities: %u chests may hold one (%u on the Great Plateau for Talking), %u did\n",open,plateau,u);
+    printf("in a shrine, of 100:"); for(unsigned k=0;k<kAbilityCount;k++) if(at[k]){ printf(" %s %u",kItemNames[kFirstAbility+k]+12,inShrine[k]*100/at[k]); CHECK((inShrine[k]!=0)==(k!=(unsigned)Ability::Climb)); } printf("\n");
+    for(const OwnItem& o:kOwnItems){ int lines=1,col=0; for(const char16_t* p=o.desc;*p;++p) if(*p=='\n'){ ++lines; col=0; } else { CHECK(*p<128); CHECK(++col<=44); } CHECK(lines==3); }
+    for(unsigned i=kHintItem;i<kItemCount;i++){ CHECK(FindOwn(kItemNames[i])==(int)i&&NeedsStandIn(i)&&IsInventoryItem(i)&&!IsCommon(i)&&!IsGear(i)); Str<64> l; l.Add(kItemNames[i]).Add("_Name"); CHECK(FindText(l.s)==Own(i).name); l.Clear().Add(kItemNames[i]).Add("_Desc"); CHECK(FindText(l.s)==Own(i).desc); CHECK(!FindText(kItemNames[i])); CHECK((Own(i).cant!=nullptr)==IsAbility(i)); }
+    CHECK(FindText("RandoTalk0")==kBabble[0]&&FindText("RandoTalk7")==kBabble[7]&&!FindText("RandoTalk8")&&!FindText("RandoTalk")&&!FindText("RandoTalk00")&&FindText("RandoTalkR")==kNoRide&&FindOwn("Obj_KorokNuts")<0&&FindOwn("Weapon_Sword_001")<0&&FindOwn("")<0&&FindOwn(nullptr)<0); }
+  for(unsigned s=0;s<kSpotCount;s++) CHECK(MonkShrine(s)<0||MonkSpot((unsigned)MonkShrine(s))==(int)s); CHECK(MonkSpot(121)==-1&&MonkSpot(134)==-1&&MonkSpot(136)==-1&&MonkSpot(135)==(int)kSpotCount-1);
+  // Without the DLC nobody gets a world with it, whatever the menu or a preset says; and a world made without it stays the same once it is there.
+  { Values v=DefaultValues(); BuildRun(a,v,"Zelda"); CHECK(a.values[Id::Dlc]==1); v[Id::Dlc]=0; BuildRun(b,v,"Zelda"); CHECK(memcmp(&a.placement,&b.placement,sizeof a.placement)!=0);
+    v[Id::Dlc]=1; g_DlcInstalled=false; CHECK(!IsRelevant(v,(unsigned)Id::Dlc)); BuildRun(a,v,"Zelda"); g_DlcInstalled=true; CHECK(a.values[Id::Dlc]==0&&!memcmp(&a.placement,&b.placement,sizeof a.placement)); }
+  CHECK(glider[Val::OldManShrine][1]&&!glider[Val::OldManShrine][0]&&glider[Val::OldManPlateau][0]&&!glider[Val::OldManPlateau][1]&&glider[Val::OldManAll][0]&&glider[Val::OldManAll][1]);
+  { unsigned in=0,out=0; for(const Entry& e:kChests) if((e.flags&kParaglider)&&!(e.flags&kFixed)) ++(e.flags&kShrine?in:out); printf("paraglider chests: %u in shrines, %u outside; with Random All %d / %d\n",in,out,glider[3][1],glider[3][0]); }
+  // Settings with flags: what their value is called, and which abilities a world has by its age.
+  { const unsigned L=(unsigned)Id::LinkAbilities, W=(unsigned)Id::WinConditions; const SettingInfo& s=kSettings[L];
+    CHECK(!strcmp(ValueText(L,0).s,"Off")&&!strcmp(ValueText(L,s.max).s,"All")&&!strcmp(ValueText(L,1<<17).s,"Eat")&&!strcmp(ValueText(L,0x20001).s,"2 of 19")&&!strcmp(ValueText(W,12).s,"2 of 4")&&!strcmp(ValueText(0,1).s,"Shuffled"));
+    CHECK(CountFlags(s.max)==(int)kAbilityCount-1&&FlagAt(s,0)==0&&FlagAt(s,2)==3&&FlagAt(s,18)==19&&FlagAt(s,19)==-1&&ClampValue(L,-1)==0&&ClampValue(L,0x7fffffff)==s.max&&ClampValue(L,4)==0);
+    Str<96> t; CHECK(!strcmp(FlagNames(t,kSettings[W],12).s,"Memories, Master Sword")); for(unsigned i=0;i<kAbilityCount;i++) CHECK((s.choices[i].name!=nullptr)==(i!=(unsigned)Ability::Jump)&&(s.max>>i&1)==(i!=(unsigned)Ability::Jump));
+    CHECK(IsAbilityIn(1,Ability::Jump,7)&&!IsAbilityIn(1,Ability::Jump,10)&&!IsAbilityIn(s.max,Ability::Ride,8)&&IsAbilityIn(s.max,Ability::Ride,9)&&!IsAbilityIn(s.max,Ability::Eat,9)&&IsAbilityIn(s.max,Ability::Eat,10)&&!IsAbilityIn(1<<17,Ability::Climb,10));
+    unsigned warm=0,hot=0; for(const Entry& e:kChests){ warm+=(e.flags&kWarm)!=0; hot+=(e.flags&kNeedsArmor)!=0; } CHECK(warm==7&&hot==14); }
+  BuildRun(a,DefaultValues(),"Zelda"); uint32_t n=SerializeRun(a,buf,kRunFileMax); printf("combos %u, run file %u bytes, header %u\n",combos,n,impl::kHeaderSize);
+  CHECK(DeserializeRun(buf,0,b)==LoadResult::NoFile); CHECK(DeserializeRun(buf,n/2,b)==LoadResult::Damaged);
+  auto fix=[&](uint32_t k){uint32_t c=Crc32(buf2,k-4);memcpy(buf2+k-4,&c,4);};
+  srand(1); for(int i=0;i<3000;i++){ memcpy(buf2,buf,n); buf2[rand()%n]^=1<<(rand()%8); CHECK(DeserializeRun(buf2,n,b)==LoadResult::Damaged); }
+  // random junk with a VALID crc must never crash or index out of range
+  for(int i=0;i<3000;i++){ memcpy(buf2,buf,n); for(int k=0;k<8;k++) buf2[4+rand()%(i%2?120:n-8)]=rand(); fix(n); LoadResult r=DeserializeRun(buf2,n,b);
+    if(r==LoadResult::Ok||r==LoadResult::OkOlder||r==LoadResult::OkNewer) { for(unsigned c=0;c<kChestCount;c++) CHECK(b.placement.item[c]<kItemCount);
+      for(unsigned s=0;s<kSpotCount;s++) CHECK(b.placement.spot[s]==kNoItem||SpotTakes(s,b.placement.spot[s])); } }
+  // newer format, older/newer version, extended header, unknown setting
+  memcpy(buf2,buf,n); buf2[4]=3; fix(n); CHECK(DeserializeRun(buf2,n,b)==LoadResult::TooNew);
+  memcpy(buf2,buf,n); buf2[10]=9; fix(n); CHECK(DeserializeRun(buf2,n,b)==LoadResult::OkNewer);
+  memcpy(buf2,buf,n); buf2[10]=0; fix(n); CHECK(DeserializeRun(buf2,n,b)==LoadResult::OkOlder);
+  { uint32_t h=impl::kHeaderSize; memcpy(buf2,buf,h); memset(buf2+h,0xAA,16); memcpy(buf2+h+16,buf+h,n-h); buf2[6]=h+16; fix(n+16); CHECK(DeserializeRun(buf2,n+16,b)==LoadResult::Ok); CHECK(!memcmp(&a.placement.item,&b.placement.item,sizeof a.placement.item)); }
+  { memcpy(buf2,buf,n); buf2[impl::kHeaderSize]^=0x55; fix(n); CHECK(DeserializeRun(buf2,n,b)==LoadResult::Ok); CHECK(b.values.v[0]==kSettings[0].vanilla); }
+  // Saves from before 0.9.0: the header without a run id, and the settings under their old names.
+  { auto old=[&](std::initializer_list<std::pair<const char*,int>> set,bool format1){ Values o=VanillaValues(); BuildRun(a,o,"Zelda",7); uint32_t k=SerializeRun(a,buf,kRunFileMax); const uint32_t h=impl::kHeaderSize, h2=format1?impl::kHeaderSize1:impl::kHeaderSize2;
+      memcpy(buf2,buf,h2); uint32_t at=h2; for(auto& s:set){ uint32_t key=Fnv32(s.first); memcpy(buf2+at,&key,4); memcpy(buf2+at+4,&s.second,4); at+=8; }
+      const uint32_t rest=h+8*kSettingCount; memcpy(buf2+at,buf+rest,k-rest); k=at+k-rest; buf2[4]=format1?1:2; buf2[6]=h2; buf2[10]=0; buf2[9]=8; const uint16_t c=(uint16_t)set.size(); memcpy(buf2+44,&c,2); fix(k); return DeserializeRun(buf2,k,b); };
+    CHECK(old({{"chests",1},{"shrine_chests",0},{"beast_chests",0},{"old_man",1},{"monks",1},{"statues",1},{"champions",1},{"beast_hearts",1},{"koroks",1},{"loose_items",2},{"wild_items",3},{"enemies",2},{"enemy_weapons",1},{"enemy_drops",1},
+      {"paraglider",1},{"cutscenes",1},{"skip_forbidden",1},{"skip_delay",0},{"text_speed",3},{"text_advance",1},{"advance_delay",0},{"position_hud",1},{"marker_warp",1},{"spoiler_log",1}},false)==LoadResult::OkOlder);
+    CHECK(b.id==0&&b.values[Id::Chests]==1&&b.values[Id::Progression]==1&&b.values[Id::World]==2&&b.values[Id::LooseItems]==2&&b.values[Id::WildItems]==3&&b.values[Id::EnemySpawns]==Val::EnemiesRandomWild&&b.values[Id::OldMan]==Val::OldManShrine);
+    CHECK(b.values[Id::Cutscenes]==Val::CutExperimental&&b.values[Id::InstantText]==1&&b.values[Id::TextAdvance]==1&&b.values[Id::Hearts]==0&&b.values[Id::Permadeath]==0&&b.values[Id::MarkerWarp]==1);
+    CHECK(!memcmp(&a.placement,&b.placement,sizeof a.placement));
+    // 0.15.0 to 0.16.0: the abilities all at once, and a setting for each win condition.
+    CHECK(old({{"link_abilities",1},{"win_beasts",1},{"win_champions",0},{"win_memories",1},{"win_sword",1}},false)==LoadResult::OkOlder&&b.values[Id::LinkAbilities]==0x7FFB&&b.values[Id::WinConditions]==13);
+    CHECK(old({{"link_abilities",0},{"win_beasts",0}},false)==LoadResult::OkOlder&&b.values[Id::LinkAbilities]==0&&b.values[Id::WinConditions]==0);
+    // 0.7.0: loose items without growing things. The plants must stay what they are.
+    CHECK(old({{"chests",1},{"loose_items",2},{"enemies",1},{"paraglider",0},{"text_speed",0},{"cutscenes",0},{"skip_forbidden",1}},false)==LoadResult::OkOlder);
+    CHECK(b.values[Id::LooseItems]==2&&b.values[Id::WildItems]==0&&b.values[Id::World]==2&&b.values[Id::EnemySpawns]==Val::EnemiesRandomTame&&b.values[Id::OldMan]==Val::OldManAll&&b.values[Id::Cutscenes]==0&&b.values[Id::InstantText]==0&&b.values[Id::Progression]==0);
+    CHECK(old({{"chests",2},{"paraglider",2}},true)==LoadResult::OkOlder); CHECK(b.values[Id::Chests]==2&&b.values[Id::OldMan]==Val::OldManVanilla&&b.values[Id::EnemySpawns]==0); }
+  // the run id, and the list of ended runs
+  { BuildRun(a,DefaultValues(),"Zelda",0xDEADBEEF); uint32_t k=SerializeRun(a,buf,kRunFileMax); CHECK(DeserializeRun(buf,k,b)==LoadResult::Ok&&b.id==0xDEADBEEF);
+    static FallenList f,g; static char t[kFallenFileMax]; f.Add(0,"x"); CHECK(!f.count&&!f.Has(0)); f.Add(0xDEADBEEF,"Zelda\n1"); f.Add(0xDEADBEEF,"again"); f.Add(5,""); CHECK(f.count==2&&f.Has(5)&&!f.Has(6));
+    for(unsigned i=0;i<2;i++){ unsigned m=f.Write(t,sizeof t); CHECK(m); g.Parse(t,m); CHECK(g.count==f.count); for(unsigned e=0;e<f.count;e++) CHECK(g.items[e].id==f.items[e].id&&!strcmp(g.items[e].seed,f.items[e].seed));
+      for(uint32_t n=1;n<=1000;n++) f.Add(n*77777,"a seed of 19 letter"); CHECK(f.count==kMaxFallen&&f.Has(77777000)&&!f.Has(0xDEADBEEF)); }
+    for(int i=0;i<2000;i++){ unsigned m=f.Write(t,sizeof t); for(int k=0;k<30;k++) t[rand()%m]=(char)rand(); g.Parse(t,m); CHECK(g.count<=kMaxFallen); CHECK(!g.Has(0)); }
+    CHECK(!f.Write(t,100)); }
+  // presets
+  pl.count=0; for(int i=0;i<24;i++){ char nm[24]; sprintf(nm,"Preset number %d",i); SetPresetName(pl.items[i],nm); pl.items[i].values=DefaultValues(); pl.items[i].values.v[i%(kSettingCount-2)]=kSettings[i%(kSettingCount-2)].min; pl.count++; }
+  pl.hasLast=true; pl.last=VanillaValues(); unsigned m=WritePresets(pl,txt,sizeof txt); printf("preset file %u of %u\n",m,(unsigned)sizeof txt); CHECK(m);
+  ParsePresets(txt,m,pl2); CHECK(pl2.count==24&&pl2.hasLast); for(int i=0;i<24;i++) CHECK(!strcmp(pl.items[i].name,pl2.items[i].name)&&!memcmp(&pl.items[i].values,&pl2.items[i].values,sizeof(Values)));
+  const char* j="x=1\r\n[A]\r\nchests=99\nbogus=3\ntext_speed=-5\n[A]\nchests=0\n[]\n[unterminated\nchests = 2\n"; ParsePresets(j,strlen(j),pl2); CHECK(pl2.count==1); 
+  { const char* o="[Old]\nlink_abilities=1\nwin_champions=1\n[New]\nlocked_abilities=1048571\nwin_conditions=15\n[Junk]\nlocked_abilities=99999999999\nwin_conditions=-4\n"; static PresetList q; ParsePresets(o,strlen(o),q); CHECK(q.count==3);
+    CHECK(q.items[0].values[Id::LinkAbilities]==0x7FFB&&q.items[0].values[Id::WinConditions]==2&&q.items[1].values[Id::LinkAbilities]==Val::AbilitiesAll&&q.items[1].values[Id::WinConditions]==15&&q.items[2].values[Id::WinConditions]==0); }
+  printf("A.chests=%d\n",pl2.items[0].values[Id::Chests]);
+  for(int i=0;i<3000;i++){ memcpy(buf2,txt,m); for(int k=0;k<20;k++) buf2[rand()%m]=rand(); ParsePresets((char*)buf2,m,pl2); for(unsigned p=0;p<pl2.count;p++)for(unsigned s=0;s<kSettingCount;s++) CHECK(pl2.items[p].values.v[s]>=kSettings[s].min&&pl2.items[p].values.v[s]<=kSettings[s].max);}
+  // the user's kind of preset file from 0.8.1
+  { const char* o="[*last used*]\nchests=1\nold_man=1\nmonks=1\nloose_items=2\nwild_items=3\nenemies=2\nparaglider=1\ncutscenes=1\nskip_forbidden=1\ntext_speed=3\n\n[test]\nchests=1\nparaglider=0\nmonks=0\nenemies=0\ncutscenes=1\n"; ParsePresets(o,strlen(o),pl2);
+    CHECK(pl2.hasLast&&pl2.count==1); const Values& l=pl2.last; const Values& t=pl2.items[0].values;
+    CHECK(l[Id::Progression]==1&&l[Id::World]==2&&l[Id::EnemySpawns]==4&&l[Id::OldMan]==1&&l[Id::Cutscenes]==2&&l[Id::InstantText]==1); CHECK(t[Id::Progression]==0&&t[Id::World]==0&&t[Id::EnemySpawns]==0&&t[Id::OldMan]==3&&t[Id::Cutscenes]==1&&t[Id::InstantText]==0); }
+  // keywords
+  Values v=DefaultValues(); for(unsigned s=0;s<kSectionCount;s++) printf("%-22s %s\n",kSections[s].title,SectionKeywords(v,s).s);
+  printf("race %s | %s\n",RaceCode(v,1).s,RaceCode(v,2).s);
+  for(unsigned i=0;i<kSettingCount;i++){ if(kSettings[i].section==Section::Hidden) continue; Values w=DefaultValues(); w.v[i]=w.v[i]==kSettings[i].min?kSettings[i].max:kSettings[i].min; bool rel=IsRelevant(v,i); unsigned sec=(unsigned)kSettings[i].section;
+    bool diff=strcmp(SectionKeywords(v,sec).s,SectionKeywords(w,sec).s)!=0; if(diff!=(rel&&sec<kSectionCount)) printf("  %s: relevant %d, words differ %d\n",kSettings[i].key,rel,diff); CHECK(diff==(rel&&sec<kSectionCount)); }
+  printf("fails %d\n",fails); return fails!=0; }

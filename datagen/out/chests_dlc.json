@@ -1,0 +1,3032 @@
+[
+ {
+  "unit": "A-1_Static",
+  "hash_id": 452454445,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Obj_FireArrow_A_03",
+  "pos": [
+   -4168.11,
+   313.87,
+   -3893.8
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-1_Static",
+  "hash_id": 469590919,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_ElectricArrow_A_02",
+  "pos": [
+   -4530.14,
+   302.41,
+   -3571.14
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-1_Static",
+  "hash_id": 571657376,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Sword_051",
+  "pos": [
+   -4131.95,
+   313.87,
+   -3806.33
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-1_Static",
+  "hash_id": 1683482510,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Sword_002",
+  "pos": [
+   -4467.56,
+   345.29,
+   -3345.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-1_Static",
+  "hash_id": 1979524167,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Bow_002",
+  "pos": [
+   -4495.48,
+   341.25,
+   -3384.09
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-1_Static",
+  "hash_id": 3179964467,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_FireArrow_A_02",
+  "pos": [
+   -4479.08,
+   314.0,
+   -3611.02
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-1_Static",
+  "hash_id": 3423461010,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Spear_032",
+  "pos": [
+   -4224.0,
+   342.4,
+   -3323.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 174323478,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_AncientArrow_C_01",
+  "pos": [
+   -4791.0,
+   300.22,
+   -2550.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 236853965,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Shield_003",
+  "pos": [
+   -4530.91,
+   299.83,
+   -1988.29
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 456421641,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Sword_024",
+  "pos": [
+   -4791.0,
+   300.01,
+   -2000.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 1241851576,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_035",
+  "pos": [
+   -4791.0,
+   300.0,
+   -2546.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 1274667194,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_036",
+  "pos": [
+   -4791.0,
+   300.0,
+   -1992.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 1482414257,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Armor_011_Lower",
+  "pos": [
+   -4791.0,
+   300.0,
+   -2542.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 1521240634,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_IceArrow_A_03",
+  "pos": [
+   -4535.67,
+   300.5,
+   -2662.23
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 2153587184,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Spear_025",
+  "pos": [
+   -4223.4,
+   300.26,
+   -2929.17
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 2733554147,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_022",
+  "pos": [
+   -4791.0,
+   300.0,
+   -1996.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "A-2_Static",
+  "hash_id": 3182591387,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_BombArrow_A_02",
+  "pos": [
+   -4463.84,
+   301.56,
+   -2255.44
+  ],
+  "group": "trial",
+  "linked_by": [
+   "Freeze",
+   "Reference"
+  ]
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 938107,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Obj_ArrowBundle_A_02",
+  "pos": [
+   -3382.03,
+   303.74,
+   -3567.11
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 223901593,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_040",
+  "pos": [
+   -3616.0,
+   302.0,
+   -3115.5
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 550209937,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_041",
+  "pos": [
+   -3091.0,
+   300.1,
+   -3742.18
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 813105602,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Sword_031",
+  "pos": [
+   -3768.5,
+   342.25,
+   -3383.5
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 1125891243,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Sword_041",
+  "pos": [
+   -3091.0,
+   300.2,
+   -3745.73
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 1841209160,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Spear_037",
+  "pos": [
+   -3091.0,
+   300.23,
+   -3749.46
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 2434597244,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Bow_002",
+  "pos": [
+   -3889.34,
+   304.02,
+   -3597.19
+  ],
+  "group": "trial",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 2505276374,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Sword_003",
+  "pos": [
+   -3091.0,
+   300.17,
+   -3198.66
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 2715337580,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Lsword_041",
+  "pos": [
+   -3838.5,
+   300.0,
+   -3125.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 3345699953,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_017",
+  "pos": [
+   -3091.0,
+   300.13,
+   -3192.72
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 3429370975,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Shield_003",
+  "pos": [
+   -3367.34,
+   342.5,
+   -3317.44
+  ],
+  "group": "trial",
+  "linked_by": [
+   "Reference"
+  ]
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 3509277471,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Armor_001_Lower",
+  "pos": [
+   -3091.03,
+   300.19,
+   -3195.62
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 3631437129,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_ArrowBundle_A_02",
+  "pos": [
+   -3631.47,
+   302.04,
+   -3623.16
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 3811317078,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Bow_014",
+  "pos": [
+   -3381.06,
+   305.02,
+   -3613.07
+  ],
+  "group": "trial",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 4102891730,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Bow_002",
+  "pos": [
+   -3430.62,
+   341.25,
+   -3316.2
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-1_Static",
+  "hash_id": 4112942550,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_ArrowBundle_A_02",
+  "pos": [
+   -3381.0,
+   304.0,
+   -3100.5
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 245520230,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_BombArrow_A_02",
+  "pos": [
+   -3388.85,
+   305.93,
+   -2016.77
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 374517867,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_BombArrow_A_02",
+  "pos": [
+   -3699.86,
+   333.64,
+   -1999.68
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 565925996,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_003",
+  "pos": [
+   -3841.63,
+   309.98,
+   -2696.97
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 1291205972,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Bow_035",
+  "pos": [
+   -3857.24,
+   309.81,
+   -2681.54
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 1362194037,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Lsword_037",
+  "pos": [
+   -3091.0,
+   300.0,
+   -2296.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 2107255720,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_AncientArrow_C_01",
+  "pos": [
+   -3595.34,
+   304.89,
+   -2447.59
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 2179207388,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Bow_036",
+  "pos": [
+   -3099.63,
+   299.9,
+   -1981.28
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 2228603863,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_033",
+  "pos": [
+   -3091.0,
+   300.0,
+   -2292.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 2509086549,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Armor_001_Upper",
+  "pos": [
+   -3091.01,
+   300.0,
+   -2695.48
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 3176382602,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_BombArrow_A_02",
+  "pos": [
+   -3322.17,
+   300.3,
+   -2238.19
+  ],
+  "group": "trial",
+  "linked_by": [
+   "Freeze",
+   "Reference"
+  ]
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 3211970552,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Spear_025",
+  "pos": [
+   -3091.0,
+   300.0,
+   -2698.55
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 3605914736,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Armor_001_Upper",
+  "pos": [
+   -3091.0,
+   300.22,
+   -2300.0
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 3770784754,
+  "actor": "TBox_Dungeon_Wood_AreaCulling",
+  "drop_actor": "Weapon_Shield_022",
+  "pos": [
+   -3115.54,
+   311.7,
+   -1984.96
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 3982205396,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_AncientArrow_C_01",
+  "pos": [
+   -3571.63,
+   300.45,
+   -2255.78
+  ],
+  "group": "trial",
+  "linked_by": [
+   "Freeze",
+   "Reference"
+  ]
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 4245255027,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Sword_025",
+  "pos": [
+   -3091.0,
+   300.0,
+   -2692.72
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-2_Static",
+  "hash_id": 4293408431,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Sword_047",
+  "pos": [
+   -3634.98,
+   299.55,
+   -2706.52
+  ],
+  "group": "trial",
+  "linked_by": []
+ },
+ {
+  "unit": "B-3_Static",
+  "hash_id": 3090346856,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_016",
+  "pos": [
+   -3509.7,
+   400.9,
+   -1121.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "B-4_Static",
+  "hash_id": 2123040883,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_036",
+  "pos": [
+   -3056.3,
+   271.5,
+   -572.7
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "B-4_Static",
+  "hash_id": 3884079561,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   -3178.8,
+   271.63,
+   -566.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "B-6_Static",
+  "hash_id": 1680416200,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_030",
+  "pos": [
+   -3667.6,
+   231.5,
+   1896.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "B-6_Static",
+  "hash_id": 1794283002,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_D",
+  "pos": [
+   -3671.2,
+   238.7,
+   1871.3
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-2_Static",
+  "hash_id": 278435547,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   -2238.6,
+   486.0,
+   -2175.4
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-2_Static",
+  "hash_id": 422501104,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_031",
+  "pos": [
+   -2950.2,
+   375.5,
+   -2142.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-2_Static",
+  "hash_id": 873002914,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_032",
+  "pos": [
+   -2204.5,
+   506.5,
+   -2112.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-2_Static",
+  "hash_id": 1125107508,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   -2918.4,
+   379.7,
+   -2119.4
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-2_Static",
+  "hash_id": 1766076031,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Shield_042",
+  "pos": [
+   -2803.8,
+   506.08,
+   -2375.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-3_Static",
+  "hash_id": 4272592660,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_049",
+  "pos": [
+   -2735.3,
+   375.1,
+   -1964.9
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-4_Static",
+  "hash_id": 1326734489,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_055",
+  "pos": [
+   -2672.4,
+   339.8,
+   -895.6
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-5_Static",
+  "hash_id": 81579026,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "GameRomHorseReins_10",
+  "pos": [
+   -2295.86,
+   455.02,
+   343.47
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "C-7_Static",
+  "hash_id": 725308796,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   -2132.5,
+   421.0,
+   2460.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "C-7_Static",
+  "hash_id": 2989622470,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_029",
+  "pos": [
+   -2148.5,
+   427.0,
+   2443.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-4_Static",
+  "hash_id": 1370307555,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Bow_017",
+  "pos": [
+   -1705.0,
+   306.59,
+   -870.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-4_Static",
+  "hash_id": 2194167583,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_047",
+  "pos": [
+   -1062.8,
+   146.3,
+   -497.7
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-4_Static",
+  "hash_id": 3054835428,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   -1726.56,
+   299.59,
+   -879.62
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-4_Static",
+  "hash_id": 3239192178,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   -1111.6,
+   147.5,
+   -456.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-5_Static",
+  "hash_id": 408756811,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_173_Head",
+  "pos": [
+   -1402.26,
+   113.92,
+   219.36
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "D-5_Static",
+  "hash_id": 1930580661,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_029",
+  "pos": [
+   -1318.1,
+   115.0,
+   773.6
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-5_Static",
+  "hash_id": 3102932533,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_036",
+  "pos": [
+   -1685.8,
+   207.1,
+   106.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-5_Static",
+  "hash_id": 3488992931,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_D",
+  "pos": [
+   -1693.5,
+   206.6,
+   158.7
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 695521123,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   -1592.9,
+   136.39,
+   1000.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 773393274,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   -1701.8,
+   106.87,
+   1579.7
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 1244520185,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_171_Head",
+  "pos": [
+   -1200.47,
+   152.65,
+   1229.24
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 1495153644,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   -1646.8,
+   111.48,
+   1549.7
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 1584660469,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_003",
+  "pos": [
+   -1147.0,
+   144.2,
+   1047.1
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 1633197501,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   -1474.5,
+   158.59,
+   1839.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 2961022681,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Shield_036",
+  "pos": [
+   -1620.8,
+   136.05,
+   1036.3
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 3071302336,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Shield_026",
+  "pos": [
+   -1691.0,
+   134.9,
+   1544.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 3222760022,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   -1109.7,
+   143.4,
+   984.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 3382781565,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_026",
+  "pos": [
+   -1654.6,
+   97.2,
+   1958.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 3908874605,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_029",
+  "pos": [
+   -1478.55,
+   108.25,
+   1812.99
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 4058480684,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Bow_002",
+  "pos": [
+   -1348.0,
+   249.2,
+   1870.3
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-6_Static",
+  "hash_id": 4166110215,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Bow_015",
+  "pos": [
+   -1783.0,
+   106.86,
+   1493.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-7_Static",
+  "hash_id": 1116013200,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_003",
+  "pos": [
+   -1111.5,
+   265.6,
+   2132.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "D-7_Static",
+  "hash_id": 1272405920,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Shield_002",
+  "pos": [
+   -1060.29,
+   249.2,
+   2021.44
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "Dungeon120_Static",
+  "hash_id": 777293012,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_029",
+  "pos": [
+   -74.0,
+   0.0,
+   40.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon120_Static",
+  "hash_id": 1562844085,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Obj_BombArrow_A_02",
+  "pos": [
+   -29.0,
+   0.15,
+   -8.62
+  ],
+  "group": "field",
+  "linked_by": [
+   "Recreate"
+  ]
+ },
+ {
+  "unit": "Dungeon121_Static",
+  "hash_id": 1235062787,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Spear_035",
+  "pos": [
+   44.0,
+   4.15,
+   10.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon122_Static",
+  "hash_id": 4075460597,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "PutRupee_Gold",
+  "pos": [
+   -42.0,
+   13.0,
+   -21.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon123_Static",
+  "hash_id": 2785472328,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_023",
+  "pos": [
+   -61.5,
+   38.0,
+   59.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon124_Static",
+  "hash_id": 1836215605,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Item_Enemy_31",
+  "pos": [
+   20.5,
+   19.0,
+   -27.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon125_Static",
+  "hash_id": 3263521738,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Sword_034",
+  "pos": [
+   0.0,
+   -33.0,
+   3.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon126_Static",
+  "hash_id": 1344934344,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Shield_022",
+  "pos": [
+   73.5,
+   35.1,
+   -48.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon127_Static",
+  "hash_id": 1095169988,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_041",
+  "pos": [
+   -5.5,
+   44.0,
+   -33.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon128_Static",
+  "hash_id": 1082925680,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_017",
+  "pos": [
+   78.0,
+   44.0,
+   -18.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon129_Static",
+  "hash_id": 3187836279,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_BombArrow_A_03",
+  "pos": [
+   -56.0,
+   78.0,
+   -23.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon130_Static",
+  "hash_id": 2937439544,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   -78.5,
+   46.0,
+   -28.0
+  ],
+  "group": "field",
+  "linked_by": [
+   "DemoMember"
+  ]
+ },
+ {
+  "unit": "Dungeon131_Static",
+  "hash_id": 4057292846,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Lsword_037",
+  "pos": [
+   55.0,
+   -83.0,
+   6.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon132_Static",
+  "hash_id": 1630334883,
+  "actor": "TBox_Dungeon_Iron",
+  "drop_actor": "Weapon_Lsword_033",
+  "pos": [
+   0.0,
+   16.0,
+   8.0
+  ],
+  "group": "field",
+  "linked_by": [
+   "Recreate"
+  ]
+ },
+ {
+  "unit": "Dungeon133_Static",
+  "hash_id": 1178751663,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_036",
+  "pos": [
+   150.0,
+   6.0,
+   56.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon134_Static",
+  "hash_id": 2056438385,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_036",
+  "pos": [
+   204.5,
+   -38.5,
+   -4.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon135_Static",
+  "hash_id": 3155326400,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Obj_BombArrow_A_03",
+  "pos": [
+   0.0,
+   12.5,
+   -60.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "Dungeon135_Static",
+  "hash_id": 3694474462,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Item_Enemy_31",
+  "pos": [
+   3.0,
+   -13.5,
+   -28.0
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-2_Dynamic",
+  "hash_id": 2568257269,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_003",
+  "pos": [
+   -577.5,
+   490.66,
+   -2600.51
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-4_Static",
+  "hash_id": 406427291,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_171_Upper",
+  "pos": [
+   -245.8,
+   124.56,
+   -86.58
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-4_Static",
+  "hash_id": 1584160939,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_179_Upper",
+  "pos": [
+   -175.26,
+   211.33,
+   -889.62
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-4_Static",
+  "hash_id": 1613917961,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_047",
+  "pos": [
+   -615.5,
+   125.85,
+   -650.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "E-4_Static",
+  "hash_id": 2392017071,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_179_Head",
+  "pos": [
+   -253.98,
+   336.07,
+   -1080.48
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-4_Static",
+  "hash_id": 3010491383,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_174_Upper",
+  "pos": [
+   -681.15,
+   119.72,
+   -813.12
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-4_Static",
+  "hash_id": 3754531071,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_179_Lower",
+  "pos": [
+   -360.58,
+   182.44,
+   -855.37
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-5_Static",
+  "hash_id": 135294763,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_174_Head",
+  "pos": [
+   -744.04,
+   132.58,
+   890.13
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-5_Static",
+  "hash_id": 1243080332,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_171_Lower",
+  "pos": [
+   -507.27,
+   130.0,
+   609.95
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-5_Static",
+  "hash_id": 2276860653,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_003",
+  "pos": [
+   -771.5,
+   171.33,
+   300.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "E-5_Static",
+  "hash_id": 2377598779,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_174_Lower",
+  "pos": [
+   -31.15,
+   129.91,
+   211.62
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-6_Static",
+  "hash_id": 1305595304,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_172_Head",
+  "pos": [
+   -448.19,
+   136.21,
+   1281.96
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "E-6_Static",
+  "hash_id": 2056288946,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_002",
+  "pos": [
+   -613.4,
+   162.9,
+   1563.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "E-6_Static",
+  "hash_id": 3841257233,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_003",
+  "pos": [
+   -383.5,
+   192.57,
+   1758.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "E-7_Static",
+  "hash_id": 2170253242,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_003",
+  "pos": [
+   -76.64,
+   157.54,
+   2383.04
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "E-8_Static",
+  "hash_id": 2842888344,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_175_Upper",
+  "pos": [
+   -164.33,
+   97.54,
+   3078.89
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "F-3_Static",
+  "hash_id": 328352811,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_033",
+  "pos": [
+   366.44,
+   128.13,
+   -1165.96
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-3_Static",
+  "hash_id": 4123439869,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_176_Head",
+  "pos": [
+   721.69,
+   280.22,
+   -1847.74
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "F-4_Static",
+  "hash_id": 2772519871,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_047",
+  "pos": [
+   491.84,
+   139.57,
+   -508.22
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-4_Static",
+  "hash_id": 3527834409,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_033",
+  "pos": [
+   249.87,
+   127.68,
+   -709.32
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-5_Static",
+  "hash_id": 974581977,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Spear_030",
+  "pos": [
+   978.5,
+   149.28,
+   968.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-5_Static",
+  "hash_id": 2719018821,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_037",
+  "pos": [
+   679.58,
+   118.93,
+   995.68
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-5_Static",
+  "hash_id": 3575111635,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_030",
+  "pos": [
+   810.48,
+   147.79,
+   -18.63
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-6_Static",
+  "hash_id": 562547623,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_031",
+  "pos": [
+   122.0,
+   149.0,
+   1586.3
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-6_Static",
+  "hash_id": 652873662,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Shield_041",
+  "pos": [
+   1107.1,
+   142.52,
+   1833.33
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-6_Static",
+  "hash_id": 2215561456,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_002",
+  "pos": [
+   268.6,
+   115.2,
+   1636.2
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-6_Static",
+  "hash_id": 2973292086,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_035",
+  "pos": [
+   319.78,
+   128.14,
+   1292.52
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-7_Static",
+  "hash_id": 1594546169,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Spear_003",
+  "pos": [
+   61.3,
+   127.0,
+   2067.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-7_Static",
+  "hash_id": 1777801040,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_177_Head",
+  "pos": [
+   830.43,
+   134.03,
+   2438.38
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "F-8_Static",
+  "hash_id": 849119559,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "GameRomHorseSaddle_10",
+  "pos": [
+   812.99,
+   185.91,
+   3700.97
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "F-8_Static",
+  "hash_id": 1498602253,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_D",
+  "pos": [
+   127.5,
+   199.83,
+   3005.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-8_Static",
+  "hash_id": 1894318025,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_060",
+  "pos": [
+   123.3,
+   195.82,
+   3023.06
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "F-8_Static",
+  "hash_id": 3763855960,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_073",
+  "pos": [
+   587.0,
+   170.38,
+   3738.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 1443111722,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Shield_026",
+  "pos": [
+   0.0,
+   17.86,
+   62.5
+  ],
+  "group": "field",
+  "linked_by": [
+   "ForbidAttention"
+  ]
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 1773704879,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   31.0,
+   37.75,
+   -43.35
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 2364301542,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Bow_016",
+  "pos": [
+   104.0,
+   10.74,
+   -25.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 2495386238,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Spear_027",
+  "pos": [
+   -139.0,
+   8.22,
+   -25.5
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 3675721223,
+  "actor": "TBox_Dungeon_Iron_FinalTrial",
+  "drop_actor": "Obj_BombArrow_A_02",
+  "pos": [
+   23.82,
+   21.33,
+   -46.68
+  ],
+  "group": "field",
+  "linked_by": [
+   "Delete"
+  ]
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 3768423375,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Sword_029",
+  "pos": [
+   -32.8,
+   15.62,
+   31.6
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "FinalTrial_Static",
+  "hash_id": 3964443978,
+  "actor": "TBox_Dungeon_Stone",
+  "drop_actor": "Weapon_Lsword_036",
+  "pos": [
+   45.5,
+   16.9,
+   43.4
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "G-3_Static",
+  "hash_id": 1382540366,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_025",
+  "pos": [
+   1039.23,
+   265.18,
+   -1398.27
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-3_Static",
+  "hash_id": 3137618299,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   1020.5,
+   275.11,
+   -1397.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-4_Static",
+  "hash_id": 232214255,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_035",
+  "pos": [
+   1307.5,
+   130.32,
+   -685.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-6_Static",
+  "hash_id": 2299645687,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_002",
+  "pos": [
+   1649.56,
+   182.68,
+   1895.55
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-6_Static",
+  "hash_id": 4039997011,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_051",
+  "pos": [
+   1804.0,
+   133.42,
+   1525.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-7_Static",
+  "hash_id": 449459230,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_178_Head",
+  "pos": [
+   1288.07,
+   188.3,
+   2451.24
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "G-7_Static",
+  "hash_id": 520058780,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_002",
+  "pos": [
+   1711.0,
+   115.41,
+   2171.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-7_Static",
+  "hash_id": 1777878794,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_002",
+  "pos": [
+   1650.0,
+   115.0,
+   2027.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 10976894,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_035",
+  "pos": [
+   1843.5,
+   146.36,
+   3609.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 142903821,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_180_Head",
+  "pos": [
+   1669.19,
+   209.34,
+   3163.02
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 392677133,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   1315.5,
+   243.5,
+   3180.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 848370940,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   1791.5,
+   193.35,
+   3036.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 1123805299,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_D",
+  "pos": [
+   1700.0,
+   166.92,
+   3494.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 1167469674,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_013",
+  "pos": [
+   1809.0,
+   182.41,
+   3189.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 1174572224,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_180_Upper",
+  "pos": [
+   1026.21,
+   119.18,
+   3239.89
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 1478906314,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_035",
+  "pos": [
+   1777.0,
+   197.86,
+   3027.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 1616967579,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   1830.0,
+   137.84,
+   3611.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 2059226658,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_051",
+  "pos": [
+   1631.0,
+   216.78,
+   3301.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 2110818875,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_025",
+  "pos": [
+   1665.0,
+   312.0,
+   3150.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 2234779324,
+  "actor": "TBox_Field_Iron_NoReaction_Aoc",
+  "drop_actor": "Armor_180_Lower",
+  "pos": [
+   1832.85,
+   160.08,
+   3355.49
+  ],
+  "group": "field",
+  "linked_by": []
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 2279135900,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_022",
+  "pos": [
+   1040.5,
+   130.44,
+   3226.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 2711765565,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_053",
+  "pos": [
+   1298.0,
+   240.0,
+   3179.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 2793753996,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_035",
+  "pos": [
+   1795.0,
+   140.89,
+   3289.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 3102980308,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_023",
+  "pos": [
+   1790.5,
+   182.39,
+   3180.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 3820232600,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_062",
+  "pos": [
+   1640.5,
+   131.59,
+   3366.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 3921992523,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_050",
+  "pos": [
+   1941.0,
+   257.0,
+   3282.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "G-8_Static",
+  "hash_id": 4041206282,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Bow_040",
+  "pos": [
+   1786.5,
+   165.89,
+   3466.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-3_Static",
+  "hash_id": 1347548770,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_037",
+  "pos": [
+   2054.29,
+   475.68,
+   -1363.96
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-3_Static",
+  "hash_id": 3107083095,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   2073.99,
+   454.06,
+   -1394.11
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-4_Static",
+  "hash_id": 20632817,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_025",
+  "pos": [
+   2788.0,
+   184.33,
+   -265.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-4_Static",
+  "hash_id": 2139859020,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_027",
+  "pos": [
+   2696.5,
+   164.94,
+   -361.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-4_Static",
+  "hash_id": 2560994464,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_028",
+  "pos": [
+   2284.5,
+   115.71,
+   -247.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-4_Static",
+  "hash_id": 3790552559,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_027",
+  "pos": [
+   2447.0,
+   138.92,
+   -251.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-5_Static",
+  "hash_id": 266157088,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   2103.0,
+   209.39,
+   132.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-5_Static",
+  "hash_id": 1979810948,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_061",
+  "pos": [
+   2087.5,
+   198.82,
+   124.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-5_Static",
+  "hash_id": 2674008497,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_014",
+  "pos": [
+   2813.02,
+   183.45,
+   -15.92
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-6_Static",
+  "hash_id": 2353666242,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_024",
+  "pos": [
+   2675.5,
+   276.93,
+   1385.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-6_Static",
+  "hash_id": 4230016077,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_029",
+  "pos": [
+   2257.5,
+   238.0,
+   1375.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "H-7_Static",
+  "hash_id": 2243965962,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_041",
+  "pos": [
+   2910.9,
+   265.8,
+   1993.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 382308894,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_033",
+  "pos": [
+   3775.5,
+   219.0,
+   -1231.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 558118130,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_024",
+  "pos": [
+   3187.0,
+   395.42,
+   -1422.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 837372312,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_D",
+  "pos": [
+   3653.0,
+   260.5,
+   -1243.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 914656641,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_037",
+  "pos": [
+   3689.4,
+   341.0,
+   -991.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 1099152663,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_034",
+  "pos": [
+   3026.5,
+   388.42,
+   -1247.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 1190033678,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   3263.1,
+   439.4,
+   -1801.4
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 1752755875,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_033",
+  "pos": [
+   3672.5,
+   254.5,
+   -1230.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 2411774884,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_048",
+  "pos": [
+   3706.0,
+   195.0,
+   -1232.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 2833258530,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   3734.0,
+   199.35,
+   -1229.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 2945309755,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_003",
+  "pos": [
+   3610.5,
+   343.44,
+   -1026.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 3338410485,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_024",
+  "pos": [
+   3257.8,
+   417.14,
+   -1878.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-3_Static",
+  "hash_id": 3632983213,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_031",
+  "pos": [
+   3860.0,
+   344.44,
+   -1110.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 158219254,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_002",
+  "pos": [
+   3577.0,
+   328.85,
+   -567.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 574842933,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_025",
+  "pos": [
+   3545.5,
+   505.35,
+   -966.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 674475238,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_B",
+  "pos": [
+   3382.0,
+   457.78,
+   -750.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 1378458810,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_033",
+  "pos": [
+   3697.5,
+   329.39,
+   -880.8
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 1597283440,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_E",
+  "pos": [
+   3597.0,
+   296.96,
+   -553.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 2160727846,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Bow_014",
+  "pos": [
+   3714.0,
+   520.35,
+   -599.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 2534059605,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_027",
+  "pos": [
+   3081.0,
+   348.35,
+   -472.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 2973433180,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_034",
+  "pos": [
+   3062.5,
+   266.41,
+   12.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 3096228215,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_027",
+  "pos": [
+   3372.5,
+   282.34,
+   -692.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 3325939146,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_A",
+  "pos": [
+   3402.0,
+   407.31,
+   -767.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 3497027845,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Spear_024",
+  "pos": [
+   3378.5,
+   397.86,
+   -776.5
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-4_Static",
+  "hash_id": 4269501339,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Lsword_074",
+  "pos": [
+   3640.5,
+   427.33,
+   -577.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "I-6_Static",
+  "hash_id": 3402792126,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Shield_003",
+  "pos": [
+   3177.0,
+   238.95,
+   1756.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "J-4_Static",
+  "hash_id": 1338350447,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_D",
+  "pos": [
+   4088.0,
+   460.35,
+   -490.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "J-4_Static",
+  "hash_id": 1701427516,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Weapon_Sword_073",
+  "pos": [
+   4111.0,
+   409.94,
+   -502.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "J-4_Static",
+  "hash_id": 2714499651,
+  "actor": "TBox_Field_Iron",
+  "drop_actor": "Weapon_Sword_034",
+  "pos": [
+   4013.0,
+   427.93,
+   -333.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ },
+ {
+  "unit": "J-4_Static",
+  "hash_id": 3603745493,
+  "actor": "TBox_Field_Wood",
+  "drop_actor": "Item_Ore_C",
+  "pos": [
+   4049.0,
+   426.94,
+   -305.0
+  ],
+  "group": "master",
+  "linked_by": [
+   "Create"
+  ]
+ }
+]

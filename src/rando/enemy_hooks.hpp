@@ -1,0 +1,231 @@
+#pragma once
+// Enemy and loose item randomizer in the game: asks enemies.hpp and
+// loose_items.hpp at the places where the game decides what an enemy is, holds
+// and drops, and what lies on the ground. Included by chests.hpp, whose
+// hook on the map parameters it shares. Does nothing while no run is active.
+//
+// WHICH ENEMY. ksys::map::PreActorMgr::spawnActor asks ksys::eco::LevelSensor::
+// scaleActor (1.5.0 0xe42ce4, 1.9.0 0x1186770) for every map object: "should
+// this one be another, stronger actor?". The answer is an actor name, and the
+// game does everything else: loads it, places it and gives it the object's own
+// links, flags and respawn rules. So the swap is made there. The new base name
+// goes through the original function, so enemies still get stronger over time.
+//
+// LOOSE ITEMS go through the same function under the name the map gives them, so
+// they are swapped there too. A new weapon also goes through the original: the
+// game makes some of them stronger over time.
+//
+// The map can also pin a thing where it is: IsFixedPlace for weapons, InitMotionStatus
+// 0 for everything else (also when the object has none, like a weapon's). Both are
+// read through getMapUnitParam<bool> / <int> (0xd66694 / 0x10c9c9c, 0xd665a4 /
+// 0x10c9bb8). What no longer fits there is let go, and the physics drop it.
+// Weapons that replace a plant: see Loose::WildWeapon. The lift is made as the
+// weapon's AI starts (WeaponRootAI::enter_, 0xe1ef0c / 0x116a2f4), which is
+// after it got its place and before it moves.
+//
+// WHAT IT HOLDS. Enemies read EquipItem1-5 and ArrowName from their map object
+// through RootAi::getMapUnitParam (chests.hpp). They drop what they hold, so
+// that needs nothing more.
+//
+// WHAT IT DROPS. uking::act::DropData::init (0x6db324 / 0xb91134) rolls an
+// enemy's drops when it appears. Layout, same in both builds:
+//   +0x0c u16 flags, 0x100 = something drops    +0x0e u16 which tables exist
+//   +0x10 table 0, 16 entries of 0x18: { u16 count, u8 approach type, u8 speed
+//         type, SafeString name at +8 }; six more tables for special deaths,
+//         used only when their bit in +0x0e is set
+// Our items replace table 0 and the other tables are switched off.
+#include <cstdint>
+#include <wiixlaunch.hpp>
+#include "enemies.hpp"
+#include "loose_items.hpp"
+#include "run_state.hpp"
+
+namespace WiiXLaunch::BotW::Rando::EnemyHooks {
+
+#if WIIXL_SWITCH
+
+namespace impl {
+
+using namespace Chests::impl;
+
+inline bool Wanted(Id id) { const Run& r = CurrentRun(); return r.active && r.values[id] != 0; }
+inline const char* NameAt(uintptr_t safeString) { return *reinterpret_cast<const char* const*>(safeString + 8); }
+
+// "HashId" from a map object's data: ksys::map::MubinIter::tryGetParamUIntByKey(
+// this, uint*, const SafeString&), as PreActor::getHashIdStringDebug reads it.
+inline uint32_t ReadHash(uintptr_t iter) {
+    const uintptr_t get = WiiXLaunch::ResolveTarget(0x00f44cb8);
+    PlainSafeString key;
+    uint32_t hash = 0;
+    if (!get || !MakeString(key, "HashId")) return 0;
+    return reinterpret_cast<bool (*)(uintptr_t, uint32_t*, const PlainSafeString*)>(get)(iter, &hash, &key) ? hash : 0;
+}
+// An actor's map id, also while it is still being created: DropData::init reads
+// the same map data (+0x648) just before. 0 for one the map didn't place.
+inline uint32_t MapId(uintptr_t actor) {
+    if (const uint32_t h = HashOf(actor)) return h;
+    return Plausible(*reinterpret_cast<const uintptr_t*>(actor + 0x648)) ? ReadHash(actor + 0x648) : 0;
+}
+
+WIIXL_HOOK_DEFINE_TRAMPOLINE(ScaleActorHook) {
+    static bool LooseItem(void* sensor, const PlainSafeString* name, uintptr_t obj, const char** out, void* params, const float* pos) {
+        const Run& run = CurrentRun();
+        PlainSafeString vt;
+        const uint32_t hash = ReadHash(obj + 0x28);
+        const Loose::Spot* s = hash ? Loose::FindSpot(hash) : nullptr;
+        if (!s && hash) s = Loose::FindPatch(hash);
+        const int thing = s ? Loose::Pick(run.values, run.seed, *s) : -1;
+        if (thing < 0 || !MakeString(vt, "")) return Orig(sensor, name, obj, out, params, pos);
+        const PlainSafeString mine{vt.vtable, Loose::ThingName(static_cast<unsigned>(thing))};
+        if (!StartsWith(mine.top, "Weapon_") || !Orig(sensor, &mine, obj, out, params, pos)) *out = mine.top;
+        static unsigned s_Logged[2] = {};
+        unsigned& n = s_Logged[(s->flags & Loose::kWild) != 0];
+        if (n < 80) { ++n; WIIXL_LOG("%s: %u %s -> %s", s->flags & Loose::kWild ? "Wild" : "Loose", hash, name->top, *out); }
+        return true;
+    }
+    static bool Callback(void* sensor, const PlainSafeString* name, uintptr_t obj, const char** out, void* params, const float* pos) {
+        const Run& run = CurrentRun();
+        if ((Wanted(Id::LooseItems) || Wanted(Id::WildItems)) && name && name->top && Plausible(obj) &&
+            (StartsWith(name->top, "Weapon_") || StartsWith(name->top, "Item_") || StartsWith(name->top, "Obj_")))
+            return LooseItem(sensor, name, obj, out, params, pos);
+        if (!Wanted(Id::EnemySpawns) || !name || !name->top || !StartsWith(name->top, "Enemy_") || !Plausible(obj))
+            return Orig(sensor, name, obj, out, params, pos);
+        PlainSafeString vt;
+        const uint32_t hash = ReadHash(obj + 0x28);
+        if (!hash || !MakeString(vt, "")) return Orig(sensor, name, obj, out, params, pos);
+        const Enemies::Spawn* s = Enemies::FindSpawn(hash);
+        const Enemies::Who to = s ? Enemies::Pick(run.values, run.seed, *s) : Enemies::Who{};
+        if (!to) return Orig(sensor, name, obj, out, params, pos);
+        const PlainSafeString mine{vt.vtable, to.Name()};
+        const bool scaled = Orig(sensor, &mine, obj, out, params, pos);
+        if (!scaled) *out = mine.top;
+        static unsigned s_Logged = 0;
+        if (s_Logged < 80) { ++s_Logged; WIIXL_LOG("Enemy: %u %s -> %s", hash, name->top, *out); }
+        return true;
+    }
+};
+
+// Does this AI belong to a loose item that must not stay pinned?
+inline bool Falls(uintptr_t ai, const char* key) {
+    const uintptr_t actor = ActorOf(ai);
+    const uint32_t hash = actor ? MapId(actor) : 0;
+    const Loose::Spot* s = hash ? Loose::FindSpot(hash) : nullptr;
+    const Run& run = CurrentRun();
+    if (!s || !Loose::Falls(run.values, run.seed, *s)) return false;
+    static unsigned s_Logged = 0;
+    if (s_Logged < 40) { ++s_Logged; WIIXL_LOG("Loose: %u let go (%s)", hash, key); }
+    return true;
+}
+inline Loose::Wield WieldOf(uintptr_t actor) {
+    const uint32_t hash = Plausible(actor) ? MapId(actor) : 0;
+    const Loose::Spot* s = hash ? Loose::FindPatch(hash) : nullptr;
+    const Run& run = CurrentRun();
+    return s ? Loose::WildWeapon(run.values, run.seed, *s) : Loose::Wield::No;
+}
+WIIXL_HOOK_DEFINE_TRAMPOLINE(WeaponEnterHook) {
+    static void Callback(uintptr_t ai, void* params) {
+        const uintptr_t actor = Wanted(Id::WildItems) && Plausible(ai) ? *reinterpret_cast<const uintptr_t*>(ai + 8) : 0;
+        const uintptr_t setMtx = WiiXLaunch::ResolveTarget(0x011da880);      // Actor::setMtx(const Matrix34f&, bool, bool)
+        if (actor && setMtx && WieldOf(actor) == Loose::Wield::Lift) {
+            float mtx[12];
+            for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(actor + 0x398 + 4 * i);
+            mtx[7] += 0.4f;
+            reinterpret_cast<void (*)(uintptr_t, const float*, bool, bool)>(setMtx)(actor, mtx, true, false);
+            static unsigned s_Logged = 0;
+            if (s_Logged < 40) { ++s_Logged; WIIXL_LOG("Wild: %u starts at %d %d %d", MapId(actor), static_cast<int>(mtx[3]), static_cast<int>(mtx[7]), static_cast<int>(mtx[11])); }
+        }
+        Orig(ai, params);
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(MapBoolHook) {
+    static bool Callback(uintptr_t ai, const bool** out, const PlainSafeString* key) {
+        const bool found = Orig(ai, out, key);
+        static constexpr bool kNo = false, kYes = true;
+        if (found && Wanted(Id::LooseItems) && key && key->top && Eq(key->top, "IsFixedPlace") && **out && Falls(ai, key->top)) *out = &kNo;
+        if (Wanted(Id::WildItems) && key && key->top && Eq(key->top, "IsFixedPlace") && !**out && WieldOf(ActorOf(ai)) == Loose::Wield::Pin) {
+            *out = &kYes;
+            return true;
+        }
+        return found;
+    }
+};
+WIIXL_HOOK_DEFINE_TRAMPOLINE(MapIntHook) {
+    static bool Callback(uintptr_t ai, const int** out, const PlainSafeString* key) {
+        const bool found = Orig(ai, out, key);
+        static constexpr int kFree = 1;
+        if (!Wanted(Id::LooseItems) || !key || !key->top || !Eq(key->top, "InitMotionStatus") || **out || !Falls(ai, key->top)) return found;
+        *out = &kFree;
+        return true;
+    }
+};
+
+WIIXL_HOOK_DEFINE_TRAMPOLINE(DropDataInitHook) {
+    static void Callback(uintptr_t data, uintptr_t actor, uintptr_t dropActor) {
+        Orig(data, actor, dropActor);
+        if (!Wanted(Id::EnemyDrops) || !Plausible(data) || !Plausible(actor) || !Plausible(dropActor)) return;
+        const char* only = NameAt(dropActor);
+        const char* name = NameAt(actor + 8);
+        if (!only || *only || !name || !Enemies::IsDropper(name)) return;      // the map asked for one certain item
+        const uint32_t hash = MapId(actor);
+        if (Enemies::KeepsDrops(hash) || Enemies::LeftAlone(CurrentRun().values, hash)) return;
+        unsigned pick[Enemies::kMaxDrops];
+        const unsigned n = Enemies::PickDrops(CurrentRun().seed, hash ? hash : Fnv32(name), pick);
+        // How the items fly out: as the enemy's own would, else as the game
+        // does for a single item (type 2, speed 0).
+        uint8_t* e = reinterpret_cast<uint8_t*>(data + 0x10);
+        const bool had = *reinterpret_cast<const uint16_t*>(e) != 0;
+        const uint8_t approach = had ? e[2] : 2, speed = had ? e[3] : 0;
+        for (unsigned i = 0; i < 16; ++i, e += 0x18) {
+            *reinterpret_cast<uint16_t*>(e) = i < n ? 1 : 0;
+            if (i >= n) continue;
+            e[2] = approach; e[3] = speed;
+            *reinterpret_cast<const char**>(e + 0x10) = EnemyTable::kDrops[pick[i]].name;
+        }
+        *reinterpret_cast<uint16_t*>(data + 0x0e) = 1;
+        *reinterpret_cast<uint16_t*>(data + 0x0c) |= 0x100;
+        static unsigned s_Logged = 0;
+        if (s_Logged < 40) { ++s_Logged; WIIXL_LOG("Drops: %u %s leaves %u, first %s", hash, name, n, EnemyTable::kDrops[pick[0]].name); }
+    }
+};
+
+}  // namespace impl
+
+// For the hook on RootAi::getMapUnitParam. -1: not ours, else its new result.
+inline int OnMapParam(uintptr_t ai, uintptr_t value, uintptr_t key, bool found) {
+    using namespace impl;
+    if (!Wanted(Id::EnemySpawns) && !Wanted(Id::EnemyWeapons)) return -1;
+    if (!Plausible(key) || !Plausible(value)) return -1;
+    const char* k = NameAt(key);
+    if (!k) return -1;
+    unsigned slot = 0;
+    if (StartsWith(k, "EquipItem") && k[9] >= '1' && k[9] <= '5' && !k[10]) slot = static_cast<unsigned>(k[9] - '0');
+    else if (!Eq(k, "ArrowName")) return -1;
+    const uintptr_t actor = ActorOf(ai);
+    const char* name = actor ? NameAt(actor + 8) : nullptr;
+    // Guardians' and the Yiga's weapons are part of them.
+    if (!name || !StartsWith(name, "Enemy_") || StartsWith(name, "Enemy_Guardian") || StartsWith(name, "Enemy_Assassin")) return -1;
+    const Run& run = CurrentRun();
+    const uint32_t hash = MapId(actor);
+    if (Enemies::LeftAlone(run.values, hash)) return -1;
+    const char* was = found ? NameAt(value) : "";
+    const char* now = Enemies::Equipment(run.values, run.seed, hash, slot, was ? was : "");
+    if (!now || !Assign(value, now)) return -1;
+    static unsigned s_Logged = 0;
+    if (slot && !Eq(now, Enemies::kEmpty) && s_Logged < 60) { ++s_Logged; WIIXL_LOG("Enemy: %u %s slot %u holds %s", hash, name, slot, now); }
+    return 1;
+}
+
+inline void Init() {
+    impl::ScaleActorHook::Install(0x00e42ce4, 0);
+    impl::DropDataInitHook::Install(0x006db324, 0);
+    impl::MapBoolHook::Install(0x00d66694, 0);
+    impl::MapIntHook::Install(0x00d665a4, 0);
+    impl::WeaponEnterHook::Install(0x00e1ef0c, 0);
+}
+
+#else
+inline int OnMapParam(uintptr_t, uintptr_t, uintptr_t, bool) { return -1; }
+inline void Init() {}
+#endif
+
+}  // namespace WiiXLaunch::BotW::Rando::EnemyHooks
