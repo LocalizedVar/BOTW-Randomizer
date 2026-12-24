@@ -13,6 +13,14 @@ Seed and settings are chosen in a menu when a new game is started, and the world
 
 Needs game version 1.9.0. The DLC (3.0) is optional. A save without randomizer data plays as the original game.
 
+## Names of releases
+
+`[Project]-[Project version]-[Platform]-[BOTW version]-EMU`, for the release and its zip file. The platform and what follows are left out where they don't apply.
+
+-   `Randomizer-1.1.1-SWITCH-1.9.0-EMU`: the randomizer 1.1.1 for Breath of the Wild 1.9.0 on the Switch, run in an emulator.
+-   `EMU` says it is for emulators; a version for a real console would end differently.
+-   The same rule holds for BOTW-Randomizer, BOTW-ModdingSDK and BOTW-Multiplayer.
+
 ## Building
 
 ```powershell
