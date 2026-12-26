@@ -9,16 +9,17 @@ Seed and settings are chosen in a menu when a new game is started, and the world
 
 1.  Close Eden.
 2.  Unpack the zip file into `%APPDATA%\eden\load\01007EF00011E000\`. There is then a folder `BOTW Randomizer\exefs` with `subsdk9` and `main.npdm`.
-3.  Start the game. "Randomizer 1.1.1" is in the bottom right corner. New Game opens the menu.
+3.  Start the game. "Randomizer 1.2.0" is in the bottom right corner. New Game opens the menu.
 
 Works with game versions 1.9.0, 1.8.2, 1.8.1, 1.6.0 and 1.0.0; the same files find out which one is running. The DLC (3.0) is optional; 1.0.0 can't use it.
 The same seed gives another world on 1.0.0, because the game has fewer items there. A save without randomizer data plays as the original game.
 
 ## Names of releases
 
-`[Project]-[Project version]-[Platform]-[BOTW version]-EMU`, for the release and its zip file. The platform and what follows are left out where they don't apply.
+`[Project]-[Project version]-[Platform]-[BOTW version]-EMU`, for the release and its zip file. The platform and what follows are left out where they don't apply, the BOTW version also when one build works with several.
 
--   `Randomizer-1.1.1-SWITCH-1.9.0-EMU`: the randomizer 1.1.1 for Breath of the Wild 1.9.0 on the Switch, run in an emulator.
+-   `Randomizer-1.2.0-SWITCH-EMU`: the randomizer 1.2.0 on the Switch, run in an emulator, for every version of the game named above.
+-   `Randomizer-1.1.1-SWITCH-1.9.0-EMU`: the randomizer 1.1.1, only for Breath of the Wild 1.9.0.
 -   `EMU` says it is for emulators; a version for a real console would end differently.
 -   The same rule holds for BOTW-Randomizer, BOTW-ModdingSDK and BOTW-Multiplayer.
 
