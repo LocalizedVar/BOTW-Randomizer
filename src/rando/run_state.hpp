@@ -99,7 +99,7 @@ inline void BuildRun(Run& r, const Values& v, const char* seedText, uint32_t id 
     CopySeedText(r.seedText, seedText);
     r.id = id ? id : 1;
     r.values = v;
-    if (!g_DlcInstalled) r.values[Id::Dlc] = 0;
+    if (!g_DlcInstalled || g_FirstVersion) r.values[Id::Dlc] = 0;
     Retire(r.values);
     Derive(r.values);
     r.hints = HintBook{};

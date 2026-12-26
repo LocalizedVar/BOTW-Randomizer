@@ -72,15 +72,27 @@ int OnGetStates(T* out, int count, const uint32_t& id) {
     return got;
 }
 
+// The first version's SDK asks for one state at a time.
+template <class T>
+void OnGetState(T* out, const uint32_t& id) {
+    nn::hid::GetNpadStates(out, 1, id);
+    Pass(out, 1, id);
+}
+template <class T>
+void Replace(uint32_t slot) {
+    if (game::Has(game::in->pad.manyStates)) ReplaceImport(slot, OnGetStates<T>);
+    else ReplaceImport(slot, OnGetState<T>);
+}
+
 }  // namespace
 
 void Start() {
     static bool s_Done = false;
     if (s_Done) return;
     s_Done = true;
-    ReplaceImport(game::slot_GetNpadStates_handheld, OnGetStates<nn::hid::NpadHandheldState>);
-    ReplaceImport(game::slot_GetNpadStates_joyDual, OnGetStates<nn::hid::NpadJoyDualState>);
-    ReplaceImport(game::slot_GetNpadStates_fullKey, OnGetStates<nn::hid::NpadFullKeyState>);
+    Replace<nn::hid::NpadHandheldState>(game::at->slot_GetNpadStates_handheld);
+    Replace<nn::hid::NpadJoyDualState>(game::at->slot_GetNpadStates_joyDual);
+    Replace<nn::hid::NpadFullKeyState>(game::at->slot_GetNpadStates_fullKey);
 }
 
 bool Held(Button b) { return Get(g_Buttons) & Mask(b); }

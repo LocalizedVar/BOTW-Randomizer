@@ -67,6 +67,62 @@ void OnReady() {
 }
 
 // "sd:/autopilot.txt": the buttons as a hexadecimal mask, then the left stick, -100 to 100.
+#if SELF_TEST == 2
+// "sd:/time.txt": the hour it stays, for what only comes at night.
+// world::TimeMgr::calc_ (1.5.0 0x10e7264) and setTimeWithoutDayChecks (0x10e7fe4); a day is 360.
+base::Hook<void(void* timeMgr)> g_Clock;
+int g_Hour = -1;
+void OnClock(void* timeMgr) {
+    if (const uintptr_t info = g_Hour >= 0 ? Rando::Challenges::impl::PlayerInfo() : 0; info && Rando::Challenges::impl::Life(info) > 0) Rando::Challenges::impl::SetLife(info, 12);       // and he can't die
+    if (g_Hour >= 0 && game::Has(game::at->TimeMgr_setTime)) base::Call<void(void*, float)>(game::at->TimeMgr_setTime)(timeMgr, static_cast<float>(g_Hour * 15));
+    g_Clock.original(timeMgr);
+}
+void ReadHour() {
+    static bool s_Read = false;
+    if (s_Read) return;
+    s_Read = true;
+    char text[4] = {};
+    size_t n = 0;
+    if (!base::ReadWhole("sd:/time.txt", text, sizeof(text) - 1, n) || !n) return;
+    int hour = 0;
+    for (const char* c = text; *c >= '0' && *c <= '9'; ++c) hour = hour * 10 + (*c - '0');
+    g_Hour = hour;
+    base::Log("test: always %d o'clock", hour);
+}
+// "sd:/locks.txt": which abilities are locked, as a hexadecimal mask, whatever the run says.
+void ReadLocks() {
+    static unsigned s_Turn = 0;
+    if (s_Turn++ % 32) return;
+    char text[12] = {};
+    size_t n = 0;
+    uint32_t mask = 0;
+    if (!base::ReadWhole("sd:/locks.txt", text, sizeof(text) - 1, n) || !n) mask = ~0u;
+    else for (const char* c = text; *c > ' '; ++c) mask = mask << 4 | static_cast<uint32_t>(*c <= '9' ? *c - '0' : (*c | 0x20) - 'a' + 10);
+    __atomic_store_n(&Rando::Abilities::impl::g_Forced, mask, __ATOMIC_RELAXED);
+}
+// "sd:/snap.txt": 1 to 4 keep what Link is like now, 1 and 3 in one state, 2 and 4 in another.
+// Then the places are logged that tell the two states apart.
+void ReadSnap() {
+    static unsigned s_Turn = 0;
+    static char s_Last = 0;
+    if (s_Turn++ % 32) return;
+    constexpr unsigned kWords = 0x2800 / 4;
+    static uint32_t s_Kept[4][kWords];
+    char text[4] = {};
+    size_t n = 0;
+    const uintptr_t p = Rando::PosHud::impl::g_Player;
+    if (!base::ReadWhole("sd:/snap.txt", text, sizeof(text) - 1, n) || !n || text[0] == s_Last || text[0] < '1' || text[0] > '4' || !p) return;
+    s_Last = text[0];
+    __builtin_memcpy(s_Kept[s_Last - '1'], reinterpret_cast<const void*>(p), sizeof(s_Kept[0]));
+    base::Log("test: snap %c", s_Last);
+    if (s_Last != '4') return;
+    for (unsigned i = 0; i < kWords; ++i) {
+        const uint32_t a = s_Kept[0][i], b = s_Kept[1][i];
+        if (a != b && a == s_Kept[2][i] && b == s_Kept[3][i]) base::Log("test: +%x %08x %08x", i * 4, a, b);
+    }
+}
+#endif
+
 void ReadAutopilot() {
     char text[64] = {};
     size_t n = 0;
@@ -88,11 +144,34 @@ void ReadAutopilot() {
     }
     base::pad::Pretend(mask, static_cast<float>(stick[0]) / 100.0f, static_cast<float>(stick[1]) / 100.0f);
 #if SELF_TEST == 2
+    // "sd:/enemies.txt": one digit, the choice of Enemy Spawns, under the newest rules whatever the save says.
+    ReadHour();
+    ReadLocks();
+    ReadSnap();
+    static bool s_Asked = false;
+    if (!s_Asked && Rando::CurrentRun().active) {
+        s_Asked = true;
+        char mode[4] = {};
+        size_t m = 0;
+        if (base::ReadWhole("sd:/enemies.txt", mode, sizeof(mode) - 1, m) && m) {
+            Rando::Run& run = const_cast<Rando::Run&>(Rando::CurrentRun());
+            run.values[Rando::Id::EnemySpawns] = mode[0] - '0';
+            run.values[Rando::Id::AllEnemies] = run.values[Rando::Id::EnemyWeapons] = run.values[Rando::Id::EnemyDrops] = run.values[Rando::Id::Dlc] = 1;
+            Rando::Enemies::Prepare(run.values, run.seed);
+            base::Log("test: enemies %d, seed %llx", mode[0] - '0', static_cast<unsigned long long>(run.seed));
+        }
+    }
     static int s_Warp = 0;
     if (stick[2] && stick[2] != s_Warp && Rando::CurrentRun().active) {
         s_Warp = stick[2];
-        Rando::Pouch::PlainSafeString key;       // and a full purse
-        if (Rando::Pouch::MakeString(key, "CurrentRupee")) base::Call<bool(int, const Rando::Pouch::PlainSafeString*, bool)>(game::setS32ByKey)(9000, &key, false);
+        Rando::GameCalls::SetS32("CurrentRupee", 9000);        // and a full purse
+        Rando::GameCalls::SetBool("FirstTouchdown", true);     // or no skeletons come
+        if (stick[3] == 9999) {                 // into shrine number stick[4]
+            const auto& t = Rando::Entrances::impl::Inside(static_cast<unsigned>(stick[4]));
+            base::Log("test: into %s %s", t.map.s, t.pos.s);
+            base::Call<void(const char*, const char*, void*)>(game::at->startWarpDemo)(t.map.s, t.pos.s, nullptr);
+            return;
+        }
         for (int i = 0; i < 3; ++i) Rando::DebugHost::impl::g_WarpTo[i] = static_cast<float>(stick[3 + i]);
         Rando::DebugHost::impl::g_WarpRun = Rando::CurrentRun().id;
         Rando::DebugHost::impl::Store(Rando::DebugHost::impl::g_WarpAsked, 1);
@@ -128,6 +207,9 @@ void SelfTest() {
     base::Log("test: main at %p, formats %d %u %x %08x %5d|%-5d| %c %f %.1f %s %lx", reinterpret_cast<void*>(base::g_Main), -5, 7u, 0xabu, 0xabu, 42, 42, 'c', 1.5, -2.25,
               "text", 0x123456789abcul);
     base::Log("test: readable: main %x, nothing %x", static_cast<unsigned>(base::Readable(base::g_Main, 0x1000)), static_cast<unsigned>(base::Readable(0x1000, 0x1000)));
-    base::Log("test: hook %d", g_Frame.Set(game::GameFrameworkNx_procDraw, OnFrame));
+#if SELF_TEST == 2
+    g_Clock.Set(game::at->TimeMgr_calc, OnClock);
+#endif
+    base::Log("test: hook %d", g_Frame.Set(game::at->GameFrameworkNx_procDraw, OnFrame));
 }
 #endif

@@ -55,11 +55,11 @@ inline void ReadFallen() {
 inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 // uking::act::PlayerInfo's instance, 0 until it exists.
 inline uintptr_t PlayerInfo() {
-    const uintptr_t p = base::Variable<uintptr_t>(game::var_PlayerInfo);
+    const uintptr_t p = base::Variable<uintptr_t>(game::at->var_PlayerInfo);
     return Ptr(p) ? p : 0;
 }
-inline int Life(uintptr_t info) { return base::Call<int(uintptr_t)>(game::PlayerInfo_getLifeFromPlayerActor)(info); }
-inline void SetLife(uintptr_t info, int quarters) { base::Call<void(uintptr_t, int)>(game::PlayerInfo_setLifeForPlayerActor)(info, quarters); }
+using GameCalls::Life;
+using GameCalls::SetLife;
 
 inline base::Hook<void(void* screen)> GameOverOpenHook;
 inline void OnGameOverOpen(void* screen) {
@@ -78,15 +78,16 @@ inline void OnGameOverOpen(void* screen) {
     }
     GameOverOpenHook.original(screen);
 }
-inline base::Hook<int()> GameOverResultHook;
-inline int OnGameOverResult() {
-    const int chosen = GameOverResultHook.original();
+// What follows from the button on the Game Over screen: 6 is the title screen.
+inline int AfterGameOver(int chosen) {
     const Run& r = CurrentRun();
     if (!r.active || !r.values[Id::Permadeath]) return chosen;
     g_ScreenOpen = false;
     base::Log("Permadeath: Game Over choice %d, back to the title screen", chosen);
     return 6;
 }
+inline base::Hook<int()> GameOverResultHook;
+inline int OnGameOverResult() { return AfterGameOver(GameOverResultHook.original()); }
 
 }  // namespace impl
 
@@ -116,9 +117,9 @@ inline void Tick() {
     if (!info) return;
     ++g_Ticks;
     if (g_Lower) {
-        const int max = static_cast<int>(*reinterpret_cast<const float*>(info + 0xa0));
+        const int max = static_cast<int>(*reinterpret_cast<const float*>(info + game::in->playerInfo.maxLife));
         if (max == 12) {
-            base::Call<void(uintptr_t, int)>(game::PlayerInfo_setMaxHeartValue)(info, 4);
+            GameCalls::SetMaxLife(info, 4);
             SetLife(info, 4);
             g_Ticks = 0;
             base::Log("Hearts: starting with one");
@@ -134,8 +135,8 @@ inline void Tick() {
 }
 
 inline void Init() {
-    impl::GameOverOpenHook.Set(game::ScreenGameOver_onOpenStart, impl::OnGameOverOpen);
-    impl::GameOverResultHook.Set(game::getGameOverScreenResult, impl::OnGameOverResult);
+    impl::GameOverOpenHook.Set(game::at->ScreenGameOver_onOpenStart, impl::OnGameOverOpen);
+    impl::GameOverResultHook.Set(game::at->getGameOverScreenResult, impl::OnGameOverResult);
 }
 
 #else

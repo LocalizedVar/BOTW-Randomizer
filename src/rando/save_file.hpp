@@ -179,7 +179,7 @@ inline bool OnOpenSaveFile(void* mgr, const void* device, const void* path, int 
 
 }  // namespace impl
 
-inline void Init() { impl::OpenSaveFileHook.Set(game::SaveMgr_openSaveFile, impl::OnOpenSaveFile); }
+inline void Init() { impl::OpenSaveFileHook.Set(game::at->SaveMgr_openSaveFile, impl::OnOpenSaveFile); }
 
 #else
 inline void Init() {}

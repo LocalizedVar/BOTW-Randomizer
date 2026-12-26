@@ -113,12 +113,12 @@ inline uint32_t g_EventFrames = 0;             // goes up while an event is runn
 enum Scene : uint8_t { kOther, kWakesUp, kGanonFalls };
 inline uint8_t g_Scene = kOther;
 inline Scene LastScene() { return static_cast<Scene>(__atomic_load_n(&g_Scene, __ATOMIC_RELAXED)); }
-// An event's name is at +0x18 of it, the text itself or a pointer to it.
+// An event's name is in it, the text itself or a pointer to it.
 inline bool IsNamed(uintptr_t ev, const char* name) {
-    if (base::Readable(ev, 0x38) < 0x38) return false;
+    if (base::Readable(ev, game::in->event.name + 0x20) < game::in->event.name + 0x20) return false;
     unsigned len = 0;
-    if (const char* s = reinterpret_cast<const char*>(ev + 0x18); PrintableRun(s, 0x20, len)) return Eq(s, name);
-    const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + 0x18);
+    if (const char* s = reinterpret_cast<const char*>(ev + game::in->event.name); PrintableRun(s, 0x20, len)) return Eq(s, name);
+    const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + game::in->event.name);
     return p >= 0x1000000 && p < 0x8000000000ull && base::Readable(p, 64) == 64 && PrintableRun(reinterpret_cast<const char*>(p), 64, len) &&
            Eq(reinterpret_cast<const char*>(p), name);
 }
@@ -128,10 +128,10 @@ inline void OnHandleEventSkip(void* player) {
     __atomic_fetch_add(&g_EventFrames, 1u, __ATOMIC_RELAXED);
     const uintptr_t p = reinterpret_cast<uintptr_t>(player);
     if (!Plausible(p)) return;
-    uint32_t& state = *reinterpret_cast<uint32_t*>(p + 0x10);
-    const uintptr_t ev = *reinterpret_cast<const uintptr_t*>(p + 8);
+    uint32_t& state = *reinterpret_cast<uint32_t*>(p + game::in->eventPlayer.skipState);
+    const uintptr_t ev = *reinterpret_cast<const uintptr_t*>(p + game::in->eventPlayer.event);
     if (!Plausible(ev)) return;
-    uint64_t& flags = *reinterpret_cast<uint64_t*>(ev + 0x340);
+    uint64_t& flags = *reinterpret_cast<uint64_t*>(ev + game::in->event.flags);
 
     static uintptr_t s_Player = 0, s_Event = 0;
     static uint32_t s_LastState = 0xFFFFFFFFu;
@@ -156,18 +156,15 @@ inline void OnHandleEventSkip(void* player) {
 }
 
 inline base::Hook<bool(const void* demoInfo)> IsForbidSkipHook;
-inline bool OnIsForbidSkip(const void* demoInfo) {
-    const bool forbid = IsForbidSkipHook.original(demoInfo);
-    if (forbid && Active(Id::Cutscenes) == Val::CutExperimental) {
-        base::Log("Skip: cutscene marked Forbid made skippable");
-        return false;
-    }
-    return forbid;
+inline bool StaysForbidden(bool forbid) {
+    if (!forbid || Active(Id::Cutscenes) != Val::CutExperimental) return forbid;
+    base::Log("Skip: cutscene marked Forbid made skippable");
+    return false;
 }
+inline bool OnIsForbidSkip(const void* demoInfo) { return StaysForbidden(IsForbidSkipHook.original(demoInfo)); }
 
 // ---- text -----------------------------------------------------------------
 
-constexpr uint32_t kStateAt = 0x368, kChoicesAt = 0x318;      // in the dialog; 1.5.0: 0x350, 0x300
 constexpr uint32_t kTyping = 1, kWaiting = 2;
 constexpr unsigned kPressEvery = 10;    // frames between presses in one state
 constexpr unsigned kMaxPresses = 3;     // per state; then wait for it to change
@@ -183,7 +180,7 @@ inline base::Hook<void(void* anim, float dt)> LetterAnimUpdateHook;
 inline void OnLetterAnimUpdate(void* anim, float dt) {
     if (Active(Id::InstantText)) {
         const uintptr_t a = reinterpret_cast<uintptr_t>(anim);
-        if (*reinterpret_cast<const uint8_t*>(a + 0x5e)) *reinterpret_cast<uint8_t*>(a + 0x60) = 2;
+        if (*reinterpret_cast<const uint8_t*>(a + game::in->letters.typing)) *reinterpret_cast<uint8_t*>(a + game::in->letters.speed) = 2;
     }
     LetterAnimUpdateHook.original(anim, dt);
 }
@@ -197,9 +194,9 @@ inline void OnMessageDialogUpdate(void* dialog) {
     const uintptr_t d = reinterpret_cast<uintptr_t>(dialog);
     if (!Plausible(d)) return;
 
-    const uint32_t state = *reinterpret_cast<const uint32_t*>(d + kStateAt);
-    const uintptr_t cp = *reinterpret_cast<const uintptr_t*>(d + kChoicesAt);
-    const unsigned choices = Plausible(cp) ? *reinterpret_cast<const uint8_t*>(cp + 0x61) : 0xFFu;
+    const uint32_t state = *reinterpret_cast<const uint32_t*>(d + game::in->dialog.state);
+    const uintptr_t cp = *reinterpret_cast<const uintptr_t*>(d + game::in->dialog.choices);
+    const unsigned choices = Plausible(cp) ? *reinterpret_cast<const uint8_t*>(cp + game::in->dialog.choiceCount) : 0xFFu;
 
     static uintptr_t s_Dialog = 0;
     static uint32_t s_State = 0xFFFFFFFFu;
@@ -229,10 +226,10 @@ inline void OnMessageDialogUpdate(void* dialog) {
 inline void LetRead(unsigned frames = impl::kReadFrames) { impl::g_Read.store(frames, std::memory_order_relaxed); }
 
 inline void Init() {
-    impl::HandleEventSkipHook.Set(game::EventPlayer_handleEventSkip, impl::OnHandleEventSkip);
-    impl::IsForbidSkipHook.Set(game::DemoInfo_isForbidSkip, impl::OnIsForbidSkip);
-    impl::LetterAnimUpdateHook.Set(game::LetterAnimControl_Update, impl::OnLetterAnimUpdate);
-    impl::MessageDialogUpdateHook.Set(game::ScreenMessageDialog_onUpdate, impl::OnMessageDialogUpdate);
+    impl::HandleEventSkipHook.Set(game::at->EventPlayer_handleEventSkip, impl::OnHandleEventSkip);
+    impl::IsForbidSkipHook.Set(game::at->DemoInfo_isForbidSkip, impl::OnIsForbidSkip);
+    impl::LetterAnimUpdateHook.Set(game::at->LetterAnimControl_Update, impl::OnLetterAnimUpdate);
+    impl::MessageDialogUpdateHook.Set(game::at->ScreenMessageDialog_onUpdate, impl::OnMessageDialogUpdate);
 }
 
 #else

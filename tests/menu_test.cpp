@@ -71,7 +71,7 @@ static void Flows() {
                 Press(X); CHECK(g_Menu.edit.v[i] == 0); Press(A); CHECK(g_Menu.edit.v[i] == 1); Press(Up); Press(A); CHECK(g_Menu.edit.v[i] == (1 | 1 << FlagAt(kSettings[i], rows - 1)));
                 Shot(n.Add("_two").s); Press(R); Press(Left); CHECK(CountFlags(g_Menu.edit.v[i]) == 2);
                 Press(X); CHECK(g_Menu.edit.v[i] == all); Press(A); CHECK(CountFlags(g_Menu.edit.v[i]) == rows - 1); Press(Y); CHECK(g_Menu.edit.v[i] == kSettings[i].def);
-                Press(Down); for (int k = 0; k < rows; ++k) { Press(A); Shot(k == 14 ? "flags_scrolled" : nullptr); Press(Down); } CHECK(g_Menu.edit.v[i] == all);
+                g_Menu.edit.v[i] = 0; Press(Down); for (int k = 0; k < rows; ++k) { Press(A); Shot(k == 14 ? "flags_scrolled" : nullptr); Press(Down); } CHECK(g_Menu.edit.v[i] == all);
                 Press(X); CHECK(Press(B) == Result::Open); CHECK(g_Menu.edit.v[i] == 0); n.Clear().Add(kSettings[i].key).Add("_off"); Shot(n.s); g_Menu.edit.v[i] = all;
             } else if (!kSettings[i].choices) {        // a number stops at its ends; A types one
                 Press(Right); CHECK(g_Menu.edit.v[i] == Top(kSettings[i]));
@@ -91,32 +91,36 @@ static void Flows() {
         }
     }
 
-    // New Preset, on the Start page: 24 names, the 25th is refused.
+    // New Preset, on the Start page: as many as there is room for, and the next is refused.
+    const int full = kMaxPresets, end = full - 1; char last[24]; sprintf(last, "race %d", 10 + end);
     Press(R); Press(Down, 3); char name[24];
-    for (int i = 0; i < 24; ++i) {
+    for (int i = 0; i < full; ++i) {
         sprintf(name, "race %d", 10 + i);
         g_Menu.edit = DefaultValues(); g_Menu.edit[Id::EnemySpawns] = (int16_t)(i % 4);
         Press(A); TypeText(name); if (i == 3) Shot("keyboard"); Press(Plus);
         CHECK((int)g_Menu.presets.count == i + 1);
         sprintf(name, "Race %d", 10 + i); CHECK(!strcmp(g_Menu.presets.items[i].name, name));
+        { const PresetChange c = g_Menu.TakeChange(); CHECK(c.kind == PresetChange::Save && !strcmp(c.name, name) && !memcmp(&c.values, &g_Menu.edit, sizeof(Values)) && g_Menu.TakeChange().kind == PresetChange::None); }
         if (i == 0) Shot("preset_new");
     }
-    Press(A); Shot("presets_full"); CHECK(g_Menu.presets.count == 24);
+    Press(A); Shot("presets_full"); CHECK((int)g_Menu.presets.count == full);
     // Select Preset opens on the one in use, here the last. Back and L/R change nothing.
     Press(Down); Press(A); Shot("preset_list");
     { const Values v = g_Menu.edit; Press(R); Press(Down); Press(Up); CHECK(Press(Plus) == Result::Open); CHECK(Press(B) == Result::Open); CHECK(!memcmp(&v, &g_Menu.edit, sizeof v)); }
     // Rename the last one, then delete it.
     Press(A); Press(X); Press(B, 7); TypeText("mine"); Press(Plus);
-    CHECK(!strcmp(g_Menu.presets.items[23].name, "mine") || !strcmp(g_Menu.presets.items[23].name, "Mine"));
-    Press(Y); Shot("delete"); Press(A); CHECK(g_Menu.presets.count == 24);      // "Go Back" is the default
-    Press(Y); Press(Left); Press(A); CHECK(g_Menu.presets.count == 23);
+    CHECK(!strcmp(g_Menu.presets.items[end].name, "mine") || !strcmp(g_Menu.presets.items[end].name, "Mine"));
+    { const PresetChange c = g_Menu.TakeChange(); CHECK(c.kind == PresetChange::Rename && SameName(c.before, last) && !strcmp(c.name, g_Menu.presets.items[end].name)); }
+    Press(Y); Shot("delete"); Press(A); CHECK((int)g_Menu.presets.count == full && g_Menu.TakeChange().kind == PresetChange::None);      // "Go Back" is the default
+    Press(Y); Press(Left); Press(A); CHECK((int)g_Menu.presets.count == end);
+    { const PresetChange c = g_Menu.TakeChange(); CHECK(c.kind == PresetChange::Delete && SameName(c.name, "mine")); }
     // The cursor is on the new last row. Loading it goes back to the Start page.
-    Press(Down); Press(Up); Press(A); CHECK(!memcmp(&g_Menu.edit, &g_Menu.presets.items[22].values, sizeof(Values))); Shot("preset_loaded");
+    Press(Down); Press(Up); Press(A); CHECK(!memcmp(&g_Menu.edit, &g_Menu.presets.items[end - 1].values, sizeof(Values))); Shot("preset_loaded");
     // Saving under a used name asks first.
     g_Menu.edit = VanillaValues();
     Press(Up); Press(A); TypeText("race 10"); Press(Plus); Press(Left); Press(A);
-    CHECK(g_Menu.presets.count == 23 && g_Menu.presets.items[0].values[Id::Chests] == Val::ChestsVanilla);
-    Press(A); TypeText("standard"); Press(Plus); CHECK(g_Menu.presets.count == 23); Shot("name_taken"); Press(Minus);
+    CHECK((int)g_Menu.presets.count == end && g_Menu.presets.items[0].values[Id::Chests] == Val::ChestsVanilla);
+    Press(A); TypeText("standard"); Press(Plus); CHECK((int)g_Menu.presets.count == end); Shot("name_taken"); Press(Minus);
     // Load "Chaos", the second built-in.
     g_Menu.edit = DefaultValues(); g_Menu.presets.count = 0;
     Press(Down); Press(A); Press(Down); Shot("chaos"); Press(A); CHECK(g_Menu.edit[Id::Chests] == Val::ChestsRandom);
@@ -126,7 +130,7 @@ static void Flows() {
     CHECK(!strcmp(g_Menu.seed.s, "ganon")); Shot("seed");
     CHECK(Press(B) == Result::Back);
     g_Menu.Open(77); Idle(2); CHECK(!strcmp(g_Menu.seed.s, "ganon")); CHECK(g_Menu.edit[Id::Chests] == Val::ChestsRandom);
-    Press(Plus); Shot("confirm"); CHECK(Press(A) == Result::Start); CHECK(g_Menu.presets.hasLast && g_Menu.presetsDirty);
+    Press(Plus); Shot("confirm"); CHECK(Press(A) == Result::Start); CHECK(g_Menu.presets.hasLast && g_Menu.TakeChange().kind == PresetChange::LastUsed);
     g_Menu.Open(78); Idle(2); CHECK(strcmp(g_Menu.seed.s, "ganon"));             // a new game gets a new seed
     // A button held while the menu opens must not act.
     g_Menu.Open(79); Pad held{}; held.a = held.plus = true;

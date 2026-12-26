@@ -1,12 +1,20 @@
 #include "game_module.hpp"
+#include "../game/versions.hpp"
 #include "system.hpp"
 
 namespace base {
 namespace {
 
-// The build id note of `main` 1.9.0 and its place in the module.
-constexpr uint32_t kBuildIdAt = 0x1b79320;
-constexpr uint8_t kBuildId[16] = {0xCD, 0x57, 0xB2, 0x3F, 0xA4, 0xBB, 0xAD, 0x65, 0x80, 0x3D, 0x97, 0x88, 0xC0, 0x18, 0x21, 0xEE};
+// Which version's `main` starts at this block of code, null: none we know.
+const game::Version* VersionAt(uintptr_t start) {
+    for (unsigned v = 0; v < game::kVersionCount; ++v) {
+        const game::Version& version = game::kVersions[v];
+        const uintptr_t at = start + version.buildIdAt;
+        if (Readable(at, sizeof(version.buildId)) == sizeof(version.buildId) &&
+            __builtin_memcmp(reinterpret_cast<const void*>(at), version.buildId, sizeof(version.buildId)) == 0) return &version;
+    }
+    return nullptr;
+}
 
 }  // namespace
 
@@ -17,10 +25,14 @@ bool FindGame() {
     for (;;) {
         const MemoryBlock b = QueryMemory(at);
         if (!b.size) return false;
-        if ((b.access & kExecute) && Readable(b.start + kBuildIdAt, sizeof(kBuildId)) == sizeof(kBuildId)) {
-            bool same = true;
-            for (unsigned i = 0; i < sizeof(kBuildId); ++i) same = same && reinterpret_cast<const uint8_t*>(b.start + kBuildIdAt)[i] == kBuildId[i];
-            if (same) { g_Main = b.start; return true; }
+        if (b.access & kExecute) {
+            if (const game::Version* version = VersionAt(b.start)) {
+                g_Main = b.start;
+                game::running = version;
+                game::at = version->addresses;
+                game::in = version->layout;
+                return game::at && game::in;
+            }
         }
         if (b.start + b.size <= at) return false;      // the end of the address space
         at = b.start + b.size;

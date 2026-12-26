@@ -30,14 +30,23 @@ namespace impl {
 inline int g_Had[kSlotCount] = {-1, -1, -1};     // Slot Up items he had last, -1: not known yet
 inline bool g_Fresh = false;                     // a new game whose numbers still have to be lowered
 
-inline int Get(unsigned kind) {
-    Pouch::PlainSafeString key;
-    return Pouch::MakeString(key, kFlags[kind]) ? base::Call<int(const Pouch::PlainSafeString*, bool)>(game::getS32ByKey)(&key, false) : 0;
+inline int Get(unsigned kind) { return GameCalls::GetS32(kFlags[kind]); }
+// Which of a list of numbers it is, -1: none. The game's own search, or one by one where that is a part of its callers.
+inline int Find(uintptr_t numbers, const Pouch::PlainSafeString& key, uint32_t hash) {
+    if (game::Has(game::at->TriggerParam_findS32)) return base::Call<int(uintptr_t, const Pouch::PlainSafeString*)>(game::at->TriggerParam_findS32)(numbers, &key);
+    const int count = *reinterpret_cast<const int*>(numbers);
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(numbers + 8);
+    if (count <= 0 || count > 65536 || !Pouch::Plausible(list)) return -1;
+    for (int i = 0; i < count; ++i) {
+        const uintptr_t flag = reinterpret_cast<const uintptr_t*>(list)[i], table = Pouch::Plausible(flag) ? *reinterpret_cast<const uintptr_t*>(flag) : 0;
+        if (Pouch::Plausible(table) && reinterpret_cast<uint32_t (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in->flagSet.getHash))(flag) == hash) return i;
+    }
+    return -1;
 }
 // The game's data has a least and a greatest number for each (8 to 20, 5 to 14, 4 to 20) and puts what
-// is set between them. The least one is lowered here, for Inventory Slots. gdt::Manager +0xbd8 and
-// +0xbe0 lead to the two sets of flags, one of them full flags (+0x10 least, +0x14 greatest, +0x1c
-// CRC32 of the name), in the other +8 leads to them.
+// is set between them. The least one is lowered here, for Inventory Slots. gdt::Manager
+// leads to the two sets of flags, one of them full flags (least, greatest, CRC32 of the name), in the
+// other +8 leads to them.
 inline void AllowFrom(unsigned kind, int least) {
     static constexpr uint32_t kHash[kSlotCount] = {0x8c270c56, 0xe7ce4453, 0x2fc0d2ab};
     static constexpr int kGreatest[kSlotCount] = {20, 14, 20};
@@ -45,16 +54,16 @@ inline void AllowFrom(unsigned kind, int least) {
     auto ptr = [](uintptr_t at) { return Plausible(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0; };
     Pouch::PlainSafeString key;
     if (!Pouch::MakeString(key, kFlags[kind])) return;
-    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_GdtManager));
+    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_GdtManager));
     for (unsigned set = 0; set < 2; ++set) {
-        const uintptr_t flags = ptr(ptr(mgr + 0xbd8 + 8 * set));
+        const uintptr_t flags = ptr(ptr(mgr + game::in->gdt.sets + 8 * set));
         if (!Plausible(flags)) continue;
-        const int i = base::Call<int(uintptr_t, const Pouch::PlainSafeString*)>(game::TriggerParam_findS32)(flags + 0x18, &key);
-        if (i < 0 || i >= *reinterpret_cast<const int*>(flags + 0x18)) continue;
-        const uintptr_t flag = ptr(ptr(flags + 0x20) + 8 * static_cast<uintptr_t>(i));
+        const int i = Find(flags + game::in->flagSet.numbers, key, kHash[kind]);
+        if (i < 0 || i >= *reinterpret_cast<const int*>(flags + game::in->flagSet.numbers)) continue;
+        const uintptr_t flag = ptr(ptr(flags + game::in->flagSet.numbers + 8) + 8 * static_cast<uintptr_t>(i));
         for (const uintptr_t at : {flag, ptr(flag + 8)}) {
-            if (!Plausible(at) || at % 8 || *reinterpret_cast<const uint32_t*>(at + 0x1c) != kHash[kind]) continue;
-            int* range = reinterpret_cast<int*>(at + 0x10);
+            if (!Plausible(at) || at % 8 || *reinterpret_cast<const uint32_t*>(at + game::in->flagSet.hash) != kHash[kind]) continue;
+            int* range = reinterpret_cast<int*>(at + game::in->flagSet.least);
             if (range[1] == kGreatest[kind] && (range[0] == kSlotKinds[kind].usual || range[0] == 1)) range[0] = least;
             break;
         }
@@ -62,9 +71,7 @@ inline void AllowFrom(unsigned kind, int least) {
 }
 inline void Set(unsigned kind, int n) {
     AllowFrom(kind, n < kSlotKinds[kind].usual ? 1 : kSlotKinds[kind].usual);
-    Pouch::PlainSafeString key;
-    if (!Pouch::MakeString(key, kFlags[kind])) return;
-    base::Call<bool(int, const Pouch::PlainSafeString*, bool)>(game::setS32ByKey)(n, &key, false);
+    GameCalls::SetS32(kFlags[kind], n);
     static unsigned s_Logged = 0;
     if (s_Logged++ < 60) base::Log("Slots: %s from %d to %d", kFlags[kind], Get(kind), n);
 }

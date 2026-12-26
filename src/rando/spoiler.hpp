@@ -1,12 +1,18 @@
 #pragma once
 // The spoiler log: a whole run as one text file, for people and for tools.
 //
-// FORMAT 1. Lines starting with # are remarks. A part starts with [NAME], then one
+// FORMAT 1. A part starts with [NAME], then one
 // line with the names of its columns, then one line per entry, columns separated by
 // '|' with spaces around them for the eye; the part ends with an empty line. A cell
 // can be empty. Tools: go by the names of parts and columns, ignore what you don't
 // know (later versions append both), and trim every cell. UTF-8, no '|' in names.
 // datagen/shuffle.py read_log() is a reader. A part with nothing to tell is left out.
+// Up to 1.1.1 there were lines of remarks as well, starting with #.
+//
+// X, Y (height) and Z are those of the Position Display; inside shrines and Divine Beasts they are
+// counted from the middle of that place. In REWARDS the trades count all Goddess Statues together.
+// Prices in SHOPS are in rupees, Kilton's in mon. In GROWING THINGS a line is one kind of thing in
+// one area up to 200 m wide: how many, and where one is. No drops in ENEMIES: the usual ones.
 //
 // Names are the game's own, read from the player's RomFS when the file is
 // written (Pack/Bootup_USen.pack -> Message/Msg_USen.product.ssarc). Without
@@ -95,7 +101,10 @@ inline bool LoadNames(Names& out, const View& pack, const char* archive, uint8_t
         out.place[i] = Message(places, ChestPlaces::kPlaceLabels[i]);
         if (!out.place[i].n) out.place[i] = Message(shrines, ChestPlaces::kPlaceLabels[i]);
     }
-    for (unsigned i = 0; i < EnemyTable::kPlaceCount; ++i) out.near[i] = Message(places, EnemyTable::kPlaceLabels[i]);
+    for (unsigned i = 0; i < EnemyTable::kPlaceCount; ++i) {
+        out.near[i] = Message(places, EnemyTable::kPlaceLabels[i]);
+        if (!out.near[i].n) out.near[i] = Message(shrines, EnemyTable::kPlaceLabels[i]);
+    }
     for (unsigned i = 0; i < Shops::kPlaceCount; ++i) out.shop[i] = Message(places, Shops::kPlaceLabels[i]);
     for (unsigned i = 0; i < Loose::kPlaceCount; ++i) out.lying[i] = Message(places, Loose::kPlaceLabels[i]);
     for (unsigned i = 0; i < ChestPlaces::kBeastRegion; ++i) {
@@ -207,6 +216,7 @@ inline void LoosePlace(Text& t, const Names& names, const Loose::Spot& s) {
 inline void EnemyName(Text& t, const Names& names, const Enemies::Species& s, unsigned rank) {
     static constexpr const char* kOwn[][2] = {              // the game only names what the Compendium lists
         {"Enemy_Moriblin_Senior_Volcano", "Black Moblin"}, {"Enemy_Bokoblin_Bone_Junior_AllDay", "Stalkoblin"},
+        {"Enemy_Giant_Bone_AllDay", "Stalnox"}, {"Enemy_Assassin_Shooter_Junior", "Yiga Archer"},
         {"Enemy_Keese_AllDay", "Keese"}, {"Enemy_Keese_Fire_AllDay", "Fire Keese"},
         {"Enemy_Keese_Ice_AllDay", "Ice Keese"}, {"Enemy_Keese_Electric_AllDay", "Electric Keese"},
     };
@@ -248,9 +258,6 @@ inline void At(Text& t, unsigned col, int x, int y, int z) { t.Bar(col).Num(x).B
 
 inline void WriteRun(Text& t, const Run& run) {
     const Version v = Unpack(run.version);
-    t.Add("# BOTW Randomizer - Spoiler Log").Line();
-    t.Add("# X, Y (height) and Z match the Position Display setting. Inside shrines and Divine").Line();
-    t.Add("# Beasts they are counted from the middle of that place.").Line();
     t.Part("RUN").Add("Name").Bar(22).Add("Value").Line();
     t.Add("Format").Bar(22).Num(kFormat).Line();
     t.Add("Seed").Bar(22).Add(run.seedText).Line();
@@ -314,11 +321,6 @@ inline void WriteKeyItems(Text& t, const Run& run, const Names& names) {
 inline void WriteEntrances(Text& t, const Run& run, const Names& names) {
     if (!Entrances::Shuffled(run.values)) return;
     const Entrances::Map map = Entrances::Build(run.values, run.seed);
-    t.Line().Add("# Leaving takes you back to the entrance you went in by.");
-    if (Entrances::BeastsShuffled(run.values)) {
-        t.Line().Add("# Once a Divine Beast is cleared, the entrance that led to it leads on to what was");
-        t.Line().Add("# behind the beast's own entrance.");
-    }
     t.Part("ENTRANCES").Add("Region").Bar(18).Add("Entrance").Bar(50).Add("Leads To").Line();
     for (unsigned region = 0; region < ChestPlaces::kBeastRegion; ++region)
         for (unsigned n = 0; n < Entrances::kGateCount; ++n) {
@@ -334,10 +336,8 @@ inline void WriteEntrances(Text& t, const Run& run, const Names& names) {
 inline void WriteRewards(Text& t, const Run& run, const Names& names) {
     static constexpr const char* kFrom[4] = {"Shrine Monk", "Goddess Statue", "Champion", "Divine Beast"};
     bool any = run.placement.paragliderChest >= 0;
-    for (unsigned s = 0; s < kFirstKorok; ++s) any |= run.placement.spot[s] < kItemCount;
+    for (unsigned s = 0; s < kSpotCount; ++s) any |= !IsKorok(s) && run.placement.spot[s] < kItemCount;
     if (!any) return;
-    if (HasDlc(run.values)) t.Line().Add("# The DLC's monks are those of the four shrines of the One-Hit Obliterator.");
-    t.Line().Add("# Goddess Statue trades count every statue together: four Spirit Orbs each.");
     t.Part("REWARDS").Add("From").Bar(18).Add("Who").Bar(46).Add("Item").Bar(76).Add("Original").Bar(100).Add("Region").Line();
     if (run.placement.paragliderChest >= 0) {
         t.Add("Old Man").Bar(18).Add("Old Man").Bar(46); Item(t, names, run.placement.oldMan);
@@ -383,7 +383,6 @@ inline void WriteChestPart(Text& t, const Run& run, const Names& names, const ch
 inline void WriteChests(Text& t, const Run& run, const Names& names) {
     WriteChestPart(t, run, names, "CHESTS", 0);
     if (!HasDlc(run.values)) return;
-    t.Line().Add("# These only appear in Master Mode, most of them on rafts in the sky.");
     WriteChestPart(t, run, names, "MASTER MODE CHESTS", kMaster);
 }
 
@@ -405,7 +404,6 @@ inline void Ware(Text& t, const Names& names, unsigned ware) {
 inline void WriteShops(Text& t, const Run& run, const Names& names) {
     if (!Shops::On(run.values)) return;
     const Shops::Stock& stock = Shops::Prepare(run.seed);
-    t.Line().Add("# Prices are in rupees, Kilton's in mon. Not every good is there at any time.");
     t.Part("SHOPS").Add("Region").Bar(18).Add("Place").Bar(46).Add("Seller").Bar(62).Add("Item").Bar(92).Add("Price").Bar(100).Add("Original").Line();
     for (unsigned region = 0; region < 256; ++region) for (unsigned g = 0; g < Shops::kGoodCount; ++g) {
         const Shops::Good& good = Shops::kGoods[g];
@@ -445,18 +443,16 @@ inline void WriteKoroks(Text& t, const Run& run, const Names& names) {
 // Every enemy that changes places or drops something else.
 inline void WriteEnemies(Text& t, const Run& run, const Names& names) {
     if (!run.values[Id::EnemySpawns] && !run.values[Id::EnemyDrops]) return;
-    t.Line().Add("# Enemies come back the same after a blood moon. As in the original game, some grow");
-    t.Line().Add("# stronger as you progress. Drops: what it leaves, separated by commas; empty: the usual.");
-    if (HasDlc(run.values)) t.Line().Add("# The last of each region are the DLC's, most of them only there in Master Mode.");
     t.Part("ENEMIES").Add("Region").Bar(18).Add("Place").Bar(52).Add("Enemy").Bar(82).Add("X").Bar(90).Add("Y").Bar(98).Add("Z").Bar(106).Add("Drops").Line();
-    for (unsigned region = 0; region < ChestPlaces::kBeastRegion; ++region)
+    const bool all = run.values[Id::AllEnemies] != 0;
+    for (unsigned region = 0; region <= ChestPlaces::kBeastRegion; ++region)
         for (const EnemyTable::Spawn& s : EnemyTable::kSpawns) {
-            if (s.region != region || (Enemies::IsDlc(s) && !HasDlc(run.values))) continue;
+            if (s.region != region || (Enemies::IsDlc(s) && !HasDlc(run.values)) || !Enemies::Exists(run.values, s) || (all && (s.kind & EnemyTable::kStays))) continue;
             Region(t, names, region);
-            t.Bar(18).Add("Near ");
+            t.Bar(18).Add(s.kind & EnemyTable::kIsInside ? "" : "Near ");
             if (names.near[s.place].n) t.Game(names.near[s.place]); else t.Add(EnemyTable::kPlaceLabels[s.place]);
             Enemies::Who who = Enemies::Pick(run.values, run.seed, s);
-            if (!who) who = {&Enemies::kSpecies[Enemies::SpeciesOf(s)], Enemies::Rank(s)};      // still the usual one
+            if (!who) who = {&Enemies::kSpecies[Enemies::SpeciesOf(all, s)], Enemies::Rank(all, s)};      // still the usual one
             t.Bar(52); EnemyName(t, names, *who.species, who.rank);
             At(t, 82, s.x, s.y, s.z);
             t.Bar(106);
@@ -493,7 +489,6 @@ inline void WriteLying(Text& t, const Run& run, const Names& names, const Loose:
 inline void WriteLoose(Text& t, const Run& run, const Names& names) {
     if (run.values[Id::LooseItems]) WriteLying(t.Part("LOOSE ITEMS"), run, names, Loose::kSpots, false);
     if (!run.values[Id::WildItems]) return;
-    t.Line().Add("# Each line is one kind of thing in one area up to 200 m wide: how many, and where one is.");
     WriteLying(t.Part("GROWING THINGS"), run, names, Loose::kPatches, true);
 }
 
@@ -501,7 +496,6 @@ inline void WriteLoose(Text& t, const Run& run, const Names& names) {
 inline void WriteStats(Text& t, const Run& run, const Names& names) {
     if (!Stats::On(run.values)) return;
     static constexpr const char* kKinds[GearTable::kKindCount] = {"One-Handed", "Two-Handed", "Spear", "Bow", "Shield", "Armor"};
-    t.Line().Add("# The original numbers are in the columns with Was.");
     t.Part("STATS").Add("Type").Bar(12).Add("Item").Bar(44).Add("Level");
     for (unsigned s = 0; s < Stats::kStatCount; ++s) t.Bar(52 + 13 * s).Add(Stats::kStatNames[s]);
     for (unsigned s = 0; s < Stats::kStatCount; ++s) t.Bar(104 + 17 * s).Add("Was ").Add(Stats::kStatNames[s]);

@@ -1,4 +1,4 @@
-"""Generate rando/enemy_table.hpp: overworld enemy spawns, weapons and drops.
+"""Generate rando/enemy_table.hpp: enemy spawns, weapons and drops.
 
 Usage: python -I gen_enemy_table.py <romfs dir> <out enemy_table.hpp>
 
@@ -6,13 +6,18 @@ Only facts from the game's files go in: map object ids, actor names, and what
 kind of place each spawn is. Which enemy appears where is decided in game from
 the seed (rando/enemies.hpp).
 
-A spawn is left out (stays what it was) when something else depends on it or
-another enemy couldn't live there: riders, named monsters (Kilton counts them),
-Guardians, Yiga, bosses, dragons, night-only skeletons and Keese, enemies on
-walls or cliffs, the shock-arrow Lizalfos of the Zora quest, and anything
-standing in water (most enemies drown).
+There are two sets of rules, and so two descriptions of a spawn.
 
-The spawns that only exist with the DLC come after the others, in a list of their own: mostly
+`old`, for runs from before 1.2.0. A spawn was left out when something else depended on it or
+another enemy couldn't live there: riders, named monsters (Kilton counts them), Guardians, Yiga,
+bosses, dragons, night-only skeletons and Keese, enemies on walls or cliffs, the shock-arrow
+Lizalfos of the Zora quest, and anything standing in water. The first two lists of the table are
+exactly those of 1.1.1: nothing may be added to them or taken away.
+
+`kind`, since 1.2.0: every enemy there is, out in the world, in shrines, Divine Beasts and the Trial
+of the Sword. classify() says what kind of place each one has, and stays() which are left alone.
+
+The spawns that only exist with the DLC come after the others in both pairs of lists: mostly
 those of Master Mode (IsHardModeActor), on rafts in the sky, where nothing huge fits.
 """
 import functools
@@ -26,7 +31,7 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from formats import Sarc, byml_load, dlc_romfs, yaz0_decompress  # noqa: E402
 from gen_chest_table import lying_weapons  # noqa: E402
-from gen_chest_places import Beco, GREAT_PLATEAU, landmarks, nearest  # noqa: E402
+from gen_chest_places import BEASTS, Beco, GREAT_PLATEAU, TRIAL, landmarks, nearest  # noqa: E402
 from scan_maps import units  # noqa: E402
 from shuffle import english_names  # noqa: E402
 
@@ -65,6 +70,66 @@ def species(a):
     if n.startswith('Keese') and n.endswith('AllDay') and 'Swarm' not in n:
         return (AIR, SMALL, 1)
     return None
+
+
+# ---- the rules since 1.2.0 --------------------------------------------------
+
+FACE, CLIFF, WATER = 3, 4, 5
+ANY_SIZE, NOT_HUGE, TIGHT = 0, 1, 2
+DESERT = (-5000, -2700, 2300, 4000)         # the Gerudo Desert's dunes
+N_HOT, N_NIGHT, N_SAND, N_ARMED, N_INSIDE, N_STAYS = (1 << i for i in range(9, 15))
+# Goes on from SPECIES, in the order of kSpecies.
+MORE = ['Moriblin_Bone', 'Lizalfos_Bone', 'Giant_Bone', 'Golem', 'Golem_Fire', 'Golem_Ice', 'Sandworm', 'Octarock_Desert', 'Octarock',
+        'Guardian_A', 'Guardian_A_Fixed', 'Guardian_B', 'Guardian_C', 'Guardian_Mini_Baby', 'Guardian_Mini', 'Assassin_Junior', 'Assassin_Shooter', 'Assassin_Middle']
+ALIAS = {'Bokoblin_Bone_Junior': SPECIES.index('Bokoblin_Bone_Junior_AllDay')}
+
+
+def stays(a, p):
+    """Why a spawn is what it always was, None: it isn't."""
+    n = a[len('Enemy_'):]
+    if n.startswith(('SiteBoss', 'Ganon', 'Dragon')) or n in ('Assassin_Senior', 'Golem_Fire_R', 'SandwormR'):
+        return 'boss'
+    if n.startswith('AirOctarock'):
+        return 'holds up a raft'
+    if 'Quest' in n or 'Practice' in n or n.startswith('Beamos'):
+        return 'quest'
+    if is_set(p.get('GiantNecklaceActorName')):
+        return 'necklace'                       # the orbs of a shrine quest
+    if str(p.get('UniqueName', '')).isascii() and is_set(p.get('UniqueName')):
+        return 'part of a scene'                # a cutscene looks for it by its name: the Yiga Clan's hideout, ...
+    return None
+
+
+def classify(a, p, where):
+    """-> (species, group, size, threat, rank, flags). where: '' out in the world, else shrine, beast, trial or arena."""
+    n = a[len('Enemy_'):]
+    every = SPECIES + MORE
+    sp = ALIAS[n] if n in ALIAS else max((i for i, s in enumerate(every) if n.replace('Azito_', '').startswith(s)), key=lambda i: len(every[i]))
+    rank = 3 if ('Dark' in n and 'Mini' not in n) or 'Gold' in n else 2 if 'Senior' in n else 1 if 'Middle' in n else 0
+    name = every[sp]
+    if name.startswith(('Guardian_A', 'Guardian_B', 'Guardian_C', 'Sandworm', 'Golem_Fire', 'Golem_Ice')) or name in ('Lizalfos_Fire', 'Lizalfos_Ice', 'Lizalfos_Electric'):
+        rank = 1 if name.startswith('Lizalfos') else 2
+    if name.startswith('Wizzrobe'):
+        rank = 2 if rank else 1
+    big = name in ('Lynel', 'Giant', 'Giant_Bone', 'Golem', 'Golem_Fire', 'Golem_Ice', 'Sandworm') or name.startswith(('Guardian_A', 'Guardian_B', 'Guardian_C'))
+    small = name.startswith(('Chuchu', 'Octarock', 'Golem_Little', 'Keese')) or name == 'Guardian_Mini_Baby'
+    threat = BIG if big else SMALL if small else MEDIUM
+    if small and not name.startswith(('Chuchu', 'Guardian')):
+        rank = 1                                # these come in one strength only
+    flies = name.startswith('Keese') or name == 'Guardian_C'
+    group = (FACE if p.get('IsCreateOnFace') else AIR) if flies else GUARD if 'Guard_' in n or n.endswith('_Guard') or 'Tower' in n or 'TreeHouse' in n else \
+        WATER if name == 'Octarock' else CLIFF if p.get('OnCliff') or (where == 'trial' and name.startswith('Lizalfos')) else GROUND       # some of the trial's are in the water
+    size = ANY_SIZE
+    if group == GUARD or name == 'Guardian_B' or where in ('shrine', 'beast') or (threat != BIG and (p.get('IsHardModeActor') or where == 'trial')):
+        size = TIGHT
+    elif where == 'arena':
+        size = NOT_HUGE
+    flags = 0
+    if n.startswith(('Bokoblin', 'Moriblin', 'Lizalfos')) and p.get('EquipItem1') not in (None, 'Default'):
+        flags |= N_ARMED
+    if name in ('Sandworm', 'Octarock_Desert'):
+        flags |= N_SAND
+    return sp, group, size, threat, rank, flags
 
 
 # ---- water ----------------------------------------------------------------
@@ -124,6 +189,10 @@ def water_heights(romfs, spots):
 
 # ---- main -----------------------------------------------------------------
 
+def area_of_trial(tower):
+    return tower.at(414, -2142)                 # it begins at the Master Sword's pedestal
+
+
 def is_set(v):
     return v not in (None, '', 'Default', False, 0)
 
@@ -140,13 +209,27 @@ def main():
     held, hot_held, rods, lynel = Counter(), Counter(), {}, {}
     zora = []
     base = set()
+    now, inside, left = {}, [], Counter()       # hash -> what `kind` is made of
     for dlc, (_src, name, data) in ((k, u) for k in (0, 1) for u in units(dlc_romfs(romfs) if k else romfs)):
         unit = name.rsplit('/', 1)[-1]
         if '/MainField/' not in '/' + name or unit[1:2] != '-':
+            inside.append((dlc, unit, name, data))
             continue
         root = byml_load(data)
         for o in root.get('Objs', []) if isinstance(root, dict) else []:
             a, h, p = o['UnitConfigName'], o['HashId'], o.get('!Parameters', {})
+            if a.startswith('Enemy_') and h not in now and '_Head' not in a:
+                x, y, z = (o['Translate'][k] for k in 'XYZ') if isinstance(o['Translate'], dict) else o['Translate']
+                why_not = stays(a, dict(p, UniqueName=o.get('UniqueName')))
+                left[why_not] += bool(why_not)
+                sp, group, size, threat, rank, flags = classify(a, p, '') if not why_not else (0, 0, 0, 0, 0, N_STAYS)
+                if CASTLE[0] < x < CASTLE[1] and CASTLE[2] < z < CASTLE[3]:
+                    size = max(size, NOT_HUGE)
+                if flags & N_SAND and not (DESERT[0] < x < DESERT[1] and DESERT[2] < z < DESERT[3] and y < 200):
+                    size = max(size, NOT_HUGE)  # a beach or a ledge: no room for a Molduga
+                flags |= N_HOT if climate_of[area.at(x, z)] in ('EldinClimateLv1', 'EldinClimateLv2') else 0
+                flags |= N_NIGHT if info[a].get('invalidTimes') else 0
+                now[h] = [sp, group, size, threat, rank, flags, a, (x, y, z), dlc, None]
             if not a.startswith('Enemy_') or h in seen or p.get('IsIchigekiActor'):
                 continue
             seen.add(h)
@@ -186,7 +269,32 @@ def main():
             if threat == MEDIUM and 'Wizzrobe' not in a and p.get('EquipItem1') not in (None, 'Default'):
                 flags |= ARMED
             spawns.append((h, a, group, threat, rank, flags, (x, y, z), unit.split('.')[0]))
-    water = water_heights(romfs, [(s[0], s[6][0], s[6][2]) for s in spawns if s[2] != AIR])
+    names_of, _, marks, shrine = landmarks(romfs)
+    for dlc, unit, name, data in inside:
+        kind = 'trial' if '/AocField/' in name else 'beast' if 'Remains' in unit else 'shrine' if unit.startswith(('Dungeon', 'FinalTrial')) else ''
+        root = byml_load(data) if kind else None
+        for o in root.get('Objs', []) if isinstance(root, dict) else []:
+            a, h, p = o['UnitConfigName'], o['HashId'], o.get('!Parameters', {})
+            if not a.startswith('Enemy_') or '_Head' in a:
+                continue
+            if h in now:                        # the same map in two files
+                assert now[h][6] == a and now[h][9], (a, now[h])
+                continue
+            why_not = stays(a, dict(p, UniqueName=o.get('UniqueName')))
+            left[why_not] += bool(why_not)
+            if why_not:
+                continue
+            u = unit.split('_')[0].split('.')[0]
+            label, region = (TRIAL, area_of_trial(tower)) if kind == 'trial' else ('Remains' + unit.split('Remains')[1].split('_')[0].split('.')[0], BEASTS) if kind == 'beast' else \
+                (u, GREAT_PLATEAU if u == 'FinalTrial' else shrine[u])
+            sp, group, size, threat, rank, flags = classify(a, p, 'arena' if p.get('IsAnnihilateDungeonEnemy') else kind)
+            pos = tuple(o['Translate'][k] for k in 'XYZ') if isinstance(o['Translate'], dict) else tuple(o['Translate'])
+            now[h] = [sp, group, size, threat, rank, flags | N_INSIDE | (N_NIGHT if info[a].get('invalidTimes') else 0), a, pos, dlc, (label, region)]
+    water = water_heights(romfs, [(s[0], s[6][0], s[6][2]) for s in spawns if s[2] != AIR] +
+                          [(h, n[7][0], n[7][2]) for h, n in now.items() if not n[9] and n[1] in (GROUND, GUARD)])
+    for h, n in now.items():
+        if not n[9] and n[1] in (GROUND, GUARD) and water.get(h, -1e9) > n[7][1] - 0.3:
+            n[1] = WATER
     keep = []
     for s in spawns:
         if water.get(s[0], -1e9) > s[6][1] - 0.3:
@@ -195,6 +303,11 @@ def main():
             keep.append(s)
     keep.sort(key=lambda s: (s[0] not in base, s[0]))
     n_base = sum(s[0] in base for s in keep)
+    kept = {s[0] for s in keep}
+    more = sorted((h for h, n in now.items() if h not in kept and not n[5] & N_STAYS), key=lambda h: (now[h][8], h))
+    n_more = sum(not now[h][8] for h in more)
+    assert not set(more) & kept and kept <= set(now) and all(now[h][8] == (h not in base) for h in kept)
+    kind_of = lambda h: (lambda n: n[1] | n[3] << 3 | n[4] << 5 | n[2] << 7 | n[5] | n[0] << 16)(now[h])
 
     # Weapons enemies hold somewhere in the overworld, by class.
     classes = {'Sword': [], 'Lsword': [], 'Spear': [], 'Bow': [], 'Shield': []}
@@ -228,25 +341,31 @@ def main():
          '// GENERATED by datagen/gen_enemy_table.py from the 1.9.0 RomFS. Do not edit by hand.',
          '#include <cstdint>', '',
          'namespace Rando::EnemyTable {', '',
-         '// kind: group | threat << 2 (0 small, 1 medium, 2 big) | kHot | kNoBig | rank << 6 | kArmed',
+         '// Spawn::old: group | threat << 2 (0 small, 1 medium, 2 big) | kHot | kNoBig | rank << 6 | kArmed',
          '//       | species << kSpeciesShift (kSpecies in enemies.hpp) | kShuffleOnly',
          '// kArmed: a Bokoblin, Moblin or Lizalfos whose weapons (or empty hands) the map spells out.',
          'enum : uint16_t { kGround = 0, kGuard = 1, kAir = 2, kGroupMask = 3, kHot = 16, kNoBig = 32, kArmed = 256,',
          '                 kSpeciesShift = 9, kSpeciesMask = 31, kShuffleOnly = 1 << 14 };',
-         f'inline constexpr unsigned kBaseSpawnCount = {n_base}, kSpawnCount = {len(keep)};',
+         '// What a spawn is since 1.2.0 (Spawn::kind). Place: on the ground, on a lookout, in the air, hanging from a ceiling or wall,',
+         '// clinging to a cliff, in water. Size: what fits, anything, nothing huge, nothing big.',
+         'enum : uint32_t { kPlaceMask = 7, kOnGround = 0, kOnLookout, kInAir, kOnFace, kOnCliff, kInWater, kThreatShift = 3, kRankShift = 5, kSizeShift = 7,',
+         f'                  kIsHot = {N_HOT}, kIsNight = {N_NIGHT}, kIsSand = {N_SAND}, kIsArmed = {N_ARMED}, kIsInside = {N_INSIDE}, kStays = {N_STAYS}, kNowSpeciesShift = 16 }};',
+         'enum : uint32_t { kAnySize, kNotHuge, kTight };',
+         f'inline constexpr unsigned kBaseSpawnCount = {n_base}, kOldSpawnCount = {len(keep)};',
+         f'inline constexpr unsigned kNewDlcAt = {len(keep) + n_more}, kSpawnCount = {len(keep) + len(more)};    // from kOldSpawnCount on: only since 1.2.0',
          '// place, region: as in chest_places.hpp. The position is only for the spoiler log.',
-         'struct Spawn { uint32_t hash; uint16_t kind; uint16_t place; uint8_t region; int16_t x, y, z; };',
+         'struct Spawn { uint32_t hash; uint16_t old; uint16_t place; uint8_t region; int16_t x, y, z; uint32_t kind; };',
          '// kShuffleOnly: a Hinox. Kilton counts them, so only the shuffles, which keep them all, may move one.',
          '// Overworld spawns that may become something else, sorted by hash. A shuffle depends on the whole list:',
          '// adding or removing one changes every shuffled world. From kBaseSpawnCount on: those of the DLC,',
          '// sorted on their own.',
          'inline constexpr Spawn kSpawns[kSpawnCount] = {']
-    marks = landmarks(romfs)[2]
-    near = [nearest(marks, s[6][0], s[6][2]) for s in keep]
-    labels = sorted(set(near))
+    near = {h: n[9] or (nearest(marks, n[7][0], n[7][2]), tower.at(n[7][0], n[7][2])) for h, n in now.items()}
+    labels = sorted({near[h][0] for h in list(kept) + more})
+    assert all(n in names_of or n == TRIAL for n in labels)
     index = {n: i for i, n in enumerate(labels)}
-    L += [f'    {{ {h}u, {g | t << 2 | r << 6 | fl}, {index[n]}, {tower.at(p[0], p[2])}, {p[0]:.0f}, {p[1]:.0f}, {p[2]:.0f} }},  // {a[6:]}'
-          for (h, a, g, t, r, fl, p, _u), n in zip(keep, near)]
+    row = lambda h, old: (f'    {{ {h}u, {old}, {index[near[h][0]]}, {near[h][1]}, ' + ', '.join(f'{v:.0f}' for v in now[h][7]) + f', {kind_of(h)} }},  // {now[h][6][6:]}')
+    L += [row(h, g | t << 2 | r << 6 | fl) for h, a, g, t, r, fl, p, _u in keep] + [row(h, 0) for h in more]
     L += ['};', '', f'inline constexpr unsigned kPlaceCount = {len(labels)};',
           '// Labels in StaticMsg/LocationMarker.msbt.', 'inline constexpr const char* kPlaceLabels[kPlaceCount] = {']
     L += [f'    "{n}",' for n in labels]
@@ -266,7 +385,12 @@ def main():
     L += [f'    {{"{n}", {w}}},  // {names[n]}, {pr}' for n, pr, w in drops]
     L += ['};', '', '}  // namespace Rando::EnemyTable', '']
     open(dst, 'w', newline='\n').write('\n'.join(L))
-    print(f'{len(keep)} spawns can change, {sum(why.values())} stay: {dict(why)} -> {dst}')
+    changing = [n for h, n in now.items() if h in kept or h in more]
+    print(f'since 1.2.0: {sum(not n[5] & N_STAYS for n in changing)} spawns can change, {n_more} new ones and {len(more) - n_more} of the DLC; left alone:', dict(left))
+    print('places', dict(Counter(('ground', 'lookout', 'air', 'face', 'cliff', 'water')[n[1]] for n in changing)), 'size', dict(Counter(('any', 'not huge', 'tight')[n[2]] for n in changing)),
+          'hot, night, sand, armed, inside', [sum(bool(n[5] & f) for n in changing) for f in (N_HOT, N_NIGHT, N_SAND, N_ARMED, N_INSIDE)])
+    print('species', dict(Counter((SPECIES + MORE)[n[0]] for n in changing if not n[5] & N_STAYS)))
+    print(f'before: {len(keep)} spawns can change, {sum(why.values())} stay: {dict(why)} -> {dst}')
     print('kinds', dict(Counter((('ground', 'guard', 'air')[s[2]], ('small', 'medium', 'big')[s[3]]) for s in keep)),
           'hot', sum(1 for s in keep if s[5] & HOT))
     print('weapons', {c: (len(w), sum(b for _, b, _ in w)) for c, w in classes.items()}, 'drops', len(drops), 'total weight', sum(d[2] for d in drops))

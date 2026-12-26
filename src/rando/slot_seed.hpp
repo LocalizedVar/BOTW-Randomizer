@@ -10,11 +10,14 @@
 // SaveSystem::getSlotInfoByRecency (0x914dc8 / 0xd4ecc0) says which slot that
 // is: it returns this + 0x40 + slot * 0x308.
 #include <cstdint>
+#include "run_state.hpp"
+#include "text_util.hpp"
+#if SWITCH_BUILD
 #include "../base/game_module.hpp"
 #include "../base/hook.hpp"
 #include "../base/log.hpp"
 #include "../game/addresses.hpp"
-#include "run_state.hpp"
+#endif
 
 namespace Rando::SlotSeed {
 
@@ -49,6 +52,25 @@ inline uint32_t RunIdOf(const uint8_t* file, uint32_t size) {
     return rd.U32();
 }
 
+// The date of a save with its seed, in as many letters as the screen takes: the rest
+// of a longer text isn't shown (seen on 1.0.0, 1.6.0 and 1.9.0). Left out first: the word
+// "Seed", then the time of day, then the date.
+inline constexpr unsigned kDateLetters = 30;
+inline Str<96> Line(const char* date, unsigned n, const char* seed, unsigned most = kDateLetters) {
+    Str<96> t;
+    for (unsigned way = 0; way < 4; ++way) {
+        unsigned keep = way < 2 ? n : 0;
+        if (way == 2) while (keep < n && date[keep] != ' ') ++keep;
+        t.Clear();
+        for (unsigned i = 0; i < keep; ++i) t.Ch(date[i]);
+        if (keep) t.Add("  ");
+        if (!way) t.Add("Seed ");
+        t.Add(seed);
+        if (t.n <= most) break;
+    }
+    return t;
+}
+
 #if SWITCH_BUILD
 
 namespace impl {
@@ -60,10 +82,19 @@ inline base::Hook<uintptr_t(uintptr_t saves, uint32_t rank, bool c)> SlotInfoHoo
 inline uintptr_t OnSlotInfo(uintptr_t saves, uint32_t rank, bool c) {
     const uintptr_t r = SlotInfoHook.original(saves, rank, c);
     if (g_InSlot) {
-        const uintptr_t off = r - saves - 0x40;     // wraps for the game's "no such slot"
-        g_Slot = off % 0x308 == 0 && off / 0x308 < kSlots ? static_cast<int>(off / 0x308) : -1;
+        const uintptr_t off = r - saves - game::in->saves.slots;     // wraps for the game's "no such slot"
+        const uint32_t size = game::in->saves.slotSize;
+        g_Slot = off % size == 0 && off / size < kSlots ? static_cast<int>(off / size) : -1;
     }
     return r;
+}
+
+// Version 1.6.0: the function says which slot it is, and the one for the buttons does them all.
+inline base::Hook<int(uintptr_t saves, uint32_t rank)> SlotNumberHook;
+inline int OnSlotNumber(uintptr_t saves, uint32_t rank) {
+    const int slot = SlotNumberHook.original(saves, rank);
+    if (g_InSlot) g_Slot = slot >= 0 && slot < static_cast<int>(kSlots) ? slot : -1;
+    return slot;
 }
 
 struct TextBuffer { uintptr_t vtable; char* s; int32_t cap; };   // sead::BufferedSafeString
@@ -72,10 +103,10 @@ inline base::Hook<void(void* time, TextBuffer* out)> FormatDateHook;
 inline void OnFormatDate(void* time, TextBuffer* out) {
     FormatDateHook.original(time, out);
     if (!g_InSlot || g_Slot < 0 || !out || !out->s || !g_Seed[g_Slot].n) return;
-    Str<48> t; t.Add("  Seed ").Add(g_Seed[g_Slot].s);
     int n = 0;
     while (n < out->cap && out->s[n]) ++n;
-    for (unsigned i = 0; i < t.n && n + 1 < out->cap; ++i) out->s[n++] = t.s[i];
+    const Str<96> t = Line(out->s, static_cast<unsigned>(n), g_Seed[g_Slot].s);
+    for (n = 0; n < static_cast<int>(t.n) && n + 1 < out->cap; ++n) out->s[n] = t.s[n];
     if (n < out->cap) out->s[n] = '\0';
     static unsigned s_Logged = 0;
     if (s_Logged < 12) { ++s_Logged; base::Log("Saves: slot %d shows '%s'", g_Slot, out->s); }
@@ -94,10 +125,11 @@ inline void OnSlotButton(void* screen, uint32_t row) { InSlot([](void* s, uint32
 }  // namespace impl
 
 inline void Init() {
-    impl::SlotInfoHook.Set(game::SaveSystem_getSlotInfoByRecency, impl::OnSlotInfo);
-    impl::FormatDateHook.Set(game::formatDate, impl::OnFormatDate);
-    impl::SlotPanesHook.Set(game::ScreenSystemWindow01_setSaveSlotInfoPanes, impl::OnSlotPanes);
-    impl::SlotButtonHook.Set(game::ScreenSystemWindow01_setSaveSlotButtonInfoPanes, impl::OnSlotButton);
+    if (game::running->content == game::Content::k160) impl::SlotNumberHook.Set(game::at->SaveSystem_getSlotInfoByRecency, impl::OnSlotNumber);
+    else impl::SlotInfoHook.Set(game::at->SaveSystem_getSlotInfoByRecency, impl::OnSlotInfo);
+    impl::FormatDateHook.Set(game::at->formatDate, impl::OnFormatDate);
+    impl::SlotPanesHook.Set(game::at->ScreenSystemWindow01_setSaveSlotInfoPanes, impl::OnSlotPanes);
+    impl::SlotButtonHook.Set(game::at->ScreenSystemWindow01_setSaveSlotButtonInfoPanes, impl::OnSlotButton);
 }
 
 #else

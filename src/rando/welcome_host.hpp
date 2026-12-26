@@ -110,16 +110,9 @@ inline void OnFlowUnload(uintptr_t file) {
 enum Stage : uint8_t { kNothing, kAsleep, kAwake, kTalking };
 inline volatile uint8_t g_Stage = kNothing;
 
-inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::var_EventMgr); return Plausible(m) ? m : 0; }
+inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::at->var_EventMgr); return Plausible(m) ? m : 0; }
 
-inline bool Start(uintptr_t mgr) {
-    alignas(16) uint8_t meta[0x200] = {};
-    base::Call<void(void*)>(game::EventMetadata_construct)(meta);
-    base::Call<void(void*, const char*, const char*, const char*)>(game::EventMetadata_setNames)(meta, kFlow, kFlow, "");
-    const bool ok = base::Call<bool(uintptr_t, void*, void*, void*)>(game::EventMgr_start)(mgr, meta, nullptr, nullptr);
-    base::Call<void(void*)>(game::EventMetadata_destruct)(meta);
-    return ok;
-}
+inline bool Start(uintptr_t mgr) { return GameCalls::StartEvent(mgr, kFlow); }
 inline void Remember() {
     const Str<160> text = FileText(BUILD_ID);
     base::MakeFolder(kFolder);
@@ -189,7 +182,7 @@ inline void OnNewRun() {
 // A save is loaded: whoever plays on has been awake for long.
 inline void OnLoad() {
     { Events::impl::Lock lock; impl::PutBack(); }
-#if SELF_TEST == 2
+#if SELF_TEST == 2 && !defined(NO_GREETING)
     impl::g_Stage = impl::kAsleep;             // to be tried without the way through a new game
 #else
     impl::g_Stage = impl::kNothing;

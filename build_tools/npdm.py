@@ -1,18 +1,20 @@
 """Makes main.npdm, the file that says what the program may do. Format: switchbrew.org, "NPDM".
 
-Ours replaces the game's, so it grants what the game 1.9.0 needs (values read from the
-game's own file) and on top the two system calls that map a process's memory a second time.
+Ours replaces the game's, so it grants what the game needs (values read from the files of 1.9.0;
+apm:p and tspm are 1.0.0's) and on top the two system calls that map a process's memory a second time.
 """
 import struct
 
 NAME = b'BOTW Randomizer'                 # 15 characters fit
 TITLE = 0x01007EF00011E000
-META_FLAGS = 0x27                         # 64 bit, 39-bit addresses, bit 5: no device address space merge
+# 64 bit, 36-bit addresses, bit 5: no device address space merge. The game's own has 39-bit addresses from
+# 1.6.0 on; 1.0.0's loader looks for modules below 0x80000000 only, and all versions run with 36.
+META_FLAGS = 0x23
 THREAD_PRIORITY, CORE, STACK = 44, 0, 0x100000
 FILE_ACCESS = 0x4000000000000000          # includes the SD card through nn::fs::MountSdCardForDebug
-SERVICES = '''acc:u0 aoc:u apm appletOE audin:u audout:u audren:u banana bcat:u bsd:u bsdcfg caps:su caps:u csrng ectx:aw
+SERVICES = '''acc:u0 aoc:u apm apm:p appletOE audin:u audout:u audren:u banana bcat:u bsd:u bsdcfg caps:su caps:u csrng ectx:aw
 friend:u fsp-srv hid htc htc:tenv htcs hwopus irs ldn:u ldr:ro lm mii:u mm:u mnpp:app nfc:mf:u nfc:user nfp:user ngc:u ngct:u
-nifm:u nim:eca notif:a nsd:u ntc nvdrv pcm pctl pl:u prepo:u set sfdnsres ssl time:u vi:u'''.split()
+nifm:u nim:eca notif:a nsd:u ntc nvdrv pcm pctl pl:u prepo:u set sfdnsres ssl time:u tspm vi:u'''.split()
 GAME_SYSTEM_CALLS = [*range(0x01, 0x2A), 0x2C, 0x2D, 0x2F, *range(0x32, 0x37), 0x5F]
 OUR_SYSTEM_CALLS = (0x74, 0x75)           # map and unmap process memory: hooks
 

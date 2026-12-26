@@ -67,7 +67,7 @@ inline void OnUnload(uintptr_t file) {
 inline void Init() {
     Events::impl::g_OnLoad[2] = impl::OnLoad;
     Events::impl::g_OnUnload[2] = impl::OnUnload;
-    impl::PullHook.Set(game::PlayerPullSword_calc, impl::OnPull);
+    impl::PullHook.Set(game::at->PlayerPullSword_calc, impl::OnPull);
 }
 
 #else

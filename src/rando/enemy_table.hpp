@@ -4,2806 +4,4190 @@
 
 namespace Rando::EnemyTable {
 
-// kind: group | threat << 2 (0 small, 1 medium, 2 big) | kHot | kNoBig | rank << 6 | kArmed
+// Spawn::old: group | threat << 2 (0 small, 1 medium, 2 big) | kHot | kNoBig | rank << 6 | kArmed
 //       | species << kSpeciesShift (kSpecies in enemies.hpp) | kShuffleOnly
 // kArmed: a Bokoblin, Moblin or Lizalfos whose weapons (or empty hands) the map spells out.
 enum : uint16_t { kGround = 0, kGuard = 1, kAir = 2, kGroupMask = 3, kHot = 16, kNoBig = 32, kArmed = 256,
                  kSpeciesShift = 9, kSpeciesMask = 31, kShuffleOnly = 1 << 14 };
-inline constexpr unsigned kBaseSpawnCount = 2635, kSpawnCount = 2784;
+// What a spawn is since 1.2.0 (Spawn::kind). Place: on the ground, on a lookout, in the air, hanging from a ceiling or wall,
+// clinging to a cliff, in water. Size: what fits, anything, nothing huge, nothing big.
+enum : uint32_t { kPlaceMask = 7, kOnGround = 0, kOnLookout, kInAir, kOnFace, kOnCliff, kInWater, kThreatShift = 3, kRankShift = 5, kSizeShift = 7,
+                  kIsHot = 512, kIsNight = 1024, kIsSand = 2048, kIsArmed = 4096, kIsInside = 8192, kStays = 16384, kNowSpeciesShift = 16 };
+enum : uint32_t { kAnySize, kNotHuge, kTight };
+inline constexpr unsigned kBaseSpawnCount = 2635, kOldSpawnCount = 2784;
+inline constexpr unsigned kNewDlcAt = 3842, kSpawnCount = 4162;    // from kOldSpawnCount on: only since 1.2.0
 // place, region: as in chest_places.hpp. The position is only for the spoiler log.
-struct Spawn { uint32_t hash; uint16_t kind; uint16_t place; uint8_t region; int16_t x, y, z; };
+struct Spawn { uint32_t hash; uint16_t old; uint16_t place; uint8_t region; int16_t x, y, z; uint32_t kind; };
 // kShuffleOnly: a Hinox. Kilton counts them, so only the shuffles, which keep them all, may move one.
 // Overworld spawns that may become something else, sorted by hash. A shuffle depends on the whole list:
 // adding or removing one changes every shuffled world. From kBaseSpawnCount on: those of the DLC,
 // sorted on their own.
 inline constexpr Spawn kSpawns[kSpawnCount] = {
-    { 155063u, 1028, 10, 11, 1487, 117, 139 },  // Lizalfos_Junior
-    { 412873u, 900, 106, 0, -2617, 442, -1924 },  // Moriblin_Senior
-    { 7007387u, 1317, 47, 11, 1279, 139, 686 },  // Lizalfos_Guard_Junior
-    { 31741041u, 36, 12, 6, -1211, 188, 1647 },  // Bokoblin_Junior
-    { 32123431u, 7248, 42, 9, 1528, 505, -3338 },  // Chuchu_Fire_Middle
-    { 33672954u, 1284, 38, 11, 1538, 120, -367 },  // Lizalfos_Junior
-    { 33688736u, 772, 229, 12, 2676, 222, 2379 },  // Moriblin_Junior
-    { 36393683u, 8768, 135, 5, -312, 120, 1441 },  // Octarock_Forest
-    { 37816451u, 10304, 81, 5, -987, 115, -568 },  // Golem_Little
-    { 40529870u, 1860, 104, 10, 3405, 128, -3223 },  // Lizalfos_Fire
-    { 40912747u, 1348, 68, 3, -3495, 146, 2760 },  // Lizalfos_Middle
-    { 44135244u, 1412, 166, 3, -3580, 127, 2550 },  // Lizalfos_Senior
-    { 48063290u, 36, 25, 6, -893, 179, 2215 },  // Bokoblin_Junior
-    { 48957650u, 324, 44, 3, -2196, 174, 1735 },  // Bokoblin_Middle
-    { 49008408u, 836, 85, 14, -2899, 206, 141 },  // Moriblin_Middle
-    { 50843965u, 8768, 135, 5, -205, 133, 1342 },  // Octarock_Forest
-    { 55249506u, 293, 144, 7, 502, 121, 1265 },  // Bokoblin_Guard_Junior
-    { 56636238u, 11328, 148, 0, -3298, 491, -2395 },  // Golem_Little_Ice
-    { 57543256u, 68, 135, 5, -113, 127, 1171 },  // Bokoblin_Middle
-    { 60314273u, 10816, 130, 9, 2428, 379, -3775 },  // Golem_Little_Fire
-    { 61476265u, 388, 12, 5, -1190, 168, 1296 },  // Bokoblin_Senior
-    { 63194249u, 7680, 91, 2, -4567, 619, 724 },  // Chuchu_Ice_Junior
-    { 63255521u, 1348, 218, 1, -3480, 312, -1052 },  // Lizalfos_Middle
-    { 66161362u, 1412, 231, 14, -1655, 257, -848 },  // Lizalfos_Senior
-    { 67254538u, 7168, 19, 9, 2665, 347, -1870 },  // Chuchu_Fire_Junior
-    { 69301786u, 7680, 201, 2, -4491, 614, 710 },  // Chuchu_Ice_Junior
-    { 71313383u, 357, 91, 2, -4763, 620, 1338 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 72224583u, 388, 97, 3, -4508, 148, 3113 },  // Bokoblin_Senior
-    { 77426438u, 68, 3, 10, 3335, 520, -1482 },  // Bokoblin_Middle
-    { 78639580u, 293, 43, 5, 592, 192, 566 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 80692187u, 260, 68, 3, -3667, 149, 2683 },  // Bokoblin_Junior
-    { 82403539u, 132, 24, 1, -3545, 252, -1496 },  // Bokoblin_Senior
-    { 84385002u, 132, 188, 9, 1538, 203, -3690 },  // Bokoblin_Senior
-    { 86620264u, 5704, 56, 2, -3062, 688, 1068 },  // Lynel_Middle
-    { 89924997u, 900, 220, 3, -2437, 407, 2197 },  // Moriblin_Senior
-    { 90345466u, 1348, 78, 9, 2112, 101, -612 },  // Lizalfos_Middle
-    { 91305348u, 357, 139, 3, -4879, 151, 3526 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 91488073u, 1444, 162, 5, -170, 181, -1119 },  // Lizalfos_Senior
-    { 95161572u, 11842, 109, 4, 244, 284, -2992 },  // Keese_AllDay
-    { 96332747u, 9280, 188, 9, 1612, 397, -3450 },  // Octarock_Stone
-    { 99415611u, 11842, 49, 3, -3667, 444, 1376 },  // Keese_AllDay
-    { 100612012u, 1412, 191, 10, 3566, 235, -2790 },  // Lizalfos_Senior
-    { 101922076u, 1348, 96, 3, -4193, 139, 3091 },  // Lizalfos_Middle
-    { 102668443u, 3220, 39, 9, 1897, 490, -1985 },  // Moriblin_Senior_Volcano
-    { 104442477u, 7232, 191, 9, 3237, 405, -2861 },  // Chuchu_Fire_Middle
-    { 104486458u, 11328, 91, 2, -4415, 621, 826 },  // Golem_Little_Ice
-    { 107840627u, 293, 145, 12, 2503, 122, 1811 },  // Bokoblin_Guard_Junior
-    { 108218263u, 6656, 229, 12, 2936, 163, 1744 },  // Chuchu_Junior
-    { 109283973u, 260, 168, 5, 186, 115, 1522 },  // Bokoblin_Junior
-    { 111223489u, 9792, 91, 2, -4462, 565, 1370 },  // Octarock_Snow
-    { 111590953u, 9280, 219, 2, -3797, 327, 1840 },  // Octarock_Stone
-    { 111610835u, 8192, 178, 10, 4595, 195, -3667 },  // Chuchu_Electric_Junior
-    { 118082339u, 388, 68, 3, -3756, 138, 2616 },  // Bokoblin_Senior
-    { 118954450u, 293, 229, 12, 2803, 219, 2277 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 119465492u, 1284, 111, 13, 2415, 322, 2890 },  // Lizalfos_Junior
-    { 121564161u, 388, 233, 1, -3651, 233, -764 },  // Bokoblin_Senior
-    { 123317298u, 1348, 97, 3, -4635, 140, 3127 },  // Lizalfos_Middle
-    { 126518171u, 1348, 203, 1, -3811, 331, -381 },  // Lizalfos_Middle
-    { 129667315u, 1860, 188, 9, 1444, 343, -3490 },  // Lizalfos_Fire
-    { 131050949u, 324, 133, 8, -359, 126, 3553 },  // Bokoblin_Middle
-    { 132089712u, 4, 229, 12, 2795, 207, 2225 },  // Bokoblin_Junior
-    { 135849728u, 7168, 191, 10, 3305, 347, -2752 },  // Chuchu_Fire_Junior
-    { 150326810u, 8768, 66, 14, -2448, 305, 692 },  // Octarock_Forest
-    { 159162998u, 8768, 176, 14, -2079, 207, -1012 },  // Octarock_Forest
-    { 159494551u, 11360, 151, 5, -374, 119, -763 },  // Golem_Little_Ice
-    { 159909367u, 293, 145, 7, 2059, 127, 1769 },  // Bokoblin_Guard_Junior
-    { 160070374u, 900, 84, 10, 4344, 398, -865 },  // Moriblin_Senior
-    { 160198103u, 11874, 155, 5, -525, 127, -886 },  // Keese_AllDay
-    { 160751214u, 10304, 65, 9, 1429, 269, -1252 },  // Golem_Little
-    { 161193723u, 1317, 136, 3, -4176, 148, 3049 },  // Lizalfos_Guard_Junior
-    { 162713229u, 8768, 143, 8, 979, 131, 3352 },  // Octarock_Forest
-    { 165507875u, 900, 12, 5, -1100, 200, 1268 },  // Moriblin_Senior
-    { 167828043u, 1317, 16, 1, -4369, 221, -1939 },  // Lizalfos_Guard_Junior
-    { 171210282u, 260, 145, 7, 2171, 119, 2029 },  // Bokoblin_Junior
-    { 173740639u, 260, 168, 7, 289, 115, 1661 },  // Bokoblin_Junior
-    { 176202752u, 8768, 196, 8, 819, 135, 3258 },  // Octarock_Forest
-    { 177227833u, 8192, 131, 14, -2655, 301, -1059 },  // Chuchu_Electric_Junior
-    { 178649063u, 836, 5, 10, 4228, 337, -3176 },  // Moriblin_Middle
-    { 180143677u, 11328, 102, 2, -3512, 683, 1013 },  // Golem_Little_Ice
-    { 181612398u, 1348, 65, 4, 1190, 182, -1263 },  // Lizalfos_Middle
-    { 183915297u, 7168, 226, 9, 2117, 293, -1327 },  // Chuchu_Fire_Junior
-    { 185019670u, 293, 146, 12, 4082, 112, 2373 },  // Bokoblin_Guard_Junior
-    { 186404819u, 1412, 33, 0, -2235, 445, -3026 },  // Lizalfos_Senior
-    { 188550499u, 8192, 220, 3, -2512, 319, 2242 },  // Chuchu_Electric_Junior
-    { 189834586u, 7168, 188, 9, 1548, 398, -3441 },  // Chuchu_Fire_Junior
-    { 191916109u, 1412, 63, 0, -2190, 358, -2646 },  // Lizalfos_Senior
-    { 192088109u, 772, 237, 5, -1623, 140, 1492 },  // Moriblin_Junior
-    { 192559341u, 2884, 238, 8, 826, 137, 2737 },  // Lizalfos_Electric
-    { 196362379u, 324, 229, 12, 2787, 229, 2399 },  // Bokoblin_Middle
-    { 196713556u, 8768, 176, 14, -2174, 208, -1108 },  // Octarock_Forest
-    { 196781734u, 836, 228, 11, 2176, 141, -155 },  // Moriblin_Middle
-    { 198804540u, 293, 38, 11, 1397, 121, -523 },  // Bokoblin_Guard_Junior
-    { 200205161u, 8192, 61, 13, 1618, 197, 3785 },  // Chuchu_Electric_Junior
-    { 202618881u, 7712, 73, 6, -1208, 250, 2081 },  // Chuchu_Ice_Junior
-    { 209009649u, 4676, 102, 2, -4000, 616, 1176 },  // Wizzrobe_Ice
-    { 209694102u, 293, 44, 3, -2142, 258, 1836 },  // Bokoblin_Guard_Junior
-    { 211268704u, 8256, 18, 3, -1611, 116, 2481 },  // Chuchu_Electric_Middle
-    { 211559169u, 324, 238, 8, 894, 159, 2968 },  // Bokoblin_Middle
-    { 211876828u, 11842, 109, 4, 237, 284, -2998 },  // Keese_AllDay
-    { 212274056u, 1892, 158, 5, -424, 127, -1077 },  // Lizalfos_Fire
-    { 213147214u, 1284, 99, 13, 2376, 107, 3931 },  // Lizalfos_Junior
-    { 214219304u, 7168, 19, 9, 2710, 342, -1842 },  // Chuchu_Fire_Junior
-    { 215581842u, 324, 229, 12, 2895, 120, 2043 },  // Bokoblin_Middle
-    { 217659729u, 324, 166, 3, -3639, 144, 2454 },  // Bokoblin_Middle
-    { 218572864u, 6720, 103, 11, 2836, 481, -604 },  // Chuchu_Middle
-    { 218991381u, 68, 229, 12, 2807, 208, 2258 },  // Bokoblin_Middle
-    { 219076688u, 324, 102, 2, -3536, 380, 572 },  // Bokoblin_Middle
-    { 221144016u, 1876, 40, 9, 1636, 513, -2719 },  // Lizalfos_Fire
-    { 223282845u, 324, 137, 3, -1678, 123, 2200 },  // Bokoblin_Middle
-    { 224074490u, 68, 18, 3, -1966, 106, 2262 },  // Bokoblin_Middle
-    { 225233466u, 1876, 72, 9, 2028, 582, -2589 },  // Lizalfos_Fire
-    { 226000588u, 7168, 19, 9, 2644, 352, -1876 },  // Chuchu_Fire_Junior
-    { 226047354u, 324, 52, 12, 3087, 165, 2157 },  // Bokoblin_Middle
-    { 228712591u, 1348, 45, 10, 2824, 234, -1268 },  // Lizalfos_Middle
-    { 231871219u, 1284, 61, 13, 1706, 252, 3726 },  // Lizalfos_Junior
-    { 232359866u, 12866, 56, 2, -2683, 652, 1518 },  // Keese_Ice_AllDay
-    { 232962450u, 5640, 69, 13, 1619, 367, 2929 },  // Lynel_Junior
-    { 235215622u, 7680, 86, 5, 761, 181, -751 },  // Chuchu_Ice_Junior
-    { 236961388u, 772, 120, 5, 42, 124, 1423 },  // Moriblin_Junior
-    { 236982467u, 932, 153, 5, -100, 210, -871 },  // Moriblin_Senior
-    { 237760997u, 5768, 12, 5, -1146, 152, 1276 },  // Lynel_Senior
-    { 238388640u, 6656, 101, 4, -269, 248, -2208 },  // Chuchu_Junior
-    { 238837886u, 11328, 201, 2, -4352, 714, 702 },  // Golem_Little_Ice
-    { 239361284u, 7232, 226, 9, 2145, 358, -1511 },  // Chuchu_Fire_Middle
-    { 239823894u, 11328, 106, 0, -2635, 469, -2074 },  // Golem_Little_Ice
-    { 241160302u, 357, 114, 0, -1287, 509, -3148 },  // Bokoblin_Guard_Middle
-    { 241518569u, 7168, 94, 9, 2321, 455, -3503 },  // Chuchu_Fire_Junior
-    { 241891525u, 324, 43, 5, 599, 175, 589 },  // Bokoblin_Middle
-    { 242791513u, 7168, 226, 9, 2151, 344, -1475 },  // Chuchu_Fire_Junior
-    { 247283217u, 1092, 31, 11, 3337, 118, 477 },  // Lizalfos_Middle
-    { 248077260u, 388, 139, 3, -4867, 145, 3545 },  // Bokoblin_Senior
-    { 249470919u, 1876, 42, 9, 1621, 513, -3281 },  // Lizalfos_Fire
-    { 251481765u, 1284, 79, 8, 644, 112, 3031 },  // Lizalfos_Junior
-    { 252691552u, 7168, 86, 5, 953, 187, -598 },  // Chuchu_Fire_Junior
-    { 253689331u, 7168, 130, 9, 2351, 413, -3594 },  // Chuchu_Fire_Junior
-    { 253854310u, 7168, 42, 9, 1415, 479, -3395 },  // Chuchu_Fire_Junior
-    { 253979430u, 900, 209, 0, -2345, 392, -1900 },  // Moriblin_Senior
-    { 255331369u, 7248, 42, 9, 1524, 506, -3246 },  // Chuchu_Fire_Middle
-    { 258668576u, 8768, 86, 5, 569, 144, -949 },  // Octarock_Forest
-    { 260375696u, 8192, 140, 3, -2600, 280, 2265 },  // Chuchu_Electric_Junior
-    { 262021965u, 357, 195, 0, -1302, 506, -3353 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 262330296u, 1348, 64, 1, -2971, 317, -1693 },  // Lizalfos_Middle
-    { 263628665u, 10304, 212, 5, 1022, 161, -705 },  // Golem_Little
-    { 265035073u, 1348, 113, 11, 3960, 143, 401 },  // Lizalfos_Middle
-    { 267602085u, 7232, 226, 9, 2174, 327, -1483 },  // Chuchu_Fire_Middle
-    { 273212448u, 1348, 203, 1, -3812, 344, -370 },  // Lizalfos_Middle
-    { 273617847u, 1348, 106, 0, -3030, 219, -2350 },  // Lizalfos_Middle
-    { 274706856u, 260, 52, 12, 3129, 158, 2208 },  // Bokoblin_Junior
-    { 274897826u, 11328, 106, 0, -2877, 498, -2309 },  // Golem_Little_Ice
-    { 277007734u, 260, 51, 5, -799, 131, 1349 },  // Bokoblin_Junior
-    { 277868335u, 10816, 65, 9, 1371, 419, -1565 },  // Golem_Little_Fire
-    { 278887622u, 1348, 97, 3, -4562, 140, 3195 },  // Lizalfos_Middle
-    { 282854643u, 11328, 56, 2, -2769, 664, 1296 },  // Golem_Little_Ice
-    { 285993100u, 1348, 61, 13, 1651, 109, 3925 },  // Lizalfos_Middle
-    { 289523826u, 1156, 56, 2, -3109, 546, 1323 },  // Lizalfos_Senior
-    { 290332106u, 324, 190, 7, -346, 125, 1582 },  // Bokoblin_Middle
-    { 293284437u, 580, 216, 14, -1205, 116, -176 },  // Moriblin_Middle
-    { 298345565u, 324, 228, 11, 2206, 180, -124 },  // Bokoblin_Middle
-    { 298823816u, 4, 112, 7, 744, 220, 2221 },  // Bokoblin_Junior
-    { 299681209u, 1284, 61, 13, 1666, 269, 3702 },  // Lizalfos_Junior
-    { 301199816u, 8192, 220, 3, -2490, 339, 2355 },  // Chuchu_Electric_Junior
-    { 301505455u, 324, 4, 10, 3179, 396, -1508 },  // Bokoblin_Middle
-    { 301819567u, 260, 229, 12, 2823, 147, 1839 },  // Bokoblin_Junior
-    { 305749401u, 7680, 62, 0, -4069, 93, -2521 },  // Chuchu_Ice_Junior
-    { 305883818u, 7168, 11, 13, 4534, 112, 3464 },  // Chuchu_Fire_Junior
-    { 307156074u, 10304, 109, 4, 822, 308, -3304 },  // Golem_Little
-    { 307343106u, 7168, 188, 9, 1613, 397, -3441 },  // Chuchu_Fire_Junior
-    { 310454977u, 1876, 142, 9, 1495, 430, -2100 },  // Lizalfos_Fire
-    { 314086047u, 7168, 226, 9, 2130, 272, -1310 },  // Chuchu_Fire_Junior
-    { 315072520u, 1604, 166, 3, -3727, 139, 2551 },  // Lizalfos_Fire
-    { 317134149u, 1284, 99, 13, 2375, 106, 3938 },  // Lizalfos_Junior
-    { 318255316u, 388, 206, 14, -2828, 350, -703 },  // Bokoblin_Senior
-    { 322128821u, 260, 57, 7, 1501, 115, 1949 },  // Bokoblin_Junior
-    { 322985871u, 1412, 148, 0, -3422, 371, -2382 },  // Lizalfos_Senior
-    { 323241358u, 292, 214, 6, -811, 221, 1958 },  // Bokoblin_Junior
-    { 323278622u, 1028, 230, 13, 1361, 256, 3227 },  // Lizalfos_Junior
-    { 324159621u, 7712, 73, 6, -1277, 250, 1838 },  // Chuchu_Ice_Junior
-    { 326958040u, 10304, 166, 2, -3800, 246, 2138 },  // Golem_Little
-    { 327849573u, 8768, 104, 10, 3329, 168, -3047 },  // Octarock_Forest
-    { 328185575u, 260, 224, 7, 871, 118, 1680 },  // Bokoblin_Junior
-    { 328804142u, 900, 96, 3, -4195, 139, 3083 },  // Moriblin_Senior
-    { 328847149u, 293, 38, 9, 1820, 216, -734 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 329409903u, 5768, 70, 0, -1690, 341, -3557 },  // Lynel_Senior
-    { 331166831u, 8768, 143, 8, 886, 133, 3358 },  // Octarock_Forest
-    { 333487850u, 1317, 203, 1, -3824, 335, -386 },  // Lizalfos_Guard_Junior
-    { 334353976u, 4, 224, 7, 959, 143, 1650 },  // Bokoblin_Junior
-    { 335083066u, 260, 166, 3, -3817, 144, 2306 },  // Bokoblin_Junior
-    { 337345172u, 1412, 65, 4, 1252, 202, -1256 },  // Lizalfos_Senior
-    { 338012109u, 132, 218, 1, -3508, 306, -1061 },  // Bokoblin_Senior
-    { 339089672u, 516, 229, 12, 2711, 176, 1971 },  // Moriblin_Junior
-    { 342419687u, 388, 219, 2, -3606, 215, 1835 },  // Bokoblin_Senior
-    { 345383439u, 836, 140, 3, -2593, 283, 2251 },  // Moriblin_Middle
-    { 346741434u, 5188, 69, 13, 1845, 240, 3120 },  // Wizzrobe_Electric
-    { 352843100u, 7680, 102, 2, -3655, 717, 886 },  // Chuchu_Ice_Junior
-    { 353294566u, 1348, 119, 3, -2600, 105, 3260 },  // Lizalfos_Middle
-    { 353716716u, 10304, 200, 5, 828, 124, -1062 },  // Golem_Little
-    { 355969194u, 836, 184, 11, 3569, 529, -806 },  // Moriblin_Middle
-    { 356173544u, 1092, 78, 11, 2198, 120, -238 },  // Lizalfos_Middle
-    { 358002355u, 7168, 11, 13, 4449, 118, 3707 },  // Chuchu_Fire_Junior
-    { 360875766u, 10304, 207, 1, -3872, 205, -998 },  // Golem_Little
-    { 368255114u, 1381, 115, 0, -713, 345, -3535 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 371124352u, 68, 204, 11, 2315, 168, -188 },  // Bokoblin_Middle
-    { 371671997u, 324, 126, 13, 2074, 113, 3903 },  // Bokoblin_Middle
-    { 371984587u, 7168, 130, 9, 2329, 417, -3599 },  // Chuchu_Fire_Junior
-    { 372186287u, 1412, 105, 3, -1741, 221, 3212 },  // Lizalfos_Senior
-    { 374760175u, 68, 44, 3, -2059, 209, 1740 },  // Bokoblin_Middle
-    { 376607542u, 7744, 236, 12, 4066, 518, 1317 },  // Chuchu_Ice_Middle
-    { 377547942u, 1028, 38, 11, 1669, 116, -292 },  // Lizalfos_Junior
-    { 378046435u, 772, 223, 7, -435, 124, 1621 },  // Moriblin_Junior
-    { 378794469u, 8768, 74, 11, 4656, 260, -1198 },  // Octarock_Forest
-    { 382378032u, 388, 198, 12, 2850, 210, 1116 },  // Bokoblin_Senior
-    { 383402107u, 324, 225, 8, -181, 175, 3010 },  // Bokoblin_Middle
-    { 387639707u, 293, 135, 5, -275, 132, 1238 },  // Bokoblin_Guard_Junior
-    { 389726128u, 7184, 39, 9, 2017, 558, -2180 },  // Chuchu_Fire_Junior
-    { 389756872u, 2372, 33, 0, -2206, 389, -2741 },  // Lizalfos_Ice
-    { 394593651u, 1412, 148, 1, -3520, 310, -2388 },  // Lizalfos_Senior
-    { 398151326u, 900, 117, 0, -3698, 349, -3834 },  // Moriblin_Senior
-    { 399543717u, 1284, 225, 8, -22, 170, 2872 },  // Lizalfos_Junior
-    { 401250753u, 388, 195, 0, -1275, 488, -3333 },  // Bokoblin_Senior
-    { 402035949u, 11328, 62, 0, -4430, 215, -2229 },  // Golem_Little_Ice
-    { 402377215u, 1348, 84, 10, 4351, 378, -628 },  // Lizalfos_Middle
-    { 405430044u, 1348, 97, 3, -4496, 142, 3082 },  // Lizalfos_Middle
-    { 407168222u, 324, 219, 2, -3780, 326, 1850 },  // Bokoblin_Middle
-    { 408190251u, 10304, 212, 5, 1014, 179, -653 },  // Golem_Little
-    { 408882126u, 8768, 196, 8, 825, 143, 3314 },  // Octarock_Forest
-    { 408989699u, 1348, 64, 1, -2962, 303, -1699 },  // Lizalfos_Middle
-    { 410228374u, 324, 220, 3, -2434, 407, 2190 },  // Bokoblin_Middle
-    { 410255045u, 11328, 91, 2, -4420, 620, 819 },  // Golem_Little_Ice
-    { 410988243u, 4740, 209, 0, -2486, 384, -1813 },  // Wizzrobe_Ice_Senior
-    { 411701014u, 6656, 21, 14, -1398, 198, -357 },  // Chuchu_Junior
-    { 412761148u, 1909, 40, 9, 1709, 526, -2731 },  // Lizalfos_Fire_Guard_Ambush
-    { 415569071u, 324, 137, 3, -1661, 130, 2198 },  // Bokoblin_Middle
-    { 416895860u, 3844, 98, 4, 97, 282, -1824 },  // Bokoblin_Bone_Junior_AllDay
-    { 417101529u, 6656, 224, 7, 894, 141, 1969 },  // Chuchu_Junior
-    { 420427774u, 4, 145, 12, 2525, 117, 1827 },  // Bokoblin_Junior
-    { 420780146u, 2884, 238, 8, 916, 134, 3038 },  // Lizalfos_Electric
-    { 421096694u, 1284, 47, 11, 1619, 116, 476 },  // Lizalfos_Junior
-    { 422758731u, 292, 51, 6, -804, 184, 1719 },  // Bokoblin_Junior
-    { 424589667u, 10304, 42, 4, 1141, 389, -3371 },  // Golem_Little
-    { 425872362u, 7168, 226, 9, 2086, 353, -1385 },  // Chuchu_Fire_Junior
-    { 428039658u, 324, 38, 9, 1792, 205, -737 },  // Bokoblin_Middle
-    { 429548850u, 388, 33, 0, -2674, 346, -3355 },  // Bokoblin_Senior
-    { 430166592u, 68, 59, 7, 1344, 303, 1552 },  // Bokoblin_Middle
-    { 430307885u, 324, 6, 5, -1102, 169, 466 },  // Bokoblin_Middle
-    { 431616705u, 10304, 166, 2, -3800, 245, 2145 },  // Golem_Little
-    { 438554606u, 5704, 113, 11, 4479, 155, 789 },  // Lynel_Middle
-    { 439849452u, 1028, 32, 7, 1309, 115, 1904 },  // Lizalfos_Junior
-    { 439909900u, 4, 100, 13, 4650, 163, 3735 },  // Bokoblin_Junior
-    { 440992068u, 3588, 109, 4, 469, 280, -3074 },  // Bokoblin_Bone_Junior_AllDay
-    { 442162840u, 388, 218, 1, -3772, 240, -815 },  // Bokoblin_Senior
-    { 442349961u, 11328, 148, 0, -3295, 490, -2402 },  // Golem_Little_Ice
-    { 442816501u, 68, 88, 13, 3700, 107, 3809 },  // Bokoblin_Middle
-    { 449372901u, 357, 218, 1, -3632, 295, -868 },  // Bokoblin_Guard_Middle
-    { 453230663u, 324, 238, 8, 794, 117, 2676 },  // Bokoblin_Middle
-    { 456323933u, 10304, 130, 9, 2399, 399, -3663 },  // Golem_Little
-    { 458098675u, 324, 224, 7, 1004, 115, 1383 },  // Bokoblin_Middle
-    { 459435312u, 1284, 198, 12, 2690, 195, 1129 },  // Lizalfos_Junior
-    { 459804714u, 5640, 77, 8, -782, 177, 3656 },  // Lynel_Junior
-    { 460115728u, 4, 145, 7, 2067, 122, 1796 },  // Bokoblin_Junior
-    { 460884492u, 12354, 19, 9, 2588, 304, -1822 },  // Keese_Fire_AllDay
-    { 462089252u, 1348, 16, 1, -4395, 217, -1932 },  // Lizalfos_Middle
-    { 463568543u, 836, 2, 11, 3394, 507, -1062 },  // Moriblin_Middle
-    { 467647463u, 324, 186, 11, 1042, 122, 290 },  // Bokoblin_Middle
-    { 470788393u, 293, 198, 12, 2831, 220, 1138 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 471322153u, 6656, 5, 10, 4047, 307, -3219 },  // Chuchu_Junior
-    { 474701617u, 1348, 166, 3, -3922, 157, 2319 },  // Lizalfos_Middle
-    { 475707588u, 292, 73, 6, -1275, 290, 1677 },  // Bokoblin_Junior
-    { 476088826u, 324, 216, 14, -1248, 136, -555 },  // Bokoblin_Middle
-    { 479232562u, 324, 143, 13, 1201, 150, 3370 },  // Bokoblin_Middle
-    { 481900238u, 1604, 68, 3, -3798, 139, 2598 },  // Lizalfos_Fire
-    { 486354635u, 292, 54, 6, -633, 171, 1921 },  // Bokoblin_Junior
-    { 489333550u, 11328, 92, 0, -2958, 524, -2705 },  // Golem_Little_Ice
-    { 489376067u, 324, 225, 8, 65, 152, 2837 },  // Bokoblin_Middle
-    { 491027219u, 1284, 76, 8, -221, 90, 2673 },  // Lizalfos_Junior
-    { 496979747u, 12354, 19, 9, 2578, 303, -1801 },  // Keese_Fire_AllDay
-    { 498399182u, 1348, 64, 1, -3028, 334, -1552 },  // Lizalfos_Middle
-    { 501305565u, 324, 23, 13, 2612, 189, 3306 },  // Bokoblin_Middle
-    { 502557530u, 132, 94, 9, 2678, 345, -3288 },  // Bokoblin_Senior
-    { 504281183u, 10304, 89, 14, -3329, 1, -292 },  // Golem_Little
-    { 505268816u, 900, 12, 5, -1200, 200, 1241 },  // Moriblin_Senior
-    { 505543268u, 1348, 64, 1, -3034, 337, -1462 },  // Lizalfos_Middle
-    { 505888518u, 324, 21, 14, -1287, 136, -519 },  // Bokoblin_Middle
-    { 508692713u, 11328, 102, 2, -4057, 780, 793 },  // Golem_Little_Ice
-    { 509168239u, 8768, 144, 7, 491, 125, 1442 },  // Octarock_Forest
-    { 509703455u, 6656, 103, 11, 2757, 445, -571 },  // Chuchu_Junior
-    { 510128032u, 1412, 91, 2, -4687, 624, 1226 },  // Lizalfos_Senior
-    { 510961903u, 1028, 10, 11, 1856, 121, 201 },  // Lizalfos_Junior
-    { 511014295u, 8192, 131, 14, -2667, 351, -939 },  // Chuchu_Electric_Junior
-    { 514245995u, 580, 110, 10, 4742, 106, -2010 },  // Moriblin_Middle
-    { 514378947u, 10832, 94, 9, 2212, 554, -3030 },  // Golem_Little_Fire
-    { 514872961u, 293, 67, 14, -3891, 162, -96 },  // Bokoblin_Guard_Junior
-    { 515436304u, 388, 49, 2, -4025, 593, 1187 },  // Bokoblin_Senior
-    { 516795431u, 7680, 92, 0, -3189, 644, -2664 },  // Chuchu_Ice_Junior
-    { 517107305u, 11328, 116, 12, 3838, 468, 1460 },  // Golem_Little_Ice
-    { 517850908u, 292, 237, 6, -1439, 194, 1598 },  // Bokoblin_Junior
-    { 518392637u, 1348, 17, 11, 2510, 213, -730 },  // Lizalfos_Middle
-    { 519389775u, 324, 68, 3, -3615, 142, 2770 },  // Bokoblin_Middle
-    { 520467944u, 1348, 105, 3, -2093, 183, 3208 },  // Lizalfos_Middle
-    { 522713069u, 7680, 56, 2, -3092, 666, 1537 },  // Chuchu_Ice_Junior
-    { 523476258u, 10304, 199, 5, 528, 138, -629 },  // Golem_Little
-    { 524690876u, 1412, 65, 4, 1324, 224, -1229 },  // Lizalfos_Senior
-    { 525601999u, 1412, 170, 0, -4047, 297, -3207 },  // Lizalfos_Senior
-    { 526219962u, 932, 153, 5, -92, 210, -861 },  // Moriblin_Senior
-    { 528859891u, 1860, 42, 9, 1425, 480, -3390 },  // Lizalfos_Fire
-    { 529099813u, 1412, 125, 0, -3174, 441, -3500 },  // Lizalfos_Senior
-    { 531777006u, 388, 216, 14, -1253, 136, -552 },  // Bokoblin_Senior
-    { 531894364u, 388, 209, 0, -2496, 376, -1823 },  // Bokoblin_Senior
-    { 533817381u, 7680, 86, 5, 491, 128, -899 },  // Chuchu_Ice_Junior
-    { 536488003u, 1860, 65, 9, 1455, 336, -1419 },  // Lizalfos_Fire
-    { 537878327u, 388, 61, 13, 1792, 280, 3755 },  // Bokoblin_Senior
-    { 541382949u, 11874, 157, 5, -83, 153, -1069 },  // Keese_AllDay
-    { 543914872u, 357, 134, 10, 3502, 207, -2263 },  // Bokoblin_Guard_Middle
-    { 543961826u, 1348, 87, 8, -61, 108, 3878 },  // Lizalfos_Middle
-    { 544257454u, 388, 56, 2, -3073, 668, 1605 },  // Bokoblin_Senior
-    { 547171185u, 68, 44, 3, -2056, 209, 1746 },  // Bokoblin_Middle
-    { 548170311u, 8320, 220, 3, -2333, 378, 2230 },  // Chuchu_Electric_Senior
-    { 549618249u, 1092, 209, 0, -2274, 400, -1905 },  // Lizalfos_Middle
-    { 549822702u, 4, 225, 8, -158, 179, 3012 },  // Bokoblin_Junior
-    { 551429314u, 6656, 101, 4, -270, 248, -2184 },  // Chuchu_Junior
-    { 554150108u, 9280, 42, 9, 1219, 461, -3300 },  // Octarock_Stone
-    { 554836133u, 772, 229, 12, 2613, 227, 2175 },  // Moriblin_Junior
-    { 557063790u, 11328, 56, 2, -2781, 666, 1301 },  // Golem_Little_Ice
-    { 558859502u, 12354, 19, 9, 2688, 358, -1890 },  // Keese_Fire_AllDay
-    { 560400027u, 8256, 220, 3, -2512, 320, 2250 },  // Chuchu_Electric_Middle
-    { 560461234u, 10816, 65, 9, 1382, 418, -1561 },  // Golem_Little_Fire
-    { 560511650u, 357, 206, 14, -2849, 355, -701 },  // Bokoblin_Guard_Middle
-    { 563829086u, 8192, 238, 8, 755, 117, 2801 },  // Chuchu_Electric_Junior
-    { 564311273u, 7232, 13, 9, 2607, 256, -1309 },  // Chuchu_Fire_Middle
-    { 565416702u, 772, 235, 11, 3285, 292, -146 },  // Moriblin_Junior
-    { 567343403u, 10832, 39, 9, 2161, 553, -2022 },  // Golem_Little_Fire
-    { 567757486u, 1284, 225, 8, -7, 181, 2912 },  // Lizalfos_Junior
-    { 570094754u, 900, 12, 5, -1167, 200, 1312 },  // Moriblin_Senior
-    { 572499201u, 11328, 102, 2, -4006, 785, 794 },  // Golem_Little_Ice
-    { 576338634u, 388, 67, 14, -3914, 158, -80 },  // Bokoblin_Senior
-    { 577965410u, 900, 67, 1, -4114, 201, -568 },  // Moriblin_Senior
-    { 578805078u, 8768, 104, 10, 3216, 169, -3085 },  // Octarock_Forest
-    { 581630282u, 68, 229, 7, 2477, 207, 2259 },  // Bokoblin_Middle
-    { 582636056u, 7712, 73, 6, -1277, 250, 1834 },  // Chuchu_Ice_Junior
-    { 582718625u, 357, 20, 3, -4625, 138, 3882 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 584015546u, 1412, 12, 5, -1157, 184, 1313 },  // Lizalfos_Senior
-    { 586069873u, 4676, 44, 2, -2506, 642, 1590 },  // Wizzrobe_Ice
-    { 591110349u, 357, 56, 2, -3052, 672, 1581 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 597921874u, 7168, 78, 9, 2100, 101, -596 },  // Chuchu_Fire_Junior
-    { 598364472u, 8256, 220, 3, -2345, 376, 2219 },  // Chuchu_Electric_Middle
-    { 598761443u, 1412, 12, 5, -1101, 184, 1258 },  // Lizalfos_Senior
-    { 599463312u, 10816, 130, 9, 2448, 377, -3789 },  // Golem_Little_Fire
-    { 599496708u, 388, 27, 14, -1576, 268, -1216 },  // Bokoblin_Senior
-    { 600223672u, 4164, 0, 7, 596, 202, 2120 },  // Wizzrobe_Fire
-    { 609705216u, 357, 125, 0, -3213, 454, -3506 },  // Bokoblin_Guard_Middle_Ambush
-    { 613479287u, 260, 52, 12, 3185, 182, 2111 },  // Bokoblin_Junior
-    { 614671614u, 324, 18, 3, -1668, 90, 2373 },  // Bokoblin_Middle
-    { 615786510u, 293, 228, 11, 2174, 158, -83 },  // Bokoblin_Guard_Junior
-    { 616400489u, 1284, 124, 8, 195, 158, 3150 },  // Lizalfos_Junior
-    { 617704566u, 132, 139, 3, -4629, 130, 3525 },  // Bokoblin_Senior
-    { 618093973u, 1412, 91, 2, -4539, 621, 968 },  // Lizalfos_Senior
-    { 620111792u, 324, 225, 8, 55, 165, 2860 },  // Bokoblin_Middle
-    { 627769133u, 1317, 7, 8, 908, 127, 2487 },  // Lizalfos_Junior_Guard_Ambush
-    { 628401097u, 1348, 97, 3, -4680, 140, 3173 },  // Lizalfos_Middle
-    { 629321287u, 4164, 41, 5, -1696, 231, 1388 },  // Wizzrobe_Fire
-    { 630723241u, 12354, 109, 4, 326, 283, -3259 },  // Keese_Fire_AllDay
-    { 631350222u, 292, 73, 6, -1450, 258, 1789 },  // Bokoblin_Junior
-    { 635710903u, 388, 68, 3, -4133, 159, 2598 },  // Bokoblin_Senior
-    { 637156226u, 1444, 157, 5, -146, 170, -1024 },  // Lizalfos_Senior
-    { 637470906u, 7232, 226, 9, 2128, 376, -1507 },  // Chuchu_Fire_Middle
-    { 638321301u, 1876, 40, 9, 2056, 539, -2930 },  // Lizalfos_Fire
-    { 641929439u, 8768, 74, 11, 4722, 257, -1429 },  // Octarock_Forest
-    { 641933914u, 132, 114, 0, -1281, 507, -3124 },  // Bokoblin_Senior
-    { 642600740u, 4676, 56, 2, -3099, 587, 1220 },  // Wizzrobe_Ice
-    { 646062832u, 6656, 177, 7, 1662, 126, 2161 },  // Chuchu_Junior
-    { 649350944u, 10304, 229, 12, 3028, 112, 1771 },  // Golem_Little
-    { 649983064u, 772, 229, 12, 2570, 174, 2220 },  // Moriblin_Junior
-    { 650894496u, 11328, 201, 2, -4424, 614, 577 },  // Golem_Little_Ice
-    { 651042509u, 324, 17, 9, 2493, 171, -923 },  // Bokoblin_Middle
-    { 652490556u, 10304, 218, 1, -3578, 317, -927 },  // Golem_Little
-    { 656370739u, 1284, 149, 8, -26, 145, 2498 },  // Lizalfos_Junior
-    { 658240119u, 388, 226, 9, 2101, 400, -1529 },  // Bokoblin_Senior
-    { 660970525u, 3476, 142, 9, 1497, 439, -2129 },  // Moriblin_Senior_Volcano
-    { 663638345u, 324, 67, 14, -3918, 158, -81 },  // Bokoblin_Middle
-    { 664391761u, 324, 228, 11, 2299, 210, -133 },  // Bokoblin_Middle
-    { 664715705u, 6656, 124, 8, 350, 129, 2985 },  // Chuchu_Junior
-    { 667550225u, 10832, 39, 9, 2155, 556, -2041 },  // Golem_Little_Fire
-    { 668954152u, 11842, 109, 4, 246, 286, -3112 },  // Keese_AllDay
-    { 669219149u, 388, 68, 3, -4137, 159, 2594 },  // Bokoblin_Senior
-    { 673950066u, 9296, 42, 9, 1505, 506, -3242 },  // Octarock_Stone
-    { 675573397u, 324, 238, 8, 744, 116, 2798 },  // Bokoblin_Middle
-    { 675796627u, 260, 145, 7, 2191, 116, 2132 },  // Bokoblin_Junior
-    { 676192432u, 1348, 6, 5, -1104, 142, 408 },  // Lizalfos_Middle
-    { 678592431u, 388, 33, 0, -2676, 346, -3347 },  // Bokoblin_Senior
-    { 680779429u, 293, 167, 5, 710, 115, -77 },  // Bokoblin_Guard_Junior
-    { 681825716u, 357, 56, 2, -3022, 667, 1575 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 684351998u, 8768, 74, 11, 4676, 279, -1318 },  // Octarock_Forest
-    { 685720050u, 36, 12, 6, -1215, 188, 1641 },  // Bokoblin_Junior
-    { 687058618u, 900, 46, 2, -3194, 180, 1852 },  // Moriblin_Senior
-    { 687591537u, 8768, 225, 8, 51, 167, 3011 },  // Octarock_Forest
-    { 690896644u, 2116, 56, 2, -2744, 620, 1396 },  // Lizalfos_Ice
-    { 691127437u, 836, 46, 2, -3140, 163, 1873 },  // Moriblin_Middle
-    { 692724928u, 11328, 91, 2, -4183, 599, 1158 },  // Golem_Little_Ice
-    { 692801740u, 324, 228, 11, 2306, 212, -140 },  // Bokoblin_Middle
-    { 694858205u, 1092, 31, 11, 3144, 117, 480 },  // Lizalfos_Middle
-    { 696206435u, 357, 195, 0, -1254, 512, -3142 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 696249181u, 1028, 124, 8, 304, 152, 3148 },  // Lizalfos_Junior
-    { 697327925u, 6720, 212, 11, 1078, 209, -327 },  // Chuchu_Middle
-    { 698472245u, 2884, 220, 3, -2300, 358, 2147 },  // Lizalfos_Electric
-    { 701662810u, 900, 93, 0, -3937, 426, -3164 },  // Moriblin_Senior
-    { 702094619u, 836, 85, 14, -3021, 165, 355 },  // Moriblin_Middle
-    { 703786444u, 324, 67, 14, -3916, 158, -90 },  // Bokoblin_Middle
-    { 705317289u, 10304, 109, 4, 835, 315, -3247 },  // Golem_Little
-    { 705507914u, 7184, 42, 9, 1427, 507, -3213 },  // Chuchu_Fire_Junior
-    { 708216968u, 10816, 42, 9, 1783, 551, -3204 },  // Golem_Little_Fire
-    { 709379341u, 388, 218, 1, -3726, 302, -1029 },  // Bokoblin_Senior
-    { 709646735u, 292, 25, 6, -920, 190, 2346 },  // Bokoblin_Junior
-    { 710804719u, 324, 238, 8, 881, 159, 2968 },  // Bokoblin_Middle
-    { 711518193u, 68, 164, 4, 781, 195, -1406 },  // Bokoblin_Middle
-    { 713094856u, 7184, 42, 9, 1688, 507, -3158 },  // Chuchu_Fire_Junior
-    { 713348493u, 324, 145, 7, 2083, 122, 1796 },  // Bokoblin_Middle
-    { 714198732u, 7232, 42, 9, 1778, 437, -3397 },  // Chuchu_Fire_Middle
-    { 714239954u, 3476, 134, 9, 2783, 774, -2654 },  // Moriblin_Senior_Volcano
-    { 714828466u, 324, 44, 3, -2106, 228, 1748 },  // Bokoblin_Middle
-    { 715866561u, 8256, 97, 3, -4582, 140, 2606 },  // Chuchu_Electric_Middle
-    { 716252783u, 11328, 208, 0, -1503, 381, -3145 },  // Golem_Little_Ice
-    { 717038457u, 932, 156, 5, -381, 166, -864 },  // Moriblin_Senior
-    { 720837969u, 1156, 113, 11, 4323, 159, 605 },  // Lizalfos_Senior
-    { 721609695u, 772, 190, 5, -353, 132, 1511 },  // Moriblin_Junior
-    { 723865476u, 11328, 58, 0, -2807, 580, -3262 },  // Golem_Little_Ice
-    { 728472959u, 357, 108, 9, 1232, 448, -2284 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 729068293u, 10304, 42, 9, 1204, 406, -3402 },  // Golem_Little
-    { 731749771u, 293, 23, 13, 2815, 187, 3183 },  // Bokoblin_Guard_Junior
-    { 736408835u, 324, 198, 12, 2581, 205, 1034 },  // Bokoblin_Middle
-    { 738152719u, 10304, 52, 12, 3338, 108, 2739 },  // Golem_Little
-    { 739724916u, 68, 204, 11, 2308, 164, -182 },  // Bokoblin_Middle
-    { 741009083u, 10304, 191, 10, 3286, 359, -2762 },  // Golem_Little
-    { 742164841u, 1412, 188, 9, 1550, 202, -3685 },  // Lizalfos_Senior
-    { 744855500u, 324, 224, 7, 999, 115, 1390 },  // Bokoblin_Middle
-    { 745482182u, 772, 128, 5, -396, 124, 1550 },  // Moriblin_Junior
-    { 745621049u, 10304, 229, 12, 3026, 112, 1783 },  // Golem_Little
-    { 747059457u, 900, 109, 4, 656, 351, -3238 },  // Moriblin_Senior
-    { 750049145u, 1444, 151, 5, -323, 192, -834 },  // Lizalfos_Senior
-    { 751037428u, 1317, 209, 0, -2318, 391, -1868 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 751150750u, 324, 167, 11, 908, 148, -247 },  // Bokoblin_Middle
-    { 752365712u, 388, 102, 2, -3619, 362, 469 },  // Bokoblin_Senior
-    { 756376350u, 388, 8, 1, -4003, 359, -1977 },  // Bokoblin_Senior
-    { 757544675u, 2372, 125, 0, -3462, 495, -3578 },  // Lizalfos_Ice
-    { 760347177u, 388, 91, 2, -4297, 605, 1073 },  // Bokoblin_Senior
-    { 760802821u, 8768, 36, 14, -2371, 207, -835 },  // Octarock_Forest
-    { 760989856u, 6656, 124, 8, 352, 125, 2985 },  // Chuchu_Junior
-    { 761657246u, 1876, 226, 9, 2201, 448, -1646 },  // Lizalfos_Fire
-    { 770452127u, 9280, 188, 4, 1283, 258, -3610 },  // Octarock_Stone
-    { 770511078u, 11328, 33, 0, -2357, 495, -3301 },  // Golem_Little_Ice
-    { 773019745u, 388, 8, 1, -4011, 359, -1982 },  // Bokoblin_Senior
-    { 777478310u, 7232, 226, 9, 2147, 358, -1512 },  // Chuchu_Fire_Middle
-    { 777725831u, 388, 139, 3, -4872, 145, 3545 },  // Bokoblin_Senior
-    { 777962100u, 1412, 148, 0, -3235, 487, -2399 },  // Lizalfos_Senior
-    { 778162430u, 388, 142, 9, 1252, 437, -2303 },  // Bokoblin_Senior
-    { 778242681u, 5252, 86, 5, 682, 183, -752 },  // Wizzrobe_Electric_Senior
-    { 780410236u, 5188, 10, 11, 1576, 119, 307 },  // Wizzrobe_Electric
-    { 780471353u, 3220, 39, 9, 1883, 477, -1969 },  // Moriblin_Senior_Volcano
-    { 780543934u, 357, 104, 10, 3377, 329, -3676 },  // Bokoblin_Guard_Middle
-    { 780723947u, 10304, 26, 3, -2548, 319, 2321 },  // Golem_Little
-    { 781641585u, 10304, 218, 1, -3564, 316, -937 },  // Golem_Little
-    { 781827020u, 7232, 188, 4, 1370, 297, -3580 },  // Chuchu_Fire_Middle
-    { 784788655u, 324, 225, 8, 67, 153, 2876 },  // Bokoblin_Middle
-    { 785244347u, 11328, 33, 0, -2152, 492, -3083 },  // Golem_Little_Ice
-    { 785821913u, 324, 221, 4, 981, 260, -1561 },  // Bokoblin_Middle
-    { 786731763u, 293, 229, 12, 2786, 207, 2232 },  // Bokoblin_Guard_Junior
-    { 788755615u, 293, 126, 13, 2072, 113, 3891 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 790795800u, 7744, 8, 1, -4135, 327, -2015 },  // Chuchu_Ice_Middle
-    { 792872166u, 6688, 214, 6, -838, 208, 1812 },  // Chuchu_Junior
-    { 794315804u, 293, 67, 14, -3907, 162, -108 },  // Bokoblin_Guard_Junior
-    { 795246686u, 6784, 131, 14, -2691, 365, -946 },  // Chuchu_Senior
-    { 795395900u, 1156, 89, 14, -3460, 2, -147 },  // Lizalfos_Senior
-    { 795782529u, 4164, 0, 8, 485, 121, 2255 },  // Wizzrobe_Fire
-    { 797513132u, 324, 79, 8, 495, 122, 2933 },  // Bokoblin_Middle
-    { 799697775u, 7808, 148, 1, -3520, 309, -2380 },  // Chuchu_Ice_Senior
-    { 800790857u, 1876, 94, 9, 2396, 505, -3246 },  // Lizalfos_Fire
-    { 807158507u, 900, 84, 10, 4270, 378, -556 },  // Moriblin_Senior
-    { 808127529u, 10304, 109, 4, 883, 309, -3297 },  // Golem_Little
-    { 808251561u, 6656, 103, 11, 2851, 480, -572 },  // Chuchu_Junior
-    { 808318373u, 8192, 86, 5, 684, 178, -751 },  // Chuchu_Electric_Junior
-    { 809304132u, 9296, 40, 9, 1733, 537, -2591 },  // Octarock_Stone
-    { 809779390u, 900, 139, 3, -4623, 130, 3544 },  // Moriblin_Senior
-    { 813327000u, 8768, 104, 10, 3404, 162, -3070 },  // Octarock_Forest
-    { 814973765u, 580, 221, 4, 968, 253, -1492 },  // Moriblin_Middle
-    { 815609981u, 10304, 199, 5, 500, 123, -615 },  // Golem_Little
-    { 817220492u, 5188, 15, 11, 3232, 333, 44 },  // Wizzrobe_Electric
-    { 818738781u, 1412, 231, 14, -1840, 256, -836 },  // Lizalfos_Senior
-    { 819630444u, 9280, 221, 9, 1229, 405, -1899 },  // Octarock_Stone
-    { 822300682u, 357, 35, 14, -2020, 269, -64 },  // Bokoblin_Guard_Middle
-    { 831762340u, 8256, 7, 13, 1142, 223, 2662 },  // Chuchu_Electric_Middle
-    { 832605614u, 7680, 116, 12, 3669, 359, 1483 },  // Chuchu_Ice_Junior
-    { 832637722u, 1317, 166, 3, -3939, 160, 2300 },  // Lizalfos_Guard_Junior
-    { 833902723u, 324, 111, 13, 2376, 257, 2515 },  // Bokoblin_Middle
-    { 835876134u, 1348, 105, 3, -1730, 218, 3185 },  // Lizalfos_Middle
-    { 836634595u, 1284, 179, 8, 709, 224, 3617 },  // Lizalfos_Junior
-    { 837939551u, 1028, 0, 7, 645, 115, 2008 },  // Lizalfos_Junior
-    { 838608604u, 11328, 33, 0, -2262, 440, -2967 },  // Golem_Little_Ice
-    { 840171449u, 10304, 220, 3, -2546, 320, 2325 },  // Golem_Little
-    { 842997169u, 1317, 113, 11, 3947, 149, 432 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 844262840u, 324, 166, 3, -3862, 146, 2291 },  // Bokoblin_Middle
-    { 844535813u, 4, 168, 7, 490, 115, 1575 },  // Bokoblin_Junior
-    { 847467802u, 1909, 40, 9, 1714, 526, -2728 },  // Lizalfos_Fire_Guard_Ambush
-    { 850883484u, 6656, 210, 10, 4273, 258, -2906 },  // Chuchu_Junior
-    { 851152328u, 324, 9, 5, -871, 135, 980 },  // Bokoblin_Middle
-    { 851162926u, 357, 104, 10, 3379, 331, -3658 },  // Bokoblin_Guard_Middle
-    { 851170738u, 22664, 169, 5, -1177, 139, 119 },  // Giant_Senior
-    { 853717408u, 1317, 218, 1, -3659, 356, -978 },  // Lizalfos_Guard_Junior
-    { 854994967u, 324, 23, 13, 2814, 192, 3204 },  // Bokoblin_Middle
-    { 857595307u, 8192, 220, 3, -2510, 333, 2320 },  // Chuchu_Electric_Junior
-    { 858828110u, 324, 111, 13, 2489, 321, 2850 },  // Bokoblin_Middle
-    { 859285077u, 7680, 102, 2, -3667, 722, 786 },  // Chuchu_Ice_Junior
-    { 859714112u, 1348, 129, 1, -3201, 321, -1077 },  // Lizalfos_Middle
-    { 861157724u, 11328, 63, 0, -2264, 417, -2369 },  // Golem_Little_Ice
-    { 862704338u, 293, 238, 8, 885, 144, 2983 },  // Bokoblin_Guard_Junior
-    { 864686182u, 357, 134, 10, 3483, 211, -2238 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 865518559u, 7184, 42, 9, 1648, 506, -3183 },  // Chuchu_Fire_Junior
-    { 869313541u, 1348, 116, 12, 3758, 437, 1392 },  // Lizalfos_Middle
-    { 872881653u, 8768, 143, 8, 837, 137, 3389 },  // Octarock_Forest
-    { 875467786u, 7168, 226, 9, 2203, 302, -1459 },  // Chuchu_Fire_Junior
-    { 875961525u, 324, 38, 9, 1808, 195, -749 },  // Bokoblin_Middle
-    { 877313805u, 900, 93, 0, -3370, 529, -2902 },  // Moriblin_Senior
-    { 877734963u, 324, 146, 12, 4112, 108, 2361 },  // Bokoblin_Middle
-    { 878673290u, 1317, 124, 8, 294, 174, 3230 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 879814288u, 900, 12, 5, -1167, 200, 1312 },  // Moriblin_Senior
-    { 880622559u, 836, 15, 11, 3117, 263, 23 },  // Moriblin_Middle
-    { 880677065u, 8768, 104, 10, 3371, 160, -3095 },  // Octarock_Forest
-    { 881259927u, 8192, 61, 13, 1613, 196, 3818 },  // Chuchu_Electric_Junior
-    { 882719152u, 12866, 56, 2, -2691, 652, 1530 },  // Keese_Ice_AllDay
-    { 882844355u, 324, 229, 12, 2922, 120, 2056 },  // Bokoblin_Middle
-    { 884650541u, 1348, 106, 0, -2814, 508, -2436 },  // Lizalfos_Middle
-    { 884769439u, 8768, 104, 10, 3278, 172, -3039 },  // Octarock_Forest
-    { 886079513u, 388, 91, 2, -4294, 598, 1079 },  // Bokoblin_Senior
-    { 893201085u, 2372, 56, 2, -3295, 642, 1549 },  // Lizalfos_Ice
-    { 893857558u, 324, 111, 13, 2411, 325, 2808 },  // Bokoblin_Middle
-    { 894527336u, 12354, 108, 4, 725, 281, -2272 },  // Keese_Fire_AllDay
-    { 897735524u, 11842, 49, 3, -3668, 443, 1376 },  // Keese_AllDay
-    { 900218234u, 357, 91, 2, -4746, 618, 1337 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 902838187u, 580, 5, 10, 4153, 304, -3295 },  // Moriblin_Middle
-    { 903085374u, 900, 209, 0, -2299, 393, -1884 },  // Moriblin_Senior
-    { 904172580u, 36, 214, 6, -958, 238, 1955 },  // Bokoblin_Junior
-    { 907082154u, 388, 228, 11, 2247, 220, -39 },  // Bokoblin_Senior
-    { 908690016u, 7296, 78, 9, 2106, 102, -623 },  // Chuchu_Fire_Senior
-    { 909790673u, 1412, 12, 5, -1101, 184, 1258 },  // Lizalfos_Senior
-    { 911208189u, 388, 16, 1, -4198, 316, -1922 },  // Bokoblin_Senior
-    { 913031101u, 4740, 92, 0, -3003, 566, -2650 },  // Wizzrobe_Ice_Senior
-    { 913689830u, 1348, 44, 3, -2165, 255, 1836 },  // Lizalfos_Middle
-    { 914382311u, 357, 134, 10, 3459, 216, -2241 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 914412650u, 68, 135, 5, -290, 127, 1262 },  // Bokoblin_Middle
-    { 918474122u, 6656, 190, 7, -150, 138, 1584 },  // Chuchu_Junior
-    { 918937002u, 388, 163, 14, -1548, 262, -1133 },  // Bokoblin_Senior
-    { 920097998u, 11842, 109, 4, 247, 286, -3114 },  // Keese_AllDay
-    { 920231066u, 324, 111, 13, 2682, 257, 2671 },  // Bokoblin_Middle
-    { 920512733u, 4740, 91, 2, -4268, 604, 1085 },  // Wizzrobe_Ice_Senior
-    { 921461692u, 3220, 39, 9, 1915, 495, -1988 },  // Moriblin_Senior_Volcano
-    { 922378679u, 10304, 52, 12, 3330, 108, 2745 },  // Golem_Little
-    { 923739580u, 9296, 72, 9, 1870, 590, -2231 },  // Octarock_Stone
-    { 925151920u, 8256, 26, 3, -2640, 213, 2412 },  // Chuchu_Electric_Middle
-    { 926370827u, 4228, 134, 9, 3149, 455, -2833 },  // Wizzrobe_Fire_Senior
-    { 927336859u, 1412, 7, 8, 883, 117, 2463 },  // Lizalfos_Senior
-    { 927761522u, 900, 93, 0, -3381, 529, -2908 },  // Moriblin_Senior
-    { 932931692u, 388, 24, 1, -3575, 246, -1503 },  // Bokoblin_Senior
-    { 933659928u, 388, 61, 13, 1724, 269, 3662 },  // Bokoblin_Senior
-    { 934839239u, 9296, 72, 9, 1872, 590, -2236 },  // Octarock_Stone
-    { 935511264u, 9296, 40, 9, 1700, 532, -2624 },  // Octarock_Stone
-    { 936444533u, 324, 198, 12, 2475, 208, 986 },  // Bokoblin_Middle
-    { 938169908u, 388, 91, 2, -4504, 621, 842 },  // Bokoblin_Senior
-    { 938864907u, 7744, 106, 0, -2552, 400, -2195 },  // Chuchu_Ice_Middle
-    { 940799969u, 4, 30, 7, 1912, 115, 2294 },  // Bokoblin_Junior
-    { 943734742u, 580, 216, 14, -1210, 116, -172 },  // Moriblin_Middle
-    { 944105547u, 357, 109, 4, 641, 328, -3196 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 946245607u, 1909, 40, 9, 1738, 527, -2765 },  // Lizalfos_Fire_Guard_Ambush
-    { 947278028u, 644, 3, 10, 3380, 491, -1463 },  // Moriblin_Senior
-    { 947700979u, 10304, 65, 9, 1437, 273, -1260 },  // Golem_Little
-    { 950083343u, 324, 9, 5, -868, 131, 962 },  // Bokoblin_Middle
-    { 953135122u, 68, 164, 4, 925, 221, -1480 },  // Bokoblin_Middle
-    { 954380264u, 357, 94, 9, 2755, 350, -3335 },  // Bokoblin_Guard_Middle
-    { 958369144u, 10816, 42, 9, 1798, 551, -3208 },  // Golem_Little_Fire
-    { 959282854u, 1284, 196, 13, 1172, 121, 3188 },  // Lizalfos_Junior
-    { 959527222u, 7168, 107, 10, 4586, 195, -3742 },  // Chuchu_Fire_Junior
-    { 961698596u, 68, 38, 11, 1424, 116, -504 },  // Bokoblin_Middle
-    { 962915971u, 932, 161, 5, -365, 126, -996 },  // Moriblin_Senior
-    { 965816389u, 11328, 63, 0, -2253, 419, -2355 },  // Golem_Little_Ice
-    { 966573691u, 9296, 42, 9, 1576, 516, -3310 },  // Octarock_Stone
-    { 969811449u, 7680, 91, 2, -4579, 620, 732 },  // Chuchu_Ice_Junior
-    { 973004645u, 388, 139, 3, -4619, 130, 3528 },  // Bokoblin_Senior
-    { 975912942u, 388, 185, 3, -1870, 227, 3509 },  // Bokoblin_Senior
-    { 976200260u, 12354, 19, 9, 2732, 366, -1875 },  // Keese_Fire_AllDay
-    { 977371565u, 388, 209, 0, -2486, 375, -1812 },  // Bokoblin_Senior
-    { 977578737u, 324, 229, 12, 2876, 123, 2066 },  // Bokoblin_Middle
-    { 983496084u, 68, 44, 3, -2063, 215, 1799 },  // Bokoblin_Middle
-    { 987980991u, 388, 113, 10, 4218, 381, -160 },  // Bokoblin_Senior
-    { 988282125u, 388, 19, 9, 2641, 304, -1631 },  // Bokoblin_Senior
-    { 988365870u, 7808, 148, 0, -3237, 486, -2393 },  // Chuchu_Ice_Senior
-    { 990998031u, 7168, 130, 9, 2145, 321, -3614 },  // Chuchu_Fire_Junior
-    { 995417248u, 11328, 102, 2, -3501, 684, 1009 },  // Golem_Little_Ice
-    { 995612392u, 7232, 188, 9, 1527, 373, -3477 },  // Chuchu_Fire_Middle
-    { 996254223u, 7680, 116, 12, 3813, 460, 1456 },  // Chuchu_Ice_Junior
-    { 996452146u, 324, 13, 9, 2694, 268, -930 },  // Bokoblin_Middle
-    { 998011909u, 1412, 115, 0, -735, 340, -3548 },  // Lizalfos_Senior
-    { 1001365173u, 772, 120, 7, -36, 118, 1597 },  // Moriblin_Junior
-    { 1002767823u, 1348, 31, 11, 3265, 119, 386 },  // Lizalfos_Middle
-    { 1006030925u, 8768, 176, 14, -2152, 208, -1107 },  // Octarock_Forest
-    { 1006676483u, 1284, 169, 5, -1362, 121, 241 },  // Lizalfos_Junior
-    { 1011464761u, 324, 228, 11, 2165, 144, 31 },  // Bokoblin_Middle
-    { 1013811738u, 357, 206, 14, -2838, 355, -686 },  // Bokoblin_Guard_Middle
-    { 1014744211u, 6656, 190, 7, -148, 141, 1584 },  // Chuchu_Junior
-    { 1015522689u, 324, 111, 13, 2430, 328, 2791 },  // Bokoblin_Middle
-    { 1015670154u, 324, 166, 3, -3945, 158, 2441 },  // Bokoblin_Middle
-    { 1017714556u, 900, 204, 11, 2631, 317, -570 },  // Moriblin_Senior
-    { 1017773918u, 3220, 134, 9, 2785, 775, -2643 },  // Moriblin_Senior_Volcano
-    { 1019891529u, 132, 106, 0, -3040, 220, -2340 },  // Bokoblin_Senior
-    { 1019922464u, 7168, 14, 9, 2333, 249, -1457 },  // Chuchu_Fire_Junior
-    { 1020478573u, 7232, 65, 9, 1424, 295, -1310 },  // Chuchu_Fire_Middle
-    { 1021249854u, 1412, 55, 0, -2172, 367, -2690 },  // Lizalfos_Senior
-    { 1021674645u, 388, 139, 3, -4872, 145, 3553 },  // Bokoblin_Senior
-    { 1022135161u, 10304, 17, 9, 2134, 100, -632 },  // Golem_Little
-    { 1022923663u, 388, 97, 3, -4508, 148, 3121 },  // Bokoblin_Senior
-    { 1023880069u, 293, 48, 13, 3358, 288, 3265 },  // Bokoblin_Guard_Junior
-    { 1024142041u, 6656, 171, 7, 1867, 140, 1633 },  // Chuchu_Junior
-    { 1027245261u, 324, 5, 10, 4185, 304, -3285 },  // Bokoblin_Middle
-    { 1028264440u, 22664, 104, 10, 3489, 179, -3336 },  // Giant_Senior
-    { 1031691508u, 260, 229, 12, 2620, 209, 2095 },  // Bokoblin_Junior
-    { 1034701535u, 7680, 201, 2, -4495, 614, 710 },  // Chuchu_Ice_Junior
-    { 1038203817u, 8192, 26, 3, -2636, 213, 2417 },  // Chuchu_Electric_Junior
-    { 1040659265u, 324, 137, 3, -1673, 130, 2191 },  // Bokoblin_Middle
-    { 1043246721u, 68, 204, 11, 2324, 171, -181 },  // Bokoblin_Middle
-    { 1043582976u, 2884, 140, 2, -2911, 307, 2209 },  // Lizalfos_Electric
-    { 1047563228u, 580, 228, 11, 2247, 158, 35 },  // Moriblin_Middle
-    { 1051203749u, 324, 228, 11, 2225, 166, -60 },  // Bokoblin_Middle
-    { 1051376314u, 12354, 108, 4, 720, 281, -2284 },  // Keese_Fire_AllDay
-    { 1052826748u, 1348, 84, 10, 4363, 378, -632 },  // Lizalfos_Middle
-    { 1053216703u, 11842, 49, 3, -3653, 443, 1324 },  // Keese_AllDay
-    { 1057522081u, 6656, 128, 5, -404, 132, 1539 },  // Chuchu_Junior
-    { 1059947333u, 324, 228, 11, 2227, 202, -122 },  // Bokoblin_Middle
-    { 1062355950u, 324, 225, 8, -113, 189, 2985 },  // Bokoblin_Middle
-    { 1065058194u, 900, 109, 4, 749, 272, -3459 },  // Moriblin_Senior
-    { 1068511187u, 1348, 97, 3, -4495, 142, 3085 },  // Lizalfos_Middle
-    { 1069458457u, 357, 20, 3, -4615, 138, 3865 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1070286140u, 260, 54, 7, -193, 135, 2203 },  // Bokoblin_Junior
-    { 1070764311u, 1028, 0, 7, 502, 116, 1972 },  // Lizalfos_Junior
-    { 1070864093u, 324, 238, 8, 894, 152, 2957 },  // Bokoblin_Middle
-    { 1072541836u, 388, 19, 9, 2663, 300, -1631 },  // Bokoblin_Senior
-    { 1073978275u, 10816, 130, 9, 2426, 380, -3774 },  // Golem_Little_Fire
-    { 1074739318u, 7680, 86, 5, 559, 163, -834 },  // Chuchu_Ice_Junior
-    { 1076356240u, 7184, 39, 9, 1862, 577, -2154 },  // Chuchu_Fire_Junior
-    { 1078021373u, 8192, 61, 13, 1598, 197, 3793 },  // Chuchu_Electric_Junior
-    { 1078964392u, 1284, 179, 8, 788, 109, 3890 },  // Lizalfos_Junior
-    { 1079504047u, 10304, 109, 4, 875, 307, -3298 },  // Golem_Little
-    { 1080088104u, 11328, 148, 0, -3300, 491, -2400 },  // Golem_Little_Ice
-    { 1080209254u, 293, 23, 13, 2803, 203, 3178 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1082879458u, 836, 4, 10, 3131, 393, -1398 },  // Moriblin_Middle
-    { 1084112513u, 1284, 47, 11, 1553, 116, 530 },  // Lizalfos_Junior
-    { 1085964156u, 7168, 42, 9, 1612, 475, -3342 },  // Chuchu_Fire_Junior
-    { 1086580688u, 10304, 207, 1, -3895, 206, -935 },  // Golem_Little
-    { 1090300090u, 293, 9, 5, -879, 128, 957 },  // Bokoblin_Guard_Junior
-    { 1091424185u, 7184, 42, 9, 1665, 510, -3195 },  // Chuchu_Fire_Junior
-    { 1092594931u, 10832, 42, 9, 1670, 506, -3171 },  // Golem_Little_Fire
-    { 1092598474u, 8192, 61, 13, 1628, 251, 3735 },  // Chuchu_Electric_Junior
-    { 1092895672u, 260, 224, 7, 734, 115, 1767 },  // Bokoblin_Junior
-    { 1094548807u, 900, 12, 5, -1100, 200, 1268 },  // Moriblin_Senior
-    { 1098506623u, 580, 219, 2, -3704, 382, 1734 },  // Moriblin_Middle
-    { 1099140217u, 260, 190, 7, -338, 125, 1584 },  // Bokoblin_Junior
-    { 1102707996u, 6656, 190, 5, -329, 140, 1516 },  // Chuchu_Junior
-    { 1103584980u, 260, 11, 13, 4637, 120, 3629 },  // Bokoblin_Junior
-    { 1103836040u, 324, 213, 13, 2547, 106, 3912 },  // Bokoblin_Middle
-    { 1106197104u, 7168, 19, 9, 2462, 401, -1845 },  // Chuchu_Fire_Junior
-    { 1106240555u, 324, 38, 9, 1803, 209, -758 },  // Bokoblin_Middle
-    { 1107864389u, 7168, 17, 11, 2518, 213, -708 },  // Chuchu_Fire_Junior
-    { 1108753825u, 9280, 11, 13, 4413, 122, 3747 },  // Octarock_Stone
-    { 1108890422u, 6688, 223, 6, -743, 185, 1752 },  // Chuchu_Junior
-    { 1109555399u, 260, 224, 7, 726, 115, 1756 },  // Bokoblin_Junior
-    { 1112852429u, 4, 100, 13, 4647, 163, 3739 },  // Bokoblin_Junior
-    { 1113240581u, 11328, 106, 0, -2863, 496, -2307 },  // Golem_Little_Ice
-    { 1113357472u, 357, 56, 2, -3411, 646, 1131 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1114647758u, 1348, 97, 3, -4550, 142, 3056 },  // Lizalfos_Middle
-    { 1115881052u, 900, 172, 0, -4454, 398, -2971 },  // Moriblin_Senior
-    { 1116405699u, 7680, 116, 12, 3693, 377, 1461 },  // Chuchu_Ice_Junior
-    { 1117638600u, 8768, 135, 5, -149, 137, 1284 },  // Octarock_Forest
-    { 1122249556u, 11328, 56, 2, -2783, 668, 1294 },  // Golem_Little_Ice
-    { 1125174225u, 260, 229, 12, 3032, 140, 1970 },  // Bokoblin_Junior
-    { 1127407760u, 357, 216, 14, -1262, 141, -514 },  // Bokoblin_Guard_Middle_Ambush
-    { 1127667894u, 293, 18, 3, -1612, 155, 2427 },  // Bokoblin_Guard_Junior_Ambush
-    { 1128785280u, 836, 85, 14, -3031, 164, 395 },  // Moriblin_Middle
-    { 1131927046u, 900, 12, 5, -1200, 200, 1241 },  // Moriblin_Senior
-    { 1133377874u, 292, 214, 6, -880, 210, 1805 },  // Bokoblin_Junior
-    { 1134039637u, 772, 229, 12, 2940, 122, 2041 },  // Moriblin_Junior
-    { 1137173288u, 1156, 91, 2, -4185, 598, 1167 },  // Lizalfos_Senior
-    { 1142211222u, 357, 134, 10, 3474, 217, -2242 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1145671807u, 9280, 94, 9, 2348, 461, -3520 },  // Octarock_Stone
-    { 1148523592u, 388, 97, 3, -4621, 143, 3201 },  // Bokoblin_Senior
-    { 1151292624u, 1156, 91, 2, -4695, 625, 1210 },  // Lizalfos_Senior
-    { 1154439433u, 1284, 149, 8, -29, 145, 2543 },  // Lizalfos_Junior
-    { 1157157745u, 12354, 19, 9, 2706, 362, -1892 },  // Keese_Fire_AllDay
-    { 1157166271u, 1092, 231, 14, -1623, 255, -847 },  // Lizalfos_Middle
-    { 1162979475u, 4, 144, 5, 237, 116, 1299 },  // Bokoblin_Junior
-    { 1163222318u, 324, 166, 3, -3874, 150, 2283 },  // Bokoblin_Middle
-    { 1164501735u, 324, 23, 13, 2822, 192, 3199 },  // Bokoblin_Middle
-    { 1171106319u, 2884, 7, 8, 919, 139, 2640 },  // Lizalfos_Electric
-    { 1176469628u, 1412, 93, 0, -3520, 368, -3054 },  // Lizalfos_Senior
-    { 1179191329u, 4164, 225, 8, -121, 185, 3021 },  // Wizzrobe_Fire
-    { 1180433958u, 8192, 115, 0, -788, 340, -3526 },  // Chuchu_Electric_Junior
-    { 1182353191u, 9280, 188, 9, 2039, 456, -3432 },  // Octarock_Stone
-    { 1182612283u, 36, 73, 6, -1390, 317, 1994 },  // Bokoblin_Junior
-    { 1182860777u, 900, 84, 10, 4440, 365, -574 },  // Moriblin_Senior
-    { 1183512225u, 293, 43, 5, 557, 185, 586 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1184145202u, 8256, 7, 13, 1108, 229, 2544 },  // Chuchu_Electric_Middle
-    { 1184931262u, 6656, 229, 12, 2668, 229, 2337 },  // Chuchu_Junior
-    { 1186162709u, 68, 111, 13, 2493, 257, 2559 },  // Bokoblin_Middle
-    { 1186790006u, 388, 91, 2, -4498, 622, 846 },  // Bokoblin_Senior
-    { 1187073520u, 324, 78, 9, 2098, 102, -615 },  // Bokoblin_Middle
-    { 1188076662u, 7168, 19, 9, 2634, 354, -1878 },  // Chuchu_Fire_Junior
-    { 1194055498u, 7168, 226, 9, 2183, 321, -1470 },  // Chuchu_Fire_Junior
-    { 1194419267u, 10304, 200, 5, 822, 119, -1089 },  // Golem_Little
-    { 1198917678u, 3476, 39, 9, 1873, 493, -1989 },  // Moriblin_Senior_Volcano
-    { 1199203567u, 357, 228, 11, 2181, 156, -70 },  // Bokoblin_Guard_Middle
-    { 1201480251u, 1876, 72, 9, 1940, 593, -2256 },  // Lizalfos_Fire
-    { 1201681337u, 293, 18, 3, -1691, 95, 2374 },  // Bokoblin_Guard_Junior
-    { 1204321088u, 1317, 16, 1, -4399, 221, -1913 },  // Lizalfos_Guard_Junior
-    { 1207575313u, 11328, 106, 0, -2636, 469, -2066 },  // Golem_Little_Ice
-    { 1208096369u, 580, 30, 13, 1801, 375, 2658 },  // Moriblin_Middle
-    { 1208987959u, 6656, 190, 5, -198, 136, 1555 },  // Chuchu_Junior
-    { 1209055136u, 1412, 16, 1, -4398, 217, -1936 },  // Lizalfos_Senior
-    { 1209930187u, 10816, 130, 9, 2135, 319, -3611 },  // Golem_Little_Fire
-    { 1215521404u, 357, 19, 9, 2637, 304, -1619 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1220121743u, 357, 139, 3, -4845, 151, 3548 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1221520444u, 9296, 94, 9, 2285, 506, -3291 },  // Octarock_Stone
-    { 1222964551u, 1317, 67, 1, -4079, 211, -557 },  // Lizalfos_Guard_Junior
-    { 1223335056u, 8256, 238, 8, 788, 116, 2877 },  // Chuchu_Electric_Middle
-    { 1226875913u, 836, 140, 3, -2559, 306, 2276 },  // Moriblin_Middle
-    { 1229857743u, 260, 229, 12, 2714, 181, 2039 },  // Bokoblin_Junior
-    { 1230138479u, 8768, 176, 14, -2085, 207, -998 },  // Octarock_Forest
-    { 1230299319u, 260, 145, 7, 2104, 121, 1799 },  // Bokoblin_Junior
-    { 1230577713u, 10304, 212, 5, 1058, 145, -799 },  // Golem_Little
-    { 1232243279u, 2116, 56, 2, -2728, 624, 1418 },  // Lizalfos_Ice
-    { 1232648292u, 1876, 94, 9, 2240, 563, -3075 },  // Lizalfos_Fire
-    { 1234828109u, 293, 133, 8, -374, 130, 3525 },  // Bokoblin_Guard_Junior
-    { 1235901510u, 2884, 18, 3, -1788, 224, 2811 },  // Lizalfos_Electric
-    { 1237190956u, 12354, 19, 9, 2730, 360, -1866 },  // Keese_Fire_AllDay
-    { 1243860133u, 8768, 36, 14, -2356, 207, -785 },  // Octarock_Forest
-    { 1243926187u, 1860, 42, 4, 1140, 390, -3392 },  // Lizalfos_Fire
-    { 1246540315u, 1092, 119, 3, -2794, 120, 3241 },  // Lizalfos_Middle
-    { 1251611130u, 11328, 91, 2, -4188, 598, 1177 },  // Golem_Little_Ice
-    { 1252751945u, 7680, 201, 2, -4489, 619, 695 },  // Chuchu_Ice_Junior
-    { 1253011801u, 357, 114, 0, -1310, 527, -3128 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1253931799u, 324, 228, 11, 2288, 191, -41 },  // Bokoblin_Middle
-    { 1263250574u, 1860, 65, 9, 1456, 321, -1380 },  // Lizalfos_Fire
-    { 1263751526u, 293, 43, 5, 615, 177, 599 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1264339967u, 1092, 110, 10, 4433, 103, -2135 },  // Lizalfos_Middle
-    { 1264579188u, 260, 57, 7, 1491, 115, 1946 },  // Bokoblin_Junior
-    { 1265885326u, 7808, 56, 2, -3038, 666, 1576 },  // Chuchu_Ice_Senior
-    { 1266282060u, 22600, 199, 5, 626, 123, -306 },  // Giant_Middle
-    { 1266480133u, 6656, 190, 5, -330, 143, 1519 },  // Chuchu_Junior
-    { 1267651868u, 324, 166, 3, -3957, 159, 2434 },  // Bokoblin_Middle
-    { 1268635018u, 1348, 6, 5, -1135, 142, 420 },  // Lizalfos_Middle
-    { 1268927125u, 2116, 33, 0, -2681, 347, -3348 },  // Lizalfos_Ice
-    { 1269998159u, 7184, 39, 9, 1951, 510, -2013 },  // Chuchu_Fire_Junior
-    { 1270139133u, 900, 113, 10, 4216, 381, -153 },  // Moriblin_Senior
-    { 1271789750u, 7168, 14, 9, 2330, 248, -1448 },  // Chuchu_Fire_Junior
-    { 1273148419u, 388, 20, 3, -4643, 132, 3863 },  // Bokoblin_Senior
-    { 1279604155u, 388, 48, 13, 3371, 279, 3240 },  // Bokoblin_Senior
-    { 1279875675u, 7248, 39, 9, 1932, 504, -2013 },  // Chuchu_Fire_Middle
-    { 1280311224u, 324, 43, 5, 555, 179, 597 },  // Bokoblin_Middle
-    { 1282806159u, 7168, 42, 9, 1344, 452, -3408 },  // Chuchu_Fire_Junior
-    { 1284012326u, 293, 67, 14, -3938, 163, -78 },  // Bokoblin_Guard_Junior
-    { 1284218478u, 4, 30, 7, 1922, 115, 2295 },  // Bokoblin_Junior
-    { 1284892793u, 1412, 71, 3, -4518, 167, 2098 },  // Lizalfos_Senior
-    { 1285845600u, 388, 102, 2, -3605, 596, 1114 },  // Bokoblin_Senior
-    { 1288722797u, 6656, 229, 12, 2680, 213, 2284 },  // Chuchu_Junior
-    { 1294518733u, 8192, 11, 13, 4589, 137, 3697 },  // Chuchu_Electric_Junior
-    { 1294581284u, 132, 218, 1, -3623, 291, -868 },  // Bokoblin_Senior
-    { 1296276071u, 260, 229, 12, 2916, 121, 2043 },  // Bokoblin_Junior
-    { 1299683038u, 7680, 148, 0, -3240, 486, -2394 },  // Chuchu_Ice_Junior
-    { 1299978509u, 388, 138, 3, -3037, 128, 2443 },  // Bokoblin_Senior
-    { 1300286746u, 11328, 201, 2, -4424, 615, 561 },  // Golem_Little_Ice
-    { 1300451783u, 2628, 68, 3, -3893, 147, 2554 },  // Lizalfos_Electric
-    { 1301759138u, 1348, 218, 1, -3679, 355, -991 },  // Lizalfos_Middle
-    { 1303923814u, 10304, 188, 9, 1565, 379, -3479 },  // Golem_Little
-    { 1304399697u, 7184, 42, 9, 1636, 502, -3299 },  // Chuchu_Fire_Junior
-    { 1305153543u, 388, 94, 9, 2707, 345, -3300 },  // Bokoblin_Senior
-    { 1305543746u, 1317, 7, 8, 957, 125, 2474 },  // Lizalfos_Junior_Guard_Ambush
-    { 1306387652u, 836, 26, 3, -2780, 265, 2384 },  // Moriblin_Middle
-    { 1308178254u, 388, 227, 10, 3295, 526, -1492 },  // Bokoblin_Senior
-    { 1309263371u, 5768, 102, 2, -4038, 796, 879 },  // Lynel_Senior
-    { 1311778640u, 10832, 42, 9, 1407, 507, -3167 },  // Golem_Little_Fire
-    { 1311851669u, 8768, 74, 11, 4673, 260, -1281 },  // Octarock_Forest
-    { 1314806381u, 11328, 201, 2, -4212, 783, 741 },  // Golem_Little_Ice
-    { 1316072865u, 1412, 148, 0, -3241, 486, -2402 },  // Lizalfos_Senior
-    { 1317079596u, 1412, 33, 0, -2343, 482, -3228 },  // Lizalfos_Senior
-    { 1318239363u, 1412, 71, 3, -4498, 173, 2141 },  // Lizalfos_Senior
-    { 1321039613u, 10304, 229, 12, 2608, 209, 2267 },  // Golem_Little
-    { 1326615689u, 11328, 92, 0, -2944, 522, -2694 },  // Golem_Little_Ice
-    { 1327176595u, 900, 16, 1, -4201, 318, -1938 },  // Moriblin_Senior
-    { 1333480951u, 388, 138, 3, -3046, 128, 2443 },  // Bokoblin_Senior
-    { 1334139335u, 1348, 65, 4, 1192, 182, -1266 },  // Lizalfos_Middle
-    { 1334736366u, 836, 53, 5, -1077, 180, 618 },  // Moriblin_Middle
-    { 1336315344u, 2372, 92, 0, -2981, 613, -2888 },  // Lizalfos_Ice
-    { 1337787928u, 1317, 7, 8, 891, 117, 2519 },  // Lizalfos_Junior_Guard_Ambush
-    { 1338138619u, 1412, 62, 0, -4056, 193, -2629 },  // Lizalfos_Senior
-    { 1338188329u, 260, 128, 5, -534, 126, 1461 },  // Bokoblin_Junior
-    { 1338552694u, 388, 104, 10, 3367, 329, -3668 },  // Bokoblin_Senior
-    { 1341359998u, 4676, 86, 5, 516, 141, -879 },  // Wizzrobe_Ice
-    { 1344671327u, 388, 68, 3, -3772, 138, 2637 },  // Bokoblin_Senior
-    { 1347835625u, 1412, 93, 0, -3518, 422, -3112 },  // Lizalfos_Senior
-    { 1350975983u, 900, 92, 0, -3002, 608, -2852 },  // Moriblin_Senior
-    { 1351366914u, 260, 128, 5, -541, 126, 1465 },  // Bokoblin_Junior
-    { 1352228075u, 1348, 166, 3, -3589, 127, 2555 },  // Lizalfos_Middle
-    { 1358568910u, 11328, 170, 0, -4329, 481, -3639 },  // Golem_Little_Ice
-    { 1362709057u, 292, 73, 6, -1454, 258, 1784 },  // Bokoblin_Junior
-    { 1362815106u, 8768, 193, 1, -3316, 225, -1644 },  // Octarock_Forest
-    { 1364609745u, 7232, 107, 10, 4572, 195, -3742 },  // Chuchu_Fire_Middle
-    { 1364851877u, 1381, 166, 2, -3792, 256, 2154 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 1371283539u, 900, 96, 3, -4206, 140, 3083 },  // Moriblin_Senior
-    { 1372040185u, 900, 65, 9, 1446, 312, -1362 },  // Moriblin_Senior
-    { 1373499562u, 388, 114, 0, -1278, 507, -3128 },  // Bokoblin_Senior
-    { 1375228778u, 10304, 89, 14, -3341, 2, -297 },  // Golem_Little
-    { 1375707729u, 4676, 204, 11, 2470, 233, -481 },  // Wizzrobe_Ice
-    { 1376124619u, 9296, 141, 9, 1578, 543, -2612 },  // Octarock_Stone
-    { 1376697048u, 8768, 104, 10, 3278, 166, -3070 },  // Octarock_Forest
-    { 1377557812u, 7168, 65, 9, 1449, 312, -1360 },  // Chuchu_Fire_Junior
-    { 1377791512u, 900, 92, 0, -2940, 526, -2620 },  // Moriblin_Senior
-    { 1380206631u, 7232, 226, 9, 2106, 311, -1341 },  // Chuchu_Fire_Middle
-    { 1383055314u, 8768, 176, 14, -2068, 207, -874 },  // Octarock_Forest
-    { 1384488657u, 36, 73, 6, -1143, 257, 1772 },  // Bokoblin_Junior
-    { 1384742674u, 22600, 2, 10, 3289, 323, -1256 },  // Giant_Middle
-    { 1385555037u, 324, 166, 3, -3870, 147, 2297 },  // Bokoblin_Middle
-    { 1386088465u, 1317, 166, 3, -3579, 140, 2552 },  // Lizalfos_Guard_Junior
-    { 1386712420u, 11328, 201, 2, -4247, 781, 730 },  // Golem_Little_Ice
-    { 1386921869u, 3844, 108, 4, 686, 280, -2276 },  // Bokoblin_Bone_Junior_AllDay
-    { 1390136277u, 388, 114, 0, -1281, 507, -3131 },  // Bokoblin_Senior
-    { 1391151182u, 1284, 234, 11, 1871, 117, -110 },  // Lizalfos_Junior
-    { 1393303184u, 388, 146, 12, 4094, 112, 2371 },  // Bokoblin_Senior
-    { 1394329252u, 1284, 225, 8, -11, 183, 2898 },  // Lizalfos_Junior
-    { 1394534404u, 7312, 142, 9, 1714, 575, -2322 },  // Chuchu_Fire_Senior
-    { 1397860426u, 11874, 155, 5, -476, 131, -810 },  // Keese_AllDay
-    { 1398555197u, 10304, 199, 5, 540, 160, -693 },  // Golem_Little
-    { 1400316398u, 132, 221, 4, 867, 257, -1684 },  // Bokoblin_Senior
-    { 1401054036u, 1284, 198, 12, 2682, 195, 1116 },  // Lizalfos_Junior
-    { 1402318242u, 324, 111, 13, 2346, 319, 2763 },  // Bokoblin_Middle
-    { 1403735714u, 388, 102, 2, -3628, 595, 955 },  // Bokoblin_Senior
-    { 1406500822u, 8768, 176, 14, -2094, 208, -860 },  // Octarock_Forest
-    { 1406526805u, 1348, 63, 0, -2663, 484, -2402 },  // Lizalfos_Middle
-    { 1406575917u, 357, 134, 10, 3468, 202, -2252 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1412727752u, 900, 220, 3, -2337, 377, 2217 },  // Moriblin_Senior
-    { 1413195769u, 11328, 208, 0, -1498, 384, -3148 },  // Golem_Little_Ice
-    { 1415205181u, 324, 229, 12, 2672, 245, 2166 },  // Bokoblin_Middle
-    { 1421307765u, 900, 12, 5, -1100, 200, 1268 },  // Moriblin_Senior
-    { 1421627127u, 7184, 42, 9, 1455, 507, -3224 },  // Chuchu_Fire_Junior
-    { 1423341458u, 5704, 62, 0, -4493, 219, -2456 },  // Lynel_Middle
-    { 1424822607u, 388, 16, 1, -4133, 324, -1983 },  // Bokoblin_Senior
-    { 1424992077u, 293, 198, 12, 2845, 210, 1121 },  // Bokoblin_Guard_Junior_Ambush
-    { 1429510255u, 292, 51, 6, -987, 188, 1575 },  // Bokoblin_Junior
-    { 1432065199u, 7232, 226, 9, 2153, 345, -1472 },  // Chuchu_Fire_Middle
-    { 1432429363u, 7744, 236, 12, 4028, 504, 1433 },  // Chuchu_Ice_Middle
-    { 1432433364u, 772, 229, 12, 2833, 212, 2267 },  // Moriblin_Junior
-    { 1435838669u, 7168, 94, 9, 2263, 443, -3538 },  // Chuchu_Fire_Junior
-    { 1437835106u, 772, 128, 5, -397, 126, 1511 },  // Moriblin_Junior
-    { 1438315280u, 260, 229, 12, 2795, 145, 1914 },  // Bokoblin_Junior
-    { 1438426167u, 357, 139, 3, -4851, 151, 3567 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1439289790u, 10304, 109, 4, 871, 306, -3317 },  // Golem_Little
-    { 1442779785u, 357, 125, 0, -3652, 346, -3840 },  // Bokoblin_Guard_Middle
-    { 1443097011u, 324, 44, 3, -2098, 209, 1711 },  // Bokoblin_Middle
-    { 1443478984u, 4740, 92, 0, -2898, 684, -2962 },  // Wizzrobe_Ice_Senior
-    { 1444673880u, 10304, 200, 5, 818, 116, -1101 },  // Golem_Little
-    { 1446498816u, 1348, 129, 1, -3114, 262, -1284 },  // Lizalfos_Middle
-    { 1446798873u, 7296, 13, 9, 2606, 255, -1319 },  // Chuchu_Fire_Senior
-    { 1447677074u, 9280, 94, 9, 2195, 459, -3460 },  // Octarock_Stone
-    { 1449276613u, 7168, 42, 9, 1339, 450, -3407 },  // Chuchu_Fire_Junior
-    { 1449598780u, 293, 17, 9, 2480, 178, -889 },  // Bokoblin_Guard_Junior
-    { 1450707008u, 357, 91, 2, -4735, 617, 1378 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1451907795u, 1348, 236, 12, 4036, 506, 1406 },  // Lizalfos_Middle
-    { 1452337358u, 6656, 212, 11, 1103, 212, -448 },  // Chuchu_Junior
-    { 1456128483u, 1876, 39, 9, 2296, 513, -2098 },  // Lizalfos_Fire
-    { 1456360765u, 388, 17, 9, 2500, 172, -929 },  // Bokoblin_Senior
-    { 1458375279u, 1444, 157, 5, -194, 195, -996 },  // Lizalfos_Senior
-    { 1459471412u, 900, 12, 5, -1200, 200, 1241 },  // Moriblin_Senior
-    { 1461174327u, 9280, 94, 9, 2360, 464, -3501 },  // Octarock_Stone
-    { 1462941879u, 836, 220, 3, -2343, 377, 2223 },  // Moriblin_Middle
-    { 1464460165u, 4164, 18, 3, -2042, 248, 2269 },  // Wizzrobe_Fire
-    { 1465900130u, 293, 223, 6, -596, 173, 1702 },  // Bokoblin_Guard_Junior
-    { 1466555059u, 1860, 75, 9, 1478, 458, -1618 },  // Lizalfos_Fire
-    { 1467785709u, 4164, 225, 8, -143, 197, 2953 },  // Wizzrobe_Fire
-    { 1470825265u, 388, 18, 3, -1667, 90, 2383 },  // Bokoblin_Senior
-    { 1477840888u, 4, 11, 13, 4467, 139, 3737 },  // Bokoblin_Junior
-    { 1478302003u, 260, 190, 5, -258, 124, 1500 },  // Bokoblin_Junior
-    { 1478704496u, 260, 145, 7, 2206, 119, 1840 },  // Bokoblin_Junior
-    { 1481776588u, 9296, 42, 9, 1570, 506, -3191 },  // Octarock_Stone
-    { 1485122072u, 900, 93, 0, -3932, 426, -3158 },  // Moriblin_Senior
-    { 1488735641u, 1284, 213, 13, 3329, 108, 3911 },  // Lizalfos_Junior
-    { 1489268323u, 1348, 97, 3, -4616, 139, 3159 },  // Lizalfos_Middle
-    { 1490446566u, 6656, 229, 12, 2735, 234, 2369 },  // Chuchu_Junior
-    { 1492521341u, 5640, 174, 12, 3261, 263, 1212 },  // Lynel_Junior
-    { 1493474973u, 1348, 218, 1, -3526, 300, -1083 },  // Lizalfos_Middle
-    { 1494145493u, 1284, 179, 8, 918, 107, 3821 },  // Lizalfos_Junior
-    { 1497852493u, 1284, 198, 12, 2712, 201, 1170 },  // Lizalfos_Junior
-    { 1497909698u, 7168, 19, 9, 2634, 499, -1989 },  // Chuchu_Fire_Junior
-    { 1498877374u, 7168, 19, 9, 2633, 359, -1892 },  // Chuchu_Fire_Junior
-    { 1499207441u, 388, 20, 3, -4640, 133, 3855 },  // Bokoblin_Senior
-    { 1502448273u, 388, 8, 1, -4007, 359, -1984 },  // Bokoblin_Senior
-    { 1503282085u, 1284, 76, 8, -394, 92, 2532 },  // Lizalfos_Junior
-    { 1503816238u, 1412, 139, 3, -4627, 130, 3538 },  // Lizalfos_Senior
-    { 1504453628u, 9296, 42, 9, 1417, 506, -3201 },  // Octarock_Stone
-    { 1505233260u, 7184, 75, 9, 1642, 428, -1883 },  // Chuchu_Fire_Junior
-    { 1506561797u, 7168, 14, 9, 2138, 243, -1286 },  // Chuchu_Fire_Junior
-    { 1507185336u, 11328, 92, 0, -3062, 552, -2703 },  // Golem_Little_Ice
-    { 1509092923u, 7232, 226, 9, 2082, 365, -1418 },  // Chuchu_Fire_Middle
-    { 1509884430u, 388, 142, 9, 1257, 437, -2296 },  // Bokoblin_Senior
-    { 1511053427u, 11360, 151, 5, -385, 119, -771 },  // Golem_Little_Ice
-    { 1516042294u, 6656, 124, 8, 308, 128, 2942 },  // Chuchu_Junior
-    { 1520584841u, 10304, 127, 5, 1006, 126, -972 },  // Golem_Little
-    { 1523403768u, 1317, 16, 1, -4415, 221, -1924 },  // Lizalfos_Guard_Junior
-    { 1524766699u, 900, 93, 0, -3572, 368, -2733 },  // Moriblin_Senior
-    { 1525092060u, 11328, 62, 0, -4427, 214, -2226 },  // Golem_Little_Ice
-    { 1528251673u, 324, 35, 14, -1864, 214, -280 },  // Bokoblin_Middle
-    { 1528644741u, 8768, 66, 14, -2469, 313, 734 },  // Octarock_Forest
-    { 1529161689u, 516, 229, 12, 2739, 163, 1998 },  // Moriblin_Junior
-    { 1529588945u, 5704, 90, 10, 3637, 128, -2966 },  // Lynel_Middle
-    { 1532384765u, 357, 33, 0, -2654, 355, -3375 },  // Bokoblin_Guard_Middle
-    { 1533493071u, 1412, 166, 3, -3927, 157, 2311 },  // Lizalfos_Senior
-    { 1534948559u, 324, 225, 8, -376, 126, 3163 },  // Bokoblin_Middle
-    { 1537013180u, 1412, 166, 2, -3850, 245, 2122 },  // Lizalfos_Senior
-    { 1537958621u, 836, 133, 8, -350, 122, 3504 },  // Moriblin_Middle
-    { 1538394284u, 836, 5, 10, 4329, 261, -3169 },  // Moriblin_Middle
-    { 1543730610u, 772, 229, 12, 2886, 224, 2435 },  // Moriblin_Junior
-    { 1543885641u, 772, 135, 5, -358, 133, 1390 },  // Moriblin_Junior
-    { 1544805954u, 5704, 12, 5, -1146, 152, 1276 },  // Lynel_Middle
-    { 1545563978u, 388, 225, 8, -93, 195, 2976 },  // Bokoblin_Senior
-    { 1546795223u, 324, 5, 10, 4272, 255, -3102 },  // Bokoblin_Middle
-    { 1547781009u, 8768, 104, 10, 3264, 158, -3111 },  // Octarock_Forest
-    { 1548333698u, 388, 188, 9, 1550, 202, -3698 },  // Bokoblin_Senior
-    { 1549246708u, 10304, 212, 5, 1033, 162, -711 },  // Golem_Little
-    { 1551356620u, 324, 44, 3, -2041, 208, 1906 },  // Bokoblin_Middle
-    { 1553986020u, 68, 38, 11, 1423, 116, -510 },  // Bokoblin_Middle
-    { 1559084423u, 11328, 106, 0, -2630, 468, -2083 },  // Golem_Little_Ice
-    { 1561452682u, 357, 108, 9, 1217, 430, -2307 },  // Bokoblin_Guard_Middle
-    { 1564038146u, 1412, 91, 2, -4590, 624, 1138 },  // Lizalfos_Senior
-    { 1564418169u, 8768, 176, 14, -2309, 207, -1092 },  // Octarock_Forest
-    { 1567040994u, 7168, 19, 9, 2634, 360, -1893 },  // Chuchu_Fire_Junior
-    { 1567215521u, 1156, 113, 11, 4327, 159, 609 },  // Lizalfos_Senior
-    { 1567743544u, 1860, 182, 10, 3685, 336, -1062 },  // Lizalfos_Fire
-    { 1568430447u, 324, 61, 13, 1794, 280, 3746 },  // Bokoblin_Middle
-    { 1570675666u, 1317, 45, 10, 2837, 234, -1259 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1571914769u, 1092, 209, 0, -2267, 400, -1907 },  // Lizalfos_Middle
-    { 1575407834u, 6784, 43, 7, 872, 115, 852 },  // Chuchu_Senior
-    { 1576638466u, 293, 9, 5, -867, 126, 988 },  // Bokoblin_Guard_Junior
-    { 1578404536u, 5832, 12, 5, -1146, 152, 1276 },  // Lynel_Dark
-    { 1579855444u, 324, 198, 12, 2830, 220, 1142 },  // Bokoblin_Middle
-    { 1581651314u, 388, 27, 14, -1642, 291, -1255 },  // Bokoblin_Senior
-    { 1583267043u, 388, 3, 10, 3375, 491, -1462 },  // Bokoblin_Senior
-    { 1586975139u, 388, 17, 9, 1864, 191, -860 },  // Bokoblin_Senior
-    { 1587467038u, 4164, 86, 5, 959, 191, -595 },  // Wizzrobe_Fire
-    { 1588365142u, 292, 25, 6, -1040, 294, 2266 },  // Bokoblin_Junior
-    { 1589504280u, 7680, 56, 2, -3021, 682, 1503 },  // Chuchu_Ice_Junior
-    { 1591834617u, 1412, 92, 0, -2761, 449, -2549 },  // Lizalfos_Senior
-    { 1592734532u, 324, 168, 5, 186, 115, 1517 },  // Bokoblin_Middle
-    { 1593546409u, 324, 48, 13, 3365, 279, 3246 },  // Bokoblin_Middle
-    { 1593838394u, 900, 67, 1, -4122, 200, -570 },  // Moriblin_Senior
-    { 1597399660u, 2916, 158, 5, -432, 127, -1060 },  // Lizalfos_Electric
-    { 1602354287u, 388, 8, 1, -4002, 359, -1982 },  // Bokoblin_Senior
-    { 1602515170u, 22536, 228, 11, 1969, 115, 97 },  // Giant_Junior
-    { 1605436871u, 388, 19, 9, 2665, 300, -1620 },  // Bokoblin_Senior
-    { 1607020727u, 324, 225, 8, 80, 144, 2856 },  // Bokoblin_Middle
-    { 1609063018u, 357, 93, 0, -3600, 379, -2740 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1609857055u, 2372, 56, 2, -3208, 645, 1582 },  // Lizalfos_Ice
-    { 1609920676u, 1092, 110, 10, 4499, 104, -2221 },  // Lizalfos_Middle
-    { 1610447096u, 9296, 40, 9, 1700, 532, -2624 },  // Octarock_Stone
-    { 1616574850u, 1348, 106, 0, -2611, 442, -1924 },  // Lizalfos_Middle
-    { 1617670493u, 4, 11, 13, 4506, 106, 3542 },  // Bokoblin_Junior
-    { 1618234161u, 388, 195, 0, -1269, 487, -3337 },  // Bokoblin_Senior
-    { 1622902906u, 1317, 113, 11, 4340, 165, 616 },  // Lizalfos_Guard_Junior
-    { 1623879299u, 260, 43, 5, 704, 139, 616 },  // Bokoblin_Junior
-    { 1624090318u, 324, 9, 5, -861, 131, 968 },  // Bokoblin_Middle
-    { 1626688977u, 293, 112, 8, 604, 157, 2248 },  // Bokoblin_Guard_Junior
-    { 1629898198u, 10304, 207, 1, -3875, 204, -1001 },  // Golem_Little
-    { 1630092713u, 7168, 226, 9, 2315, 254, -1516 },  // Chuchu_Fire_Junior
-    { 1632290851u, 10304, 109, 4, 829, 307, -3305 },  // Golem_Little
-    { 1633375806u, 293, 146, 12, 4100, 108, 2347 },  // Bokoblin_Guard_Junior
-    { 1634758481u, 6656, 212, 11, 1074, 207, -341 },  // Chuchu_Junior
-    { 1635694359u, 293, 126, 13, 2074, 115, 3870 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1636274683u, 388, 102, 2, -3623, 595, 946 },  // Bokoblin_Senior
-    { 1636747782u, 8192, 44, 3, -2039, 154, 1965 },  // Chuchu_Electric_Junior
-    { 1637323296u, 4, 122, 7, 2034, 122, 1927 },  // Bokoblin_Junior
-    { 1637592175u, 388, 13, 9, 2696, 268, -924 },  // Bokoblin_Senior
-    { 1637904977u, 1092, 68, 3, -3537, 142, 2754 },  // Lizalfos_Middle
-    { 1640385842u, 7680, 102, 2, -3652, 719, 830 },  // Chuchu_Ice_Junior
-    { 1642070805u, 8768, 108, 4, 762, 286, -2339 },  // Octarock_Forest
-    { 1642113969u, 324, 234, 11, 1534, 121, -156 },  // Bokoblin_Middle
-    { 1648230344u, 1317, 63, 0, -2682, 492, -2416 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1649516069u, 7168, 11, 13, 4484, 108, 3656 },  // Chuchu_Fire_Junior
-    { 1649574144u, 900, 1, 10, 3050, 382, -1132 },  // Moriblin_Senior
-    { 1650231658u, 1348, 164, 4, 714, 240, -1547 },  // Lizalfos_Middle
-    { 1650780151u, 260, 57, 7, 1502, 115, 1940 },  // Bokoblin_Junior
-    { 1652294535u, 8192, 220, 3, -2282, 429, 2340 },  // Chuchu_Electric_Junior
-    { 1656844317u, 580, 102, 2, -3585, 313, 460 },  // Moriblin_Middle
-    { 1658616657u, 1412, 203, 1, -3814, 344, -376 },  // Lizalfos_Senior
-    { 1664662538u, 7712, 73, 6, -1189, 250, 1907 },  // Chuchu_Ice_Junior
-    { 1668121676u, 36, 73, 6, -1148, 257, 1772 },  // Bokoblin_Junior
-    { 1671149722u, 900, 180, 4, -1831, 212, -1653 },  // Moriblin_Senior
-    { 1672988259u, 11328, 201, 2, -4346, 714, 694 },  // Golem_Little_Ice
-    { 1673255800u, 1412, 61, 13, 1692, 281, 3662 },  // Lizalfos_Senior
-    { 1674508860u, 293, 11, 13, 4660, 168, 3708 },  // Bokoblin_Guard_Junior
-    { 1675407094u, 324, 112, 8, 622, 157, 2235 },  // Bokoblin_Middle
-    { 1677063024u, 8256, 86, 5, 909, 162, -913 },  // Chuchu_Electric_Middle
-    { 1677738069u, 388, 12, 5, -1190, 168, 1230 },  // Bokoblin_Senior
-    { 1683018729u, 1412, 191, 10, 3510, 255, -2771 },  // Lizalfos_Senior
-    { 1685231741u, 11328, 201, 2, -4433, 615, 566 },  // Golem_Little_Ice
-    { 1685481802u, 10304, 42, 9, 1461, 488, -3381 },  // Golem_Little
-    { 1685682583u, 1412, 91, 2, -4756, 613, 1365 },  // Lizalfos_Senior
-    { 1688509045u, 7184, 42, 9, 1581, 506, -3193 },  // Chuchu_Fire_Junior
-    { 1691903847u, 4740, 106, 0, -2844, 454, -2226 },  // Wizzrobe_Ice_Senior
-    { 1692306815u, 900, 148, 0, -3423, 371, -2374 },  // Moriblin_Senior
-    { 1694236558u, 7248, 94, 9, 2354, 545, -3085 },  // Chuchu_Fire_Middle
-    { 1697632751u, 900, 117, 0, -3704, 349, -3833 },  // Moriblin_Senior
-    { 1698454076u, 7168, 11, 13, 4556, 120, 3556 },  // Chuchu_Fire_Junior
-    { 1698577073u, 324, 78, 9, 2097, 102, -609 },  // Bokoblin_Middle
-    { 1699233519u, 12354, 19, 9, 2667, 338, -1825 },  // Keese_Fire_AllDay
-    { 1699735992u, 10832, 40, 9, 1912, 508, -2856 },  // Golem_Little_Fire
-    { 1704609113u, 900, 30, 13, 1764, 376, 2632 },  // Moriblin_Senior
-    { 1704933624u, 357, 201, 2, -4385, 636, 722 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1706018959u, 3220, 39, 9, 1941, 506, -2009 },  // Moriblin_Senior_Volcano
-    { 1706910284u, 68, 127, 4, 904, 122, -1209 },  // Bokoblin_Middle
-    { 1707676224u, 1348, 119, 3, -2702, 111, 3203 },  // Lizalfos_Middle
-    { 1710903830u, 324, 199, 5, 663, 162, -598 },  // Bokoblin_Middle
-    { 1714739403u, 6720, 101, 4, -276, 247, -2190 },  // Chuchu_Middle
-    { 1714941956u, 1028, 52, 12, 3332, 107, 2754 },  // Lizalfos_Junior
-    { 1714942535u, 900, 130, 9, 2428, 379, -3786 },  // Moriblin_Senior
-    { 1718192783u, 8192, 61, 13, 1597, 196, 3804 },  // Chuchu_Electric_Junior
-    { 1721531942u, 324, 30, 13, 1756, 375, 2630 },  // Bokoblin_Middle
-    { 1721654732u, 324, 29, 7, 2167, 214, 1383 },  // Bokoblin_Middle
-    { 1722227595u, 324, 228, 11, 2264, 182, -36 },  // Bokoblin_Middle
-    { 1722574269u, 1348, 84, 10, 4353, 378, -635 },  // Lizalfos_Middle
-    { 1723124751u, 324, 18, 3, -1914, 248, 2365 },  // Bokoblin_Middle
-    { 1723125362u, 6656, 229, 12, 2923, 163, 1771 },  // Chuchu_Junior
-    { 1723808082u, 8192, 220, 3, -2505, 330, 2295 },  // Chuchu_Electric_Junior
-    { 1726561686u, 4164, 18, 3, -1901, 259, 2488 },  // Wizzrobe_Fire
-    { 1727237127u, 260, 0, 8, 351, 133, 2085 },  // Bokoblin_Junior
-    { 1729262244u, 388, 165, 4, -1245, 209, -1855 },  // Bokoblin_Senior
-    { 1729715850u, 2372, 56, 2, -3214, 523, 1350 },  // Lizalfos_Ice
-    { 1730566048u, 324, 17, 9, 2498, 171, -924 },  // Bokoblin_Middle
-    { 1731442010u, 6656, 108, 4, 713, 287, -2328 },  // Chuchu_Junior
-    { 1734137296u, 388, 56, 2, -3069, 668, 1613 },  // Bokoblin_Senior
-    { 1736834528u, 772, 51, 5, -731, 131, 1367 },  // Moriblin_Junior
-    { 1738822478u, 8768, 36, 14, -2193, 207, -777 },  // Octarock_Forest
-    { 1739062525u, 260, 149, 7, -185, 135, 2208 },  // Bokoblin_Junior
-    { 1741799751u, 388, 106, 0, -3042, 219, -2349 },  // Bokoblin_Senior
-    { 1742091984u, 1348, 203, 1, -3798, 340, -384 },  // Lizalfos_Middle
-    { 1743508121u, 900, 209, 0, -2312, 401, -1937 },  // Moriblin_Senior
-    { 1744713586u, 293, 73, 6, -1293, 297, 1701 },  // Bokoblin_Guard_Junior
-    { 1748104237u, 260, 197, 7, 702, 118, 990 },  // Bokoblin_Junior
-    { 1750285401u, 1412, 170, 0, -4433, 392, -3382 },  // Lizalfos_Senior
-    { 1751797819u, 7168, 226, 9, 2147, 358, -1509 },  // Chuchu_Fire_Junior
-    { 1751837898u, 324, 111, 13, 2369, 321, 2863 },  // Bokoblin_Middle
-    { 1753402347u, 1412, 16, 1, -4391, 217, -1941 },  // Lizalfos_Senior
-    { 1753774584u, 357, 109, 4, 663, 333, -3268 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1754928886u, 9280, 130, 9, 2347, 410, -3608 },  // Octarock_Stone
-    { 1755966861u, 900, 56, 2, -3398, 635, 1156 },  // Moriblin_Senior
-    { 1757191111u, 7248, 39, 9, 1930, 503, -2015 },  // Chuchu_Fire_Middle
-    { 1761364823u, 324, 11, 13, 4642, 120, 3637 },  // Bokoblin_Middle
-    { 1763375814u, 900, 12, 5, -1167, 200, 1312 },  // Moriblin_Senior
-    { 1764548575u, 7296, 107, 10, 4565, 195, -3742 },  // Chuchu_Fire_Senior
-    { 1767798226u, 772, 120, 5, -69, 118, 1549 },  // Moriblin_Junior
-    { 1768310153u, 6656, 103, 11, 2827, 481, -604 },  // Chuchu_Junior
-    { 1768713804u, 388, 49, 2, -4028, 591, 1179 },  // Bokoblin_Senior
-    { 1768747783u, 11328, 102, 2, -3515, 683, 1007 },  // Golem_Little_Ice
-    { 1769183353u, 1284, 10, 11, 1859, 119, 214 },  // Lizalfos_Junior
-    { 1770967508u, 772, 145, 12, 2449, 186, 1866 },  // Moriblin_Junior
-    { 1773155185u, 11328, 106, 0, -2629, 469, -2075 },  // Golem_Little_Ice
-    { 1774886065u, 7680, 92, 0, -3175, 644, -2706 },  // Chuchu_Ice_Junior
-    { 1777496793u, 324, 68, 3, -3602, 143, 2777 },  // Bokoblin_Middle
-    { 1778017108u, 7680, 215, 5, 487, 127, -899 },  // Chuchu_Ice_Junior
-    { 1782901588u, 10304, 65, 9, 1423, 277, -1271 },  // Golem_Little
-    { 1786502784u, 132, 218, 1, -3765, 246, -889 },  // Bokoblin_Senior
-    { 1786691856u, 8768, 144, 7, 564, 127, 1406 },  // Octarock_Forest
-    { 1787004489u, 10304, 212, 5, 1203, 133, -668 },  // Golem_Little
-    { 1793300653u, 1876, 40, 9, 1634, 512, -2722 },  // Lizalfos_Fire
-    { 1793684102u, 9280, 42, 9, 1876, 435, -3340 },  // Octarock_Stone
-    { 1793810292u, 68, 167, 11, 904, 140, -201 },  // Bokoblin_Middle
-    { 1794206549u, 11842, 86, 5, 699, 202, -818 },  // Keese_AllDay
-    { 1796188467u, 324, 210, 10, 4187, 282, -2964 },  // Bokoblin_Middle
-    { 1798092276u, 1876, 39, 9, 1755, 529, -1976 },  // Lizalfos_Fire
-    { 1799378514u, 4164, 221, 4, 876, 260, -1579 },  // Wizzrobe_Fire
-    { 1800631469u, 324, 68, 3, -3608, 143, 2657 },  // Bokoblin_Middle
-    { 1800722966u, 8192, 61, 13, 1628, 194, 3804 },  // Chuchu_Electric_Junior
-    { 1803827115u, 1348, 64, 1, -3053, 336, -1447 },  // Lizalfos_Middle
-    { 1806214137u, 10304, 42, 9, 1207, 407, -3406 },  // Golem_Little
-    { 1807050312u, 6656, 212, 11, 1073, 206, -333 },  // Chuchu_Junior
-    { 1808034356u, 292, 73, 6, -1280, 290, 1677 },  // Bokoblin_Junior
-    { 1808084475u, 68, 204, 11, 2637, 317, -551 },  // Bokoblin_Middle
-    { 1808363407u, 10816, 130, 9, 2427, 378, -3779 },  // Golem_Little_Fire
-    { 1809256376u, 260, 29, 12, 2641, 210, 1784 },  // Bokoblin_Junior
-    { 1809772442u, 8256, 11, 13, 4461, 139, 3732 },  // Chuchu_Electric_Middle
-    { 1814761004u, 10832, 40, 9, 1986, 528, -2887 },  // Golem_Little_Fire
-    { 1815268906u, 1412, 56, 2, -3101, 546, 1318 },  // Lizalfos_Senior
-    { 1815483415u, 1028, 228, 11, 2107, 138, -103 },  // Lizalfos_Junior
-    { 1817816749u, 1348, 166, 3, -3874, 148, 2540 },  // Lizalfos_Middle
-    { 1818206981u, 10816, 130, 9, 2446, 377, -3792 },  // Golem_Little_Fire
-    { 1819222204u, 5640, 77, 8, -865, 192, 3182 },  // Lynel_Junior
-    { 1819395947u, 6656, 229, 12, 2923, 166, 1769 },  // Chuchu_Junior
-    { 1820735438u, 580, 5, 10, 4375, 300, -3088 },  // Moriblin_Middle
-    { 1822233271u, 388, 238, 8, 789, 117, 2676 },  // Bokoblin_Senior
-    { 1823487044u, 11328, 201, 2, -4415, 614, 565 },  // Golem_Little_Ice
-    { 1824306896u, 293, 112, 7, 733, 220, 2218 },  // Bokoblin_Guard_Junior
-    { 1825124442u, 900, 180, 4, -1748, 212, -1688 },  // Moriblin_Senior
-    { 1826871487u, 2372, 62, 0, -4052, 193, -2621 },  // Lizalfos_Ice
-    { 1826879576u, 10304, 220, 3, -2502, 337, 2322 },  // Golem_Little
-    { 1828321815u, 357, 108, 9, 1226, 430, -2264 },  // Bokoblin_Guard_Middle
-    { 1828639238u, 1412, 90, 10, 3689, 178, -2792 },  // Lizalfos_Senior
-    { 1830839689u, 1412, 91, 2, -4438, 634, 1092 },  // Lizalfos_Senior
-    { 1833514674u, 22536, 198, 12, 2415, 305, 1178 },  // Giant_Junior
-    { 1835399856u, 10304, 109, 4, 844, 309, -3287 },  // Golem_Little
-    { 1839674645u, 11328, 147, 0, -4154, 510, -3589 },  // Golem_Little_Ice
-    { 1840647294u, 1412, 12, 5, -1199, 184, 1273 },  // Lizalfos_Senior
-    { 1840653997u, 7184, 75, 9, 1630, 428, -1860 },  // Chuchu_Fire_Junior
-    { 1841131066u, 324, 54, 7, -186, 139, 2190 },  // Bokoblin_Middle
-    { 1842002486u, 293, 48, 13, 3363, 285, 3217 },  // Bokoblin_Guard_Junior
-    { 1842154516u, 388, 126, 13, 1849, 138, 3493 },  // Bokoblin_Senior
-    { 1842698976u, 356, 25, 6, -1074, 327, 2233 },  // Bokoblin_Middle
-    { 1844671840u, 8192, 18, 3, -1706, 174, 2618 },  // Chuchu_Electric_Junior
-    { 1845244796u, 388, 201, 2, -4396, 625, 719 },  // Bokoblin_Senior
-    { 1845356714u, 1156, 203, 14, -3501, 4, -106 },  // Lizalfos_Senior
-    { 1845649274u, 2116, 56, 2, -2737, 624, 1423 },  // Lizalfos_Ice
-    { 1847162151u, 1348, 44, 3, -2172, 255, 1826 },  // Lizalfos_Middle
-    { 1847314475u, 900, 125, 0, -3179, 442, -3493 },  // Moriblin_Senior
-    { 1847483488u, 1284, 10, 11, 1814, 117, 20 },  // Lizalfos_Junior
-    { 1849283355u, 36, 223, 6, -567, 173, 1597 },  // Bokoblin_Junior
-    { 1849304801u, 388, 180, 4, -1755, 212, -1648 },  // Bokoblin_Senior
-    { 1849620119u, 7184, 94, 9, 2351, 543, -3094 },  // Chuchu_Fire_Junior
-    { 1849900848u, 388, 97, 3, -4496, 147, 2709 },  // Bokoblin_Senior
-    { 1851015492u, 10304, 229, 12, 3042, 113, 1782 },  // Golem_Little
-    { 1852340499u, 1317, 124, 8, 230, 169, 3217 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1853862108u, 388, 97, 3, -4614, 143, 3204 },  // Bokoblin_Senior
-    { 1855094598u, 932, 152, 5, -254, 203, -773 },  // Moriblin_Senior
-    { 1857170048u, 1860, 225, 8, 23, 175, 2933 },  // Lizalfos_Fire
-    { 1859078884u, 6656, 145, 7, 2181, 130, 2007 },  // Chuchu_Junior
-    { 1860336463u, 1876, 40, 9, 2087, 540, -2997 },  // Lizalfos_Fire
-    { 1860486206u, 8768, 194, 7, 458, 116, 1188 },  // Octarock_Forest
-    { 1861487334u, 7808, 209, 0, -2348, 399, -1934 },  // Chuchu_Ice_Senior
-    { 1862145222u, 10304, 42, 9, 1843, 433, -3349 },  // Golem_Little
-    { 1862793938u, 836, 6, 5, -1115, 170, 433 },  // Moriblin_Middle
-    { 1868231484u, 324, 44, 3, -2167, 249, 1724 },  // Bokoblin_Middle
-    { 1873456622u, 8192, 220, 3, -2497, 334, 2292 },  // Chuchu_Electric_Junior
-    { 1874054854u, 10304, 86, 5, 958, 147, -937 },  // Golem_Little
-    { 1875926029u, 11842, 37, 4, 626, 281, -2266 },  // Keese_AllDay
-    { 1876641359u, 6656, 224, 7, 922, 141, 1948 },  // Chuchu_Junior
-    { 1880999369u, 1317, 7, 8, 858, 125, 2538 },  // Lizalfos_Junior_Guard_Ambush
-    { 1883104002u, 68, 224, 7, 968, 144, 1646 },  // Bokoblin_Middle
-    { 1883353556u, 388, 163, 14, -1623, 287, -1126 },  // Bokoblin_Senior
-    { 1885307869u, 260, 224, 7, 862, 118, 1679 },  // Bokoblin_Junior
-    { 1885623856u, 8768, 66, 14, -2428, 310, 745 },  // Octarock_Forest
-    { 1886488924u, 357, 24, 1, -3556, 252, -1494 },  // Bokoblin_Guard_Middle
-    { 1889054055u, 7168, 19, 9, 2574, 363, -1840 },  // Chuchu_Fire_Junior
-    { 1890501329u, 772, 120, 5, 133, 116, 1398 },  // Moriblin_Junior
-    { 1892649614u, 293, 48, 13, 3347, 284, 3227 },  // Bokoblin_Guard_Junior
-    { 1895632717u, 11328, 170, 0, -4163, 511, -3585 },  // Golem_Little_Ice
-    { 1897657612u, 324, 225, 8, -132, 191, 2964 },  // Bokoblin_Middle
-    { 1898781307u, 68, 11, 13, 4472, 139, 3740 },  // Bokoblin_Middle
-    { 1899279996u, 388, 113, 11, 4513, 157, 224 },  // Bokoblin_Senior
-    { 1899609755u, 6656, 37, 4, 656, 280, -2258 },  // Chuchu_Junior
-    { 1902333944u, 900, 148, 1, -3474, 293, -2075 },  // Moriblin_Senior
-    { 1902626328u, 7168, 86, 5, 651, 191, -870 },  // Chuchu_Fire_Junior
-    { 1903632265u, 22536, 7, 13, 1331, 180, 2624 },  // Giant_Junior
-    { 1904605396u, 1348, 97, 3, -4560, 142, 3052 },  // Lizalfos_Middle
-    { 1906649873u, 357, 206, 14, -2801, 356, -701 },  // Bokoblin_Guard_Middle
-    { 1908293531u, 900, 93, 0, -3929, 426, -3171 },  // Moriblin_Senior
-    { 1908735941u, 132, 95, 4, -1938, 212, -1531 },  // Bokoblin_Senior
-    { 1912782624u, 388, 5, 10, 4178, 304, -3290 },  // Bokoblin_Senior
-    { 1913314230u, 324, 225, 8, -58, 172, 2867 },  // Bokoblin_Middle
-    { 1913317851u, 7232, 86, 5, 660, 193, -870 },  // Chuchu_Fire_Middle
-    { 1915475430u, 357, 225, 8, 27, 185, 2904 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1915990937u, 7168, 19, 9, 2635, 359, -1893 },  // Chuchu_Fire_Junior
-    { 1917352436u, 292, 25, 6, -1023, 287, 2164 },  // Bokoblin_Junior
-    { 1918424871u, 324, 224, 7, 867, 118, 1672 },  // Bokoblin_Middle
-    { 1919525600u, 324, 204, 11, 2631, 317, -553 },  // Bokoblin_Middle
-    { 1920337170u, 357, 20, 3, -4642, 138, 3835 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1921736093u, 7680, 91, 2, -4572, 619, 722 },  // Chuchu_Ice_Junior
-    { 1924641971u, 12866, 236, 12, 4063, 518, 1367 },  // Keese_Ice_AllDay
-    { 1924732515u, 11842, 160, 5, -199, 141, -1204 },  // Keese_AllDay
-    { 1925755934u, 6656, 210, 10, 4126, 291, -3033 },  // Chuchu_Junior
-    { 1927188256u, 836, 5, 10, 4115, 307, -3266 },  // Moriblin_Middle
-    { 1928348481u, 357, 125, 0, -3627, 344, -3801 },  // Bokoblin_Guard_Middle
-    { 1929989223u, 1348, 113, 11, 3949, 143, 401 },  // Lizalfos_Middle
-    { 1931888268u, 7680, 201, 2, -4486, 617, 697 },  // Chuchu_Ice_Junior
-    { 1933128425u, 388, 102, 2, -3623, 595, 955 },  // Bokoblin_Senior
-    { 1933212329u, 10304, 215, 5, 361, 115, -760 },  // Golem_Little
-    { 1934931253u, 2372, 56, 2, -3245, 648, 1605 },  // Lizalfos_Ice
-    { 1935661589u, 10816, 65, 9, 1385, 423, -1579 },  // Golem_Little_Fire
-    { 1935756369u, 293, 215, 5, 426, 119, -681 },  // Bokoblin_Guard_Junior
-    { 1937978475u, 11842, 49, 3, -3675, 444, 1326 },  // Keese_AllDay
-    { 1938893969u, 324, 204, 11, 2626, 317, -556 },  // Bokoblin_Middle
-    { 1940439370u, 324, 167, 5, 795, 130, 21 },  // Bokoblin_Middle
-    { 1941089944u, 11328, 106, 0, -2874, 496, -2302 },  // Golem_Little_Ice
-    { 1943232225u, 11874, 151, 5, -419, 132, -805 },  // Keese_AllDay
-    { 1943384257u, 11874, 154, 5, -91, 143, -932 },  // Keese_AllDay
-    { 1946214827u, 8768, 135, 5, -255, 133, 1350 },  // Octarock_Forest
-    { 1946959066u, 36, 214, 6, -652, 190, 2192 },  // Bokoblin_Junior
-    { 1949698080u, 22600, 80, 5, -1704, 112, 1777 },  // Giant_Middle
-    { 1951412392u, 388, 188, 9, 1545, 202, -3697 },  // Bokoblin_Senior
-    { 1951747422u, 1156, 203, 14, -3491, 1, -151 },  // Lizalfos_Senior
-    { 1953264438u, 1412, 7, 8, 900, 117, 2460 },  // Lizalfos_Senior
-    { 1953745303u, 6656, 30, 7, 1949, 152, 2360 },  // Chuchu_Junior
-    { 1954700713u, 7232, 191, 10, 3369, 299, -2796 },  // Chuchu_Fire_Middle
-    { 1956979855u, 2628, 26, 3, -2829, 241, 2371 },  // Lizalfos_Electric
-    { 1957278813u, 900, 228, 11, 2166, 144, 38 },  // Moriblin_Senior
-    { 1959511061u, 11842, 230, 13, 1348, 195, 3289 },  // Keese_AllDay
-    { 1962291562u, 388, 17, 9, 2492, 171, -932 },  // Bokoblin_Senior
-    { 1967190464u, 1348, 236, 12, 3903, 482, 1470 },  // Lizalfos_Middle
-    { 1970436090u, 7232, 130, 9, 2122, 317, -3614 },  // Chuchu_Fire_Middle
-    { 1972193600u, 357, 109, 4, 630, 340, -3256 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1972256926u, 9280, 130, 9, 2391, 399, -3661 },  // Octarock_Stone
-    { 1974948969u, 11842, 230, 13, 1349, 194, 3288 },  // Keese_AllDay
-    { 1977324499u, 357, 148, 1, -3457, 284, -2068 },  // Bokoblin_Guard_Middle
-    { 1980816649u, 7680, 56, 2, -3045, 675, 1535 },  // Chuchu_Ice_Junior
-    { 1981696162u, 9792, 56, 2, -3319, 605, 1150 },  // Octarock_Snow
-    { 1982843887u, 1284, 179, 8, 944, 108, 3852 },  // Lizalfos_Junior
-    { 1983007691u, 1284, 124, 8, 279, 147, 3148 },  // Lizalfos_Junior
-    { 1983688223u, 4740, 86, 5, 766, 186, -751 },  // Wizzrobe_Ice_Senior
-    { 1985877316u, 580, 5, 10, 4341, 297, -3116 },  // Moriblin_Middle
-    { 1986366784u, 580, 110, 10, 4465, 106, -2038 },  // Moriblin_Middle
-    { 1986857509u, 7168, 191, 10, 3602, 224, -2786 },  // Chuchu_Fire_Junior
-    { 1988051576u, 11328, 62, 0, -4434, 215, -2227 },  // Golem_Little_Ice
-    { 1992271001u, 357, 102, 2, -3649, 599, 953 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 1992809093u, 1412, 91, 2, -4756, 613, 1357 },  // Lizalfos_Senior
-    { 1996412574u, 1444, 158, 5, -462, 127, -1052 },  // Lizalfos_Senior
-    { 1996844321u, 1028, 10, 11, 1416, 115, 131 },  // Lizalfos_Junior
-    { 1998405018u, 1444, 160, 5, -238, 116, -1183 },  // Lizalfos_Senior
-    { 1998519510u, 8192, 61, 13, 1623, 195, 3814 },  // Chuchu_Electric_Junior
-    { 1999133889u, 11842, 86, 5, 696, 198, -815 },  // Keese_AllDay
-    { 1999779604u, 324, 127, 4, 1193, 130, -976 },  // Bokoblin_Middle
-    { 2000020259u, 1348, 46, 3, -3239, 126, 2238 },  // Lizalfos_Middle
-    { 2000256890u, 388, 18, 3, -1663, 90, 2375 },  // Bokoblin_Senior
-    { 2000417074u, 1876, 40, 9, 2036, 582, -2847 },  // Lizalfos_Fire
-    { 2003312832u, 388, 139, 3, -4625, 130, 3529 },  // Bokoblin_Senior
-    { 2009832062u, 22664, 172, 0, -4531, 333, -2679 },  // Giant_Senior
-    { 2010375149u, 4, 144, 7, 511, 121, 1271 },  // Bokoblin_Junior
-    { 2010392263u, 260, 168, 5, 197, 115, 1522 },  // Bokoblin_Junior
-    { 2012355687u, 10304, 220, 3, -2534, 320, 2316 },  // Golem_Little
-    { 2013579223u, 132, 84, 10, 4349, 398, -884 },  // Bokoblin_Senior
-    { 2014166279u, 6720, 210, 10, 4135, 291, -3033 },  // Chuchu_Middle
-    { 2014415266u, 68, 78, 9, 2099, 101, -600 },  // Bokoblin_Middle
-    { 2014895848u, 388, 84, 10, 4347, 398, -879 },  // Bokoblin_Senior
-    { 2017199432u, 1348, 64, 1, -2951, 313, -1691 },  // Lizalfos_Middle
-    { 2017283488u, 6656, 108, 4, 728, 287, -2331 },  // Chuchu_Junior
-    { 2017745119u, 10832, 42, 9, 1394, 508, -3170 },  // Golem_Little_Fire
-    { 2018115166u, 836, 35, 14, -1994, 262, -67 },  // Moriblin_Middle
-    { 2020294572u, 324, 126, 13, 2102, 124, 3927 },  // Bokoblin_Middle
-    { 2020369701u, 7168, 226, 9, 2102, 344, -1398 },  // Chuchu_Fire_Junior
-    { 2022306038u, 3220, 187, 9, 2167, 634, -2295 },  // Moriblin_Senior_Volcano
-    { 2028075378u, 6784, 131, 14, -2674, 324, -1028 },  // Chuchu_Senior
-    { 2034362192u, 3844, 108, 4, 828, 284, -2351 },  // Bokoblin_Bone_Junior_AllDay
-    { 2034851750u, 1348, 46, 3, -3235, 126, 2230 },  // Lizalfos_Middle
-    { 2036022840u, 11328, 33, 0, -2143, 491, -3075 },  // Golem_Little_Ice
-    { 2036150519u, 1092, 97, 3, -4572, 140, 2641 },  // Lizalfos_Middle
-    { 2043571034u, 388, 20, 3, -4635, 133, 3857 },  // Bokoblin_Senior
-    { 2044643248u, 260, 145, 7, 2311, 211, 2224 },  // Bokoblin_Junior
-    { 2046826710u, 6720, 103, 11, 2766, 446, -571 },  // Chuchu_Middle
-    { 2050629132u, 772, 229, 12, 2640, 205, 2092 },  // Moriblin_Junior
-    { 2051771833u, 1348, 31, 11, 3288, 119, 341 },  // Lizalfos_Middle
-    { 2053061311u, 644, 218, 1, -3544, 328, -1034 },  // Moriblin_Senior
-    { 2054541079u, 1092, 6, 5, -1140, 142, 436 },  // Lizalfos_Middle
-    { 2054599949u, 388, 12, 5, -1114, 168, 1253 },  // Bokoblin_Senior
-    { 2055079404u, 324, 52, 12, 3090, 164, 2164 },  // Bokoblin_Middle
-    { 2055094118u, 260, 68, 3, -3671, 149, 2676 },  // Bokoblin_Junior
-    { 2056815794u, 292, 223, 6, -742, 172, 1712 },  // Bokoblin_Junior
-    { 2057042451u, 7744, 56, 2, -3035, 667, 1584 },  // Chuchu_Ice_Middle
-    { 2057302680u, 10336, 154, 5, -135, 128, -968 },  // Golem_Little
-    { 2057560765u, 1444, 156, 5, -365, 172, -853 },  // Lizalfos_Senior
-    { 2059498382u, 324, 210, 10, 4195, 299, -3038 },  // Bokoblin_Middle
-    { 2062111936u, 357, 102, 2, -3535, 249, 370 },  // Bokoblin_Guard_Middle
-    { 2063793320u, 388, 84, 10, 4343, 398, -881 },  // Bokoblin_Senior
-    { 2064943255u, 7712, 25, 6, -1152, 251, 2114 },  // Chuchu_Ice_Junior
-    { 2065018018u, 8768, 86, 5, 567, 143, -947 },  // Octarock_Forest
-    { 2065188053u, 11328, 102, 2, -4079, 783, 810 },  // Golem_Little_Ice
-    { 2066871400u, 11328, 201, 2, -4419, 614, 575 },  // Golem_Little_Ice
-    { 2066923708u, 10304, 52, 12, 3326, 108, 2757 },  // Golem_Little
-    { 2068825377u, 836, 35, 14, -1992, 262, -79 },  // Moriblin_Middle
-    { 2069877256u, 10304, 86, 5, 557, 169, -728 },  // Golem_Little
-    { 2071071591u, 11328, 49, 2, -4177, 598, 1174 },  // Golem_Little_Ice
-    { 2074604875u, 1317, 46, 3, -3234, 134, 2256 },  // Lizalfos_Guard_Junior
-    { 2075408184u, 11328, 63, 0, -2250, 419, -2367 },  // Golem_Little_Ice
-    { 2078192644u, 772, 229, 12, 2937, 117, 2136 },  // Moriblin_Junior
-    { 2078958192u, 836, 5, 10, 4190, 325, -3225 },  // Moriblin_Middle
-    { 2083136285u, 22600, 103, 11, 2931, 313, -298 },  // Giant_Middle
-    { 2083791362u, 68, 233, 1, -3656, 233, -761 },  // Bokoblin_Middle
-    { 2084113427u, 10816, 42, 9, 1787, 551, -3203 },  // Golem_Little_Fire
-    { 2085217934u, 7248, 39, 9, 2041, 555, -2176 },  // Chuchu_Fire_Middle
-    { 2086079447u, 324, 99, 13, 1946, 153, 3427 },  // Bokoblin_Middle
-    { 2087614592u, 4, 59, 7, 1339, 303, 1549 },  // Bokoblin_Junior
-    { 2087762100u, 2884, 220, 3, -2210, 357, 2204 },  // Lizalfos_Electric
-    { 2087827184u, 11842, 107, 10, 4649, 200, -3700 },  // Keese_AllDay
-    { 2087991483u, 772, 237, 5, -1621, 143, 1435 },  // Moriblin_Junior
-    { 2089548478u, 8256, 44, 3, -2034, 154, 1966 },  // Chuchu_Electric_Middle
-    { 2090677285u, 1412, 46, 3, -3240, 126, 2228 },  // Lizalfos_Senior
-    { 2091926928u, 8768, 36, 14, -2410, 207, -880 },  // Octarock_Forest
-    { 2092134429u, 324, 229, 12, 2750, 229, 2419 },  // Bokoblin_Middle
-    { 2093758563u, 357, 83, 2, -3568, 211, 2070 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2096714846u, 836, 210, 10, 4157, 287, -3003 },  // Moriblin_Middle
-    { 2097580945u, 1860, 188, 9, 1716, 429, -3413 },  // Lizalfos_Fire
-    { 2099885743u, 293, 216, 14, -1225, 121, -197 },  // Bokoblin_Guard_Junior
-    { 2100512444u, 260, 145, 7, 2164, 118, 2033 },  // Bokoblin_Junior
-    { 2100709577u, 1412, 64, 1, -2968, 317, -1698 },  // Lizalfos_Senior
-    { 2103695235u, 10816, 130, 9, 2122, 318, -3599 },  // Golem_Little_Fire
-    { 2103883670u, 11328, 92, 0, -3071, 559, -2730 },  // Golem_Little_Ice
-    { 2104316432u, 10304, 86, 5, 961, 150, -928 },  // Golem_Little
-    { 2104648910u, 8768, 176, 14, -2324, 208, -1090 },  // Octarock_Forest
-    { 2104838801u, 1348, 106, 0, -2610, 442, -1934 },  // Lizalfos_Middle
-    { 2105510824u, 388, 166, 3, -3752, 138, 2510 },  // Bokoblin_Senior
-    { 2108589222u, 388, 16, 1, -4179, 297, -1854 },  // Bokoblin_Senior
-    { 2113170019u, 7312, 75, 9, 1826, 391, -1668 },  // Chuchu_Fire_Senior
-    { 2119228628u, 11842, 107, 10, 4663, 200, -3717 },  // Keese_AllDay
-    { 2120870626u, 324, 48, 13, 3361, 279, 3243 },  // Bokoblin_Middle
-    { 2125177745u, 293, 224, 7, 989, 154, 1617 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2127113634u, 324, 200, 4, 649, 143, -1236 },  // Bokoblin_Middle
-    { 2128233397u, 1412, 12, 5, -1101, 184, 1258 },  // Lizalfos_Senior
-    { 2129017839u, 6656, 229, 12, 2641, 195, 2020 },  // Chuchu_Junior
-    { 2129681076u, 6656, 65, 4, 1209, 139, -1067 },  // Chuchu_Junior
-    { 2130351636u, 11328, 92, 0, -2952, 523, -2686 },  // Golem_Little_Ice
-    { 2131165841u, 1876, 75, 9, 1842, 389, -1606 },  // Lizalfos_Fire
-    { 2131371552u, 260, 173, 5, -907, 123, 1130 },  // Bokoblin_Junior
-    { 2133989757u, 388, 233, 1, -3655, 233, -768 },  // Bokoblin_Senior
-    { 2134643683u, 1092, 110, 10, 4399, 106, -1793 },  // Lizalfos_Middle
-    { 2136845834u, 293, 238, 8, 729, 126, 2781 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2137535942u, 900, 188, 9, 1556, 202, -3685 },  // Moriblin_Senior
-    { 2138612159u, 68, 228, 11, 2167, 118, -3 },  // Bokoblin_Middle
-    { 2141826487u, 836, 26, 3, -2676, 276, 2322 },  // Moriblin_Middle
-    { 2144238695u, 836, 216, 14, -1219, 169, -236 },  // Moriblin_Middle
-    { 2145478520u, 260, 145, 7, 2151, 118, 1916 },  // Bokoblin_Junior
-    { 2146143232u, 3844, 98, 4, 103, 283, -1826 },  // Bokoblin_Bone_Junior_AllDay
-    { 2146942138u, 1317, 113, 11, 3928, 148, 396 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2148547916u, 1028, 47, 11, 1634, 115, 487 },  // Lizalfos_Junior
-    { 2151389425u, 292, 51, 6, -808, 184, 1700 },  // Bokoblin_Junior
-    { 2151832912u, 388, 227, 10, 3274, 436, -1615 },  // Bokoblin_Senior
-    { 2152361388u, 644, 218, 1, -3553, 329, -1029 },  // Moriblin_Senior
-    { 2153855979u, 324, 38, 9, 1795, 205, -746 },  // Bokoblin_Middle
-    { 2155229726u, 2372, 125, 0, -3397, 506, -3540 },  // Lizalfos_Ice
-    { 2156231849u, 6656, 11, 13, 4516, 122, 3651 },  // Chuchu_Junior
-    { 2159613305u, 324, 17, 9, 2490, 171, -927 },  // Bokoblin_Middle
-    { 2162445582u, 1092, 231, 14, -1621, 255, -858 },  // Lizalfos_Middle
-    { 2162556710u, 293, 43, 5, 581, 177, 596 },  // Bokoblin_Guard_Junior
-    { 2166779339u, 1412, 125, 0, -3170, 442, -3493 },  // Lizalfos_Senior
-    { 2168617790u, 324, 229, 12, 2823, 146, 1842 },  // Bokoblin_Middle
-    { 2173448671u, 10304, 94, 9, 2400, 501, -3377 },  // Golem_Little
-    { 2175633390u, 7184, 40, 9, 1956, 517, -2865 },  // Chuchu_Fire_Junior
-    { 2176664501u, 132, 94, 9, 2721, 345, -3340 },  // Bokoblin_Senior
-    { 2176922513u, 8192, 213, 13, 2541, 106, 3922 },  // Chuchu_Electric_Junior
-    { 2177563943u, 8768, 66, 14, -2480, 312, 740 },  // Octarock_Forest
-    { 2178230115u, 6656, 224, 7, 854, 126, 1874 },  // Chuchu_Junior
-    { 2180713761u, 1412, 170, 0, -4049, 298, -3198 },  // Lizalfos_Senior
-    { 2181188996u, 36, 223, 6, -559, 173, 1591 },  // Bokoblin_Junior
-    { 2181367355u, 6656, 2, 11, 3205, 544, -1054 },  // Chuchu_Junior
-    { 2182987881u, 2372, 91, 2, -4439, 634, 1083 },  // Lizalfos_Ice
-    { 2185518803u, 7232, 94, 9, 2260, 444, -3542 },  // Chuchu_Fire_Middle
-    { 2188536129u, 8768, 86, 5, 781, 154, -1037 },  // Octarock_Forest
-    { 2188598154u, 6656, 210, 10, 4085, 287, -3056 },  // Chuchu_Junior
-    { 2190545148u, 7232, 107, 10, 4687, 195, -3708 },  // Chuchu_Fire_Middle
-    { 2192906181u, 2372, 56, 2, -3199, 650, 1612 },  // Lizalfos_Ice
-    { 2197224257u, 1381, 225, 8, 32, 173, 2979 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 2201199036u, 8192, 7, 13, 1102, 229, 2546 },  // Chuchu_Electric_Junior
-    { 2202720944u, 1860, 104, 10, 3397, 125, -3233 },  // Lizalfos_Fire
-    { 2203005248u, 132, 218, 1, -3602, 328, -909 },  // Bokoblin_Senior
-    { 2203036677u, 1444, 157, 5, -162, 170, -1081 },  // Lizalfos_Senior
-    { 2207405265u, 1284, 0, 8, 467, 114, 2015 },  // Lizalfos_Junior
-    { 2207458819u, 2628, 68, 3, -4127, 159, 2596 },  // Lizalfos_Electric
-    { 2207749110u, 324, 18, 3, -1671, 90, 2381 },  // Bokoblin_Middle
-    { 2212108301u, 836, 11, 13, 4648, 163, 3718 },  // Moriblin_Middle
-    { 2212841258u, 357, 139, 3, -4862, 151, 3525 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2217310679u, 8320, 108, 4, 766, 280, -2290 },  // Chuchu_Electric_Senior
-    { 2217612944u, 7248, 94, 9, 2226, 555, -3025 },  // Chuchu_Fire_Middle
-    { 2218804952u, 11328, 106, 0, -2775, 417, -2038 },  // Golem_Little_Ice
-    { 2219312382u, 7232, 19, 9, 2456, 401, -1852 },  // Chuchu_Fire_Middle
-    { 2220233468u, 1412, 62, 0, -4047, 193, -2629 },  // Lizalfos_Senior
-    { 2222086775u, 7744, 86, 5, 770, 180, -751 },  // Chuchu_Ice_Middle
-    { 2227823524u, 11328, 62, 0, -4430, 214, -2222 },  // Golem_Little_Ice
-    { 2228793224u, 357, 238, 8, 762, 124, 3083 },  // Bokoblin_Guard_Middle_Ambush
-    { 2229237587u, 4, 144, 5, 231, 116, 1301 },  // Bokoblin_Junior
-    { 2237470081u, 324, 68, 3, -3612, 144, 2643 },  // Bokoblin_Middle
-    { 2239269747u, 292, 237, 6, -1433, 194, 1602 },  // Bokoblin_Junior
-    { 2239721882u, 6720, 101, 4, -241, 247, -2206 },  // Chuchu_Middle
-    { 2241228943u, 1284, 228, 11, 2066, 115, 43 },  // Lizalfos_Junior
-    { 2241546783u, 293, 112, 8, 600, 157, 2230 },  // Bokoblin_Guard_Junior
-    { 2241591825u, 1317, 64, 1, -2947, 305, -1710 },  // Lizalfos_Guard_Junior
-    { 2241838199u, 10304, 86, 5, 896, 152, -949 },  // Golem_Little
-    { 2243607292u, 7168, 130, 9, 2293, 433, -3563 },  // Chuchu_Fire_Junior
-    { 2247680276u, 324, 225, 8, -74, 181, 2904 },  // Bokoblin_Middle
-    { 2249931094u, 1348, 87, 8, -80, 108, 3890 },  // Lizalfos_Middle
-    { 2250828964u, 8768, 143, 8, 933, 132, 3376 },  // Octarock_Forest
-    { 2252804642u, 11328, 106, 0, -2782, 417, -2040 },  // Golem_Little_Ice
-    { 2254514028u, 6656, 229, 12, 2774, 157, 1870 },  // Chuchu_Junior
-    { 2256856602u, 7168, 188, 4, 1365, 295, -3582 },  // Chuchu_Fire_Junior
-    { 2259632802u, 324, 44, 3, -2129, 228, 1740 },  // Bokoblin_Middle
-    { 2262787775u, 7232, 109, 4, 216, 280, -3202 },  // Chuchu_Fire_Middle
-    { 2265198937u, 68, 44, 3, -2061, 208, 1988 },  // Bokoblin_Middle
-    { 2266037766u, 10816, 65, 9, 1383, 420, -1567 },  // Golem_Little_Fire
-    { 2266274072u, 1317, 96, 3, -4151, 148, 3095 },  // Lizalfos_Guard_Junior
-    { 2269320666u, 11328, 56, 2, -2773, 663, 1308 },  // Golem_Little_Ice
-    { 2271554321u, 260, 229, 12, 2618, 227, 2179 },  // Bokoblin_Junior
-    { 2272172473u, 836, 170, 0, -4434, 392, -3390 },  // Moriblin_Middle
-    { 2273179989u, 1284, 10, 11, 1887, 116, 208 },  // Lizalfos_Junior
-    { 2273913775u, 7184, 142, 9, 1707, 575, -2326 },  // Chuchu_Fire_Junior
-    { 2274298077u, 1860, 184, 10, 3625, 334, -1148 },  // Lizalfos_Fire
-    { 2274877029u, 388, 102, 2, -3628, 595, 946 },  // Bokoblin_Senior
-    { 2277834141u, 7680, 92, 0, -3127, 575, -2782 },  // Chuchu_Ice_Junior
-    { 2279879894u, 10832, 39, 9, 2147, 559, -2054 },  // Golem_Little_Fire
-    { 2283319775u, 7232, 42, 9, 1643, 503, -3301 },  // Chuchu_Fire_Middle
-    { 2284309825u, 836, 133, 8, -314, 121, 3525 },  // Moriblin_Middle
-    { 2284947922u, 5736, 151, 5, -346, 223, -826 },  // Lynel_Middle
-    { 2285138637u, 1284, 198, 12, 2743, 224, 1198 },  // Lizalfos_Junior
-    { 2288117225u, 324, 23, 13, 2486, 154, 3319 },  // Bokoblin_Middle
-    { 2291136323u, 8256, 11, 13, 4587, 139, 3702 },  // Chuchu_Electric_Middle
-    { 2294288162u, 6720, 2, 11, 3214, 545, -1047 },  // Chuchu_Middle
-    { 2296281886u, 4, 11, 13, 4502, 106, 3537 },  // Bokoblin_Junior
-    { 2297187145u, 8768, 104, 10, 3329, 175, -3011 },  // Octarock_Forest
-    { 2299809648u, 900, 117, 0, -3695, 345, -3812 },  // Moriblin_Senior
-    { 2301577128u, 293, 67, 14, -3929, 164, -64 },  // Bokoblin_Guard_Junior
-    { 2302768252u, 1876, 40, 9, 1941, 548, -2538 },  // Lizalfos_Fire
-    { 2304287741u, 7248, 42, 9, 1524, 506, -3335 },  // Chuchu_Fire_Middle
-    { 2304593766u, 324, 44, 3, -2192, 198, 1742 },  // Bokoblin_Middle
-    { 2305790095u, 388, 139, 3, -4864, 145, 3550 },  // Bokoblin_Senior
-    { 2306303971u, 6656, 229, 12, 2679, 216, 2282 },  // Chuchu_Junior
-    { 2306510577u, 8768, 36, 14, -2401, 209, -1030 },  // Octarock_Forest
-    { 2307325139u, 68, 127, 4, 913, 122, -1207 },  // Bokoblin_Middle
-    { 2309224492u, 324, 29, 7, 2159, 215, 1383 },  // Bokoblin_Middle
-    { 2311097034u, 324, 11, 13, 4652, 163, 3728 },  // Bokoblin_Middle
-    { 2311411558u, 3476, 134, 9, 2696, 727, -2372 },  // Moriblin_Senior_Volcano
-    { 2311530784u, 900, 56, 2, -3421, 639, 1159 },  // Moriblin_Senior
-    { 2313742864u, 9280, 219, 2, -3699, 244, 1963 },  // Octarock_Stone
-    { 2315555316u, 8768, 144, 7, 386, 120, 1318 },  // Octarock_Forest
-    { 2317363278u, 1348, 164, 4, 722, 241, -1562 },  // Lizalfos_Middle
-    { 2317415999u, 772, 43, 5, 581, 192, 578 },  // Moriblin_Junior
-    { 2322393558u, 324, 61, 13, 1718, 269, 3665 },  // Bokoblin_Middle
-    { 2324086192u, 8192, 220, 3, -2512, 325, 2282 },  // Chuchu_Electric_Junior
-    { 2326362082u, 644, 92, 0, -2807, 669, -2873 },  // Moriblin_Senior
-    { 2328299118u, 388, 48, 13, 3370, 279, 3245 },  // Bokoblin_Senior
-    { 2328776473u, 5188, 69, 13, 1689, 275, 3099 },  // Wizzrobe_Electric
-    { 2329894876u, 260, 190, 7, -340, 125, 1576 },  // Bokoblin_Junior
-    { 2330103885u, 1412, 46, 3, -3244, 126, 2231 },  // Lizalfos_Senior
-    { 2331614943u, 1284, 228, 11, 2236, 148, -174 },  // Lizalfos_Junior
-    { 2332108134u, 2116, 236, 12, 3965, 493, 1452 },  // Lizalfos_Ice
-    { 2337498919u, 324, 204, 11, 2636, 317, -556 },  // Bokoblin_Middle
-    { 2342281826u, 260, 54, 7, -183, 125, 2194 },  // Bokoblin_Junior
-    { 2344143522u, 8768, 104, 10, 3446, 159, -3169 },  // Octarock_Forest
-    { 2344769805u, 7184, 42, 9, 1387, 508, -3122 },  // Chuchu_Fire_Junior
-    { 2346821368u, 324, 234, 11, 1728, 118, -89 },  // Bokoblin_Middle
-    { 2347608143u, 1348, 203, 1, -3799, 340, -375 },  // Lizalfos_Middle
-    { 2349472725u, 292, 214, 6, -792, 193, 1834 },  // Bokoblin_Junior
-    { 2350777073u, 357, 125, 0, -3675, 356, -3831 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2355101449u, 7168, 11, 13, 4615, 126, 3552 },  // Chuchu_Fire_Junior
-    { 2357034192u, 4, 225, 8, -182, 176, 2972 },  // Bokoblin_Junior
-    { 2358441937u, 388, 201, 2, -4397, 625, 709 },  // Bokoblin_Senior
-    { 2358552805u, 1317, 16, 1, -4375, 222, -1921 },  // Lizalfos_Guard_Junior
-    { 2360589281u, 8768, 123, 8, 720, 134, 3276 },  // Octarock_Forest
-    { 2364792377u, 4, 145, 7, 2076, 122, 1795 },  // Bokoblin_Junior
-    { 2365382684u, 293, 18, 3, -1674, 95, 2355 },  // Bokoblin_Guard_Junior
-    { 2370675230u, 8192, 238, 8, 783, 116, 2880 },  // Chuchu_Electric_Junior
-    { 2371913686u, 388, 20, 3, -4644, 133, 3858 },  // Bokoblin_Senior
-    { 2372391847u, 10304, 191, 10, 3341, 325, -2755 },  // Golem_Little
-    { 2372621697u, 324, 52, 12, 3230, 187, 2085 },  // Bokoblin_Middle
-    { 2372794855u, 1092, 110, 10, 4474, 104, -2057 },  // Lizalfos_Middle
-    { 2373123040u, 1909, 40, 9, 1677, 528, -2831 },  // Lizalfos_Fire_Guard_Ambush
-    { 2373280731u, 3588, 108, 4, 726, 285, -2393 },  // Bokoblin_Bone_Junior_AllDay
-    { 2377497172u, 8256, 61, 13, 1636, 251, 3736 },  // Chuchu_Electric_Middle
-    { 2378625228u, 5768, 70, 0, -1313, 323, -3567 },  // Lynel_Senior
-    { 2380115926u, 1412, 231, 14, -1692, 256, -719 },  // Lizalfos_Senior
-    { 2382087900u, 68, 88, 13, 3697, 108, 3800 },  // Bokoblin_Middle
-    { 2382722075u, 388, 33, 0, -2672, 346, -3351 },  // Bokoblin_Senior
-    { 2383034335u, 324, 111, 13, 2411, 329, 2764 },  // Bokoblin_Middle
-    { 2384048126u, 1412, 84, 10, 4355, 377, -625 },  // Lizalfos_Senior
-    { 2385266868u, 11874, 157, 5, -86, 155, -1071 },  // Keese_AllDay
-    { 2386137374u, 388, 12, 5, -1114, 168, 1253 },  // Bokoblin_Senior
-    { 2386225924u, 1092, 6, 5, -1088, 142, 422 },  // Lizalfos_Middle
-    { 2387082804u, 324, 186, 11, 1048, 121, 289 },  // Bokoblin_Middle
-    { 2387815353u, 11328, 102, 2, -4108, 783, 772 },  // Golem_Little_Ice
-    { 2388077252u, 10832, 42, 9, 1565, 507, -3199 },  // Golem_Little_Fire
-    { 2389254047u, 900, 1, 10, 3059, 382, -1131 },  // Moriblin_Senior
-    { 2392764315u, 6656, 177, 7, 2012, 156, 2101 },  // Chuchu_Junior
-    { 2394988098u, 1348, 129, 1, -3123, 264, -1266 },  // Lizalfos_Middle
-    { 2395379080u, 9280, 130, 9, 2168, 334, -3642 },  // Octarock_Stone
-    { 2395398727u, 5188, 238, 8, 878, 130, 2917 },  // Wizzrobe_Electric
-    { 2395704217u, 8320, 131, 14, -2667, 351, -934 },  // Chuchu_Electric_Senior
-    { 2396315136u, 357, 56, 2, -3009, 668, 1580 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2397205366u, 7168, 42, 9, 1519, 504, -3343 },  // Chuchu_Fire_Junior
-    { 2397510757u, 11328, 91, 2, -4424, 620, 825 },  // Golem_Little_Ice
-    { 2397773705u, 7184, 94, 9, 2223, 555, -3033 },  // Chuchu_Fire_Junior
-    { 2399499615u, 5188, 230, 13, 1341, 200, 3266 },  // Wizzrobe_Electric
-    { 2400408769u, 8192, 115, 0, -787, 340, -3529 },  // Chuchu_Electric_Junior
-    { 2400525887u, 6720, 21, 14, -1391, 201, -352 },  // Chuchu_Middle
-    { 2403151732u, 11328, 91, 2, -4190, 599, 1160 },  // Golem_Little_Ice
-    { 2404622425u, 324, 164, 4, 833, 220, -1522 },  // Bokoblin_Middle
-    { 2407415524u, 324, 53, 5, -922, 126, 836 },  // Bokoblin_Middle
-    { 2407561402u, 7168, 191, 10, 3374, 297, -2797 },  // Chuchu_Fire_Junior
-    { 2407650905u, 772, 223, 7, -452, 125, 1713 },  // Moriblin_Junior
-    { 2409215851u, 1317, 7, 8, 858, 125, 2502 },  // Lizalfos_Junior_Guard_Ambush
-    { 2409231116u, 4, 122, 7, 2042, 123, 1930 },  // Bokoblin_Junior
-    { 2411315904u, 772, 15, 11, 3226, 259, -73 },  // Moriblin_Junior
-    { 2412300446u, 836, 6, 5, -1071, 175, 564 },  // Moriblin_Middle
-    { 2412842669u, 293, 73, 6, -1225, 193, 1670 },  // Bokoblin_Guard_Junior
-    { 2416373648u, 1412, 218, 1, -3670, 356, -995 },  // Lizalfos_Senior
-    { 2416641607u, 1028, 61, 13, 1685, 107, 3926 },  // Lizalfos_Junior
-    { 2418124650u, 324, 225, 8, -387, 126, 3163 },  // Bokoblin_Middle
-    { 2421122118u, 388, 12, 5, -1190, 168, 1230 },  // Bokoblin_Senior
-    { 2423914139u, 1284, 225, 8, -0, 181, 2906 },  // Lizalfos_Junior
-    { 2424153178u, 1348, 105, 3, -2136, 168, 3233 },  // Lizalfos_Middle
-    { 2424261588u, 68, 44, 3, -2063, 208, 1987 },  // Bokoblin_Middle
-    { 2425476777u, 7168, 19, 9, 2671, 331, -1840 },  // Chuchu_Fire_Junior
-    { 2428902845u, 7680, 236, 12, 4018, 502, 1433 },  // Chuchu_Ice_Junior
-    { 2429249575u, 4164, 237, 5, -1534, 143, 1530 },  // Wizzrobe_Fire
-    { 2429643116u, 388, 83, 2, -3594, 221, 2040 },  // Bokoblin_Senior
-    { 2434473801u, 8768, 194, 7, 541, 119, 1144 },  // Octarock_Forest
-    { 2435395812u, 388, 18, 3, -1663, 90, 2380 },  // Bokoblin_Senior
-    { 2440227174u, 1876, 40, 9, 1993, 562, -2595 },  // Lizalfos_Fire
-    { 2441985259u, 11842, 86, 5, 692, 202, -818 },  // Keese_AllDay
-    { 2443767822u, 7680, 56, 2, -3096, 666, 1537 },  // Chuchu_Ice_Junior
-    { 2449366576u, 324, 168, 7, 285, 115, 1664 },  // Bokoblin_Middle
-    { 2453503282u, 6656, 124, 8, 498, 130, 3116 },  // Chuchu_Junior
-    { 2455660787u, 101, 104, 10, 3369, 329, -3673 },  // Bokoblin_Guard_Middle
-    { 2456694075u, 388, 16, 1, -4267, 262, -1904 },  // Bokoblin_Senior
-    { 2457284002u, 7712, 73, 6, -1254, 251, 2055 },  // Chuchu_Ice_Junior
-    { 2457491863u, 772, 237, 5, -1644, 139, 1471 },  // Moriblin_Junior
-    { 2458121559u, 260, 225, 8, -77, 180, 2901 },  // Bokoblin_Junior
-    { 2464594577u, 324, 210, 10, 4203, 296, -3027 },  // Bokoblin_Middle
-    { 2465828481u, 11328, 170, 0, -4331, 482, -3643 },  // Golem_Little_Ice
-    { 2465964765u, 8768, 36, 14, -2197, 207, -770 },  // Octarock_Forest
-    { 2466875362u, 1348, 233, 1, -3643, 233, -767 },  // Lizalfos_Middle
-    { 2468192473u, 324, 52, 12, 3161, 173, 2059 },  // Bokoblin_Middle
-    { 2472409077u, 22600, 175, 14, -1535, 215, -172 },  // Giant_Middle
-    { 2473301115u, 900, 108, 4, 699, 321, -2833 },  // Moriblin_Senior
-    { 2475693344u, 900, 109, 4, 613, 257, -3493 },  // Moriblin_Senior
-    { 2477061770u, 7744, 209, 0, -2300, 393, -1880 },  // Chuchu_Ice_Middle
-    { 2478361772u, 8768, 135, 5, -287, 128, 1379 },  // Octarock_Forest
-    { 2478711707u, 357, 33, 0, -2616, 354, -3374 },  // Bokoblin_Guard_Middle_Ambush
-    { 2480879310u, 357, 91, 2, -4729, 618, 1359 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2483159598u, 1156, 97, 3, -4580, 142, 2636 },  // Lizalfos_Senior
-    { 2483526615u, 1348, 64, 1, -2959, 313, -1686 },  // Lizalfos_Middle
-    { 2484961700u, 11328, 172, 0, -4217, 296, -2710 },  // Golem_Little_Ice
-    { 2488340106u, 1604, 97, 3, -4570, 142, 3107 },  // Lizalfos_Fire
-    { 2488503923u, 10816, 94, 9, 2123, 319, -3597 },  // Golem_Little_Fire
-    { 2488560908u, 836, 74, 11, 4686, 260, -1408 },  // Moriblin_Middle
-    { 2489017935u, 10304, 207, 1, -3898, 206, -937 },  // Golem_Little
-    { 2490393792u, 324, 52, 12, 3179, 174, 2048 },  // Bokoblin_Middle
-    { 2490523841u, 900, 35, 14, -1999, 262, -69 },  // Moriblin_Senior
-    { 2490774727u, 4228, 109, 4, 827, 334, -3056 },  // Wizzrobe_Fire_Senior
-    { 2493361451u, 1412, 191, 9, 3211, 410, -2855 },  // Lizalfos_Senior
-    { 2493410187u, 7680, 201, 2, -4498, 616, 695 },  // Chuchu_Ice_Junior
-    { 2494886894u, 388, 146, 12, 4104, 108, 2363 },  // Bokoblin_Senior
-    { 2495332117u, 10832, 94, 9, 2364, 525, -3137 },  // Golem_Little_Fire
-    { 2504604148u, 1348, 129, 1, -3185, 322, -1069 },  // Lizalfos_Middle
-    { 2506784697u, 900, 8, 1, -4131, 326, -2015 },  // Moriblin_Senior
-    { 2510712385u, 388, 97, 3, -4613, 144, 3197 },  // Bokoblin_Senior
-    { 2512340514u, 9792, 56, 2, -3332, 612, 1119 },  // Octarock_Snow
-    { 2515364563u, 1284, 198, 12, 2734, 195, 1152 },  // Lizalfos_Junior
-    { 2515490370u, 1092, 68, 3, -3501, 143, 2743 },  // Lizalfos_Middle
-    { 2519208480u, 293, 224, 7, 837, 123, 1719 },  // Bokoblin_Guard_Junior
-    { 2519986759u, 836, 5, 10, 4218, 336, -3165 },  // Moriblin_Middle
-    { 2522581781u, 293, 230, 13, 1342, 224, 3411 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2522624653u, 324, 111, 13, 2518, 289, 2950 },  // Bokoblin_Middle
-    { 2527950625u, 8768, 66, 14, -2423, 310, 694 },  // Octarock_Forest
-    { 2534934817u, 324, 164, 4, 812, 196, -1443 },  // Bokoblin_Middle
-    { 2535815944u, 388, 84, 10, 4337, 398, -878 },  // Bokoblin_Senior
-    { 2536261619u, 7232, 19, 9, 2582, 362, -1834 },  // Chuchu_Fire_Middle
-    { 2536925146u, 324, 18, 3, -1610, 155, 2438 },  // Bokoblin_Middle
-    { 2536961314u, 4740, 166, 2, -3823, 248, 2136 },  // Wizzrobe_Ice_Senior
-    { 2537120311u, 1348, 84, 10, 4348, 398, -870 },  // Lizalfos_Middle
-    { 2538270883u, 7232, 42, 9, 1402, 476, -3402 },  // Chuchu_Fire_Middle
-    { 2539070540u, 7168, 19, 9, 2688, 342, -1866 },  // Chuchu_Fire_Junior
-    { 2539637916u, 9280, 94, 9, 2411, 479, -3452 },  // Octarock_Stone
-    { 2540019497u, 388, 238, 8, 737, 125, 2764 },  // Bokoblin_Senior
-    { 2540756414u, 3844, 108, 4, 738, 284, -2295 },  // Bokoblin_Bone_Junior_AllDay
-    { 2542178048u, 7744, 93, 0, -3857, 410, -3056 },  // Chuchu_Ice_Middle
-    { 2547910419u, 1876, 94, 9, 2294, 560, -3066 },  // Lizalfos_Fire
-    { 2551172536u, 1348, 46, 3, -3152, 121, 2134 },  // Lizalfos_Middle
-    { 2554891418u, 260, 166, 2, -3664, 161, 2382 },  // Bokoblin_Junior
-    { 2555782799u, 11842, 86, 5, 704, 198, -815 },  // Keese_AllDay
-    { 2555988607u, 260, 145, 7, 2135, 119, 1950 },  // Bokoblin_Junior
-    { 2556820890u, 324, 52, 12, 3107, 159, 2044 },  // Bokoblin_Middle
-    { 2556908994u, 1348, 46, 3, -3235, 126, 2235 },  // Lizalfos_Middle
-    { 2560840429u, 900, 83, 2, -3576, 211, 2076 },  // Moriblin_Senior
-    { 2563642914u, 6656, 224, 7, 911, 141, 1931 },  // Chuchu_Junior
-    { 2563776095u, 900, 109, 4, 652, 360, -3255 },  // Moriblin_Senior
-    { 2565752333u, 293, 144, 7, 508, 123, 1254 },  // Bokoblin_Guard_Junior
-    { 2567697880u, 900, 93, 0, -3925, 425, -3165 },  // Moriblin_Senior
-    { 2570684564u, 68, 44, 3, -2068, 215, 1802 },  // Bokoblin_Middle
-    { 2571443871u, 324, 112, 8, 610, 157, 2254 },  // Bokoblin_Middle
-    { 2572492167u, 293, 126, 13, 2107, 116, 3910 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2574081664u, 388, 68, 3, -3760, 138, 2620 },  // Bokoblin_Senior
-    { 2576475601u, 1284, 198, 12, 2655, 204, 1162 },  // Lizalfos_Junior
-    { 2576477679u, 900, 233, 1, -3640, 233, -773 },  // Moriblin_Senior
-    { 2577879478u, 68, 102, 2, -3598, 374, 542 },  // Bokoblin_Middle
-    { 2579546439u, 7808, 114, 0, -1273, 507, -3127 },  // Chuchu_Ice_Senior
-    { 2582104290u, 1348, 116, 12, 3723, 424, 1361 },  // Lizalfos_Middle
-    { 2583242861u, 1412, 12, 5, -1199, 184, 1273 },  // Lizalfos_Senior
-    { 2583808247u, 1348, 65, 4, 1308, 221, -1226 },  // Lizalfos_Middle
-    { 2584566407u, 260, 52, 12, 3179, 182, 2112 },  // Bokoblin_Junior
-    { 2584776018u, 1412, 33, 0, -2273, 450, -3114 },  // Lizalfos_Senior
-    { 2586600814u, 2372, 125, 0, -3448, 498, -3561 },  // Lizalfos_Ice
-    { 2591487752u, 293, 223, 6, -544, 175, 1617 },  // Bokoblin_Guard_Junior
-    { 2592356580u, 260, 145, 7, 2208, 119, 1844 },  // Bokoblin_Junior
-    { 2595221715u, 3476, 142, 9, 1484, 443, -2109 },  // Moriblin_Senior_Volcano
-    { 2598930816u, 836, 221, 4, 880, 268, -1637 },  // Moriblin_Middle
-    { 2602909375u, 10304, 130, 9, 2397, 399, -3663 },  // Golem_Little
-    { 2609443519u, 7680, 102, 2, -3658, 717, 883 },  // Chuchu_Ice_Junior
-    { 2611812732u, 11328, 33, 0, -2141, 492, -3088 },  // Golem_Little_Ice
-    { 2613589295u, 8256, 220, 3, -2284, 430, 2332 },  // Chuchu_Electric_Middle
-    { 2618908433u, 3588, 109, 4, 454, 280, -3053 },  // Bokoblin_Bone_Junior_AllDay
-    { 2620139367u, 1348, 16, 1, -4390, 217, -1933 },  // Lizalfos_Middle
-    { 2621842624u, 324, 166, 3, -3626, 142, 2462 },  // Bokoblin_Middle
-    { 2622397745u, 1876, 72, 9, 1958, 541, -2460 },  // Lizalfos_Fire
-    { 2625164003u, 8768, 66, 14, -2437, 317, 793 },  // Octarock_Forest
-    { 2627063540u, 9296, 75, 9, 1912, 411, -1635 },  // Octarock_Stone
-    { 2633026988u, 324, 210, 10, 4195, 296, -3027 },  // Bokoblin_Middle
-    { 2634917013u, 8256, 220, 3, -2381, 421, 2333 },  // Chuchu_Electric_Middle
-    { 2635016419u, 900, 113, 11, 4508, 157, 231 },  // Moriblin_Senior
-    { 2635473101u, 900, 96, 3, -4200, 140, 3072 },  // Moriblin_Senior
-    { 2635976784u, 357, 126, 13, 2143, 116, 3874 },  // Bokoblin_Guard_Middle
-    { 2635988187u, 11328, 170, 0, -4334, 479, -3639 },  // Golem_Little_Ice
-    { 2636371732u, 11328, 56, 2, -3496, 684, 1012 },  // Golem_Little_Ice
-    { 2644318640u, 11842, 49, 3, -3669, 444, 1376 },  // Keese_AllDay
-    { 2645769793u, 1412, 46, 3, -3243, 126, 2236 },  // Lizalfos_Senior
-    { 2649015914u, 324, 230, 13, 1352, 221, 3424 },  // Bokoblin_Middle
-    { 2649969008u, 1412, 93, 0, -3860, 409, -3052 },  // Lizalfos_Senior
-    { 2650759514u, 132, 95, 4, -1938, 212, -1540 },  // Bokoblin_Senior
-    { 2651574087u, 10304, 65, 9, 1433, 274, -1264 },  // Golem_Little
-    { 2652312798u, 293, 145, 7, 2105, 126, 1830 },  // Bokoblin_Guard_Junior
-    { 2652454836u, 7296, 191, 10, 3492, 262, -2809 },  // Chuchu_Fire_Senior
-    { 2655219611u, 7168, 226, 9, 2072, 379, -1426 },  // Chuchu_Fire_Junior
-    { 2655449625u, 580, 2, 11, 3160, 527, -954 },  // Moriblin_Middle
-    { 2660121770u, 900, 109, 4, 662, 267, -3475 },  // Moriblin_Senior
-    { 2662829102u, 6656, 37, 4, 637, 278, -2269 },  // Chuchu_Junior
-    { 2669828246u, 292, 25, 6, -1044, 294, 2263 },  // Bokoblin_Junior
-    { 2670313005u, 6656, 43, 7, 871, 115, 849 },  // Chuchu_Junior
-    { 2671792437u, 1412, 91, 2, -4578, 623, 1120 },  // Lizalfos_Senior
-    { 2672569532u, 132, 24, 1, -3547, 252, -1501 },  // Bokoblin_Senior
-    { 2674000475u, 8768, 74, 11, 4687, 286, -1353 },  // Octarock_Forest
-    { 2676677439u, 293, 168, 7, 498, 121, 1609 },  // Bokoblin_Guard_Junior
-    { 2683160382u, 293, 126, 13, 1830, 142, 3516 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2683196654u, 10816, 94, 9, 2402, 491, -3410 },  // Golem_Little_Fire
-    { 2683674769u, 10304, 42, 9, 1734, 431, -3403 },  // Golem_Little
-    { 2684670267u, 1876, 40, 9, 1950, 534, -2732 },  // Lizalfos_Fire
-    { 2689492977u, 2372, 125, 0, -3449, 496, -3574 },  // Lizalfos_Ice
-    { 2691348393u, 324, 221, 4, 936, 261, -1632 },  // Bokoblin_Middle
-    { 2692889663u, 8256, 11, 13, 4464, 139, 3733 },  // Chuchu_Electric_Middle
-    { 2699268884u, 1348, 106, 0, -2616, 442, -1935 },  // Lizalfos_Middle
-    { 2700762744u, 293, 133, 8, -344, 128, 3539 },  // Bokoblin_Guard_Junior
-    { 2701718099u, 1348, 78, 9, 2110, 101, -617 },  // Lizalfos_Middle
-    { 2703672331u, 7232, 42, 9, 1784, 551, -3200 },  // Chuchu_Fire_Middle
-    { 2703888940u, 1284, 179, 8, 754, 234, 3650 },  // Lizalfos_Junior
-    { 2705502562u, 357, 19, 9, 2645, 310, -1645 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2705553678u, 324, 9, 5, -865, 135, 982 },  // Bokoblin_Middle
-    { 2707960822u, 10304, 89, 14, -3329, 1, -304 },  // Golem_Little
-    { 2713400006u, 388, 201, 2, -4430, 680, 718 },  // Bokoblin_Senior
-    { 2716167837u, 4, 11, 13, 4504, 106, 3547 },  // Bokoblin_Junior
-    { 2717982106u, 12354, 19, 9, 2595, 309, -1825 },  // Keese_Fire_AllDay
-    { 2720230453u, 3476, 39, 9, 1885, 498, -2007 },  // Moriblin_Senior_Volcano
-    { 2722771774u, 2372, 148, 0, -3229, 488, -2405 },  // Lizalfos_Ice
-    { 2723155190u, 3844, 108, 4, 691, 283, -2260 },  // Bokoblin_Bone_Junior_AllDay
-    { 2723559686u, 357, 33, 0, -2574, 356, -3367 },  // Bokoblin_Guard_Middle_Ambush
-    { 2731514393u, 932, 158, 5, -453, 127, -1071 },  // Moriblin_Senior
-    { 2732482086u, 1876, 39, 9, 1851, 466, -1828 },  // Lizalfos_Fire
-    { 2734571994u, 10304, 229, 12, 3037, 112, 1778 },  // Golem_Little
-    { 2735075261u, 324, 18, 3, -1672, 90, 2376 },  // Bokoblin_Middle
-    { 2740548315u, 357, 126, 13, 2042, 115, 3877 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2741112375u, 9792, 91, 2, -4465, 567, 1349 },  // Octarock_Snow
-    { 2745120575u, 7712, 73, 6, -1257, 251, 2058 },  // Chuchu_Ice_Junior
-    { 2745769626u, 7168, 42, 9, 1226, 410, -3401 },  // Chuchu_Fire_Junior
-    { 2746629006u, 68, 30, 7, 1916, 115, 2297 },  // Bokoblin_Middle
-    { 2747236110u, 10304, 86, 5, 978, 159, -847 },  // Golem_Little
-    { 2748000492u, 8768, 104, 10, 3239, 170, -3067 },  // Octarock_Forest
-    { 2748623453u, 357, 109, 4, 678, 326, -3219 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2750036023u, 260, 57, 7, 1492, 115, 1939 },  // Bokoblin_Junior
-    { 2753409494u, 11842, 109, 4, 241, 284, -2996 },  // Keese_AllDay
-    { 2756246755u, 357, 19, 9, 2652, 300, -1616 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2757419362u, 7168, 188, 9, 1637, 408, -3441 },  // Chuchu_Fire_Junior
-    { 2761426384u, 1284, 179, 8, 803, 110, 3862 },  // Lizalfos_Junior
-    { 2762023785u, 1348, 129, 1, -3195, 322, -1078 },  // Lizalfos_Middle
-    { 2762580060u, 900, 125, 0, -3665, 335, -3798 },  // Moriblin_Senior
-    { 2772066651u, 10832, 42, 9, 1484, 506, -3235 },  // Golem_Little_Fire
-    { 2773144249u, 7744, 195, 0, -1276, 468, -3401 },  // Chuchu_Ice_Middle
-    { 2773442511u, 1412, 109, 4, 675, 316, -2869 },  // Lizalfos_Senior
-    { 2773793559u, 11328, 172, 0, -4213, 297, -2715 },  // Golem_Little_Ice
-    { 2775749929u, 6656, 190, 7, -395, 134, 1626 },  // Chuchu_Junior
-    { 2777108519u, 68, 78, 9, 2095, 101, -602 },  // Bokoblin_Middle
-    { 2778288539u, 6720, 37, 4, 665, 280, -2260 },  // Chuchu_Middle
-    { 2779600229u, 10304, 200, 5, 689, 141, -1061 },  // Golem_Little
-    { 2779839064u, 900, 12, 5, -1167, 200, 1312 },  // Moriblin_Senior
-    { 2779855843u, 293, 225, 8, -385, 151, 3154 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2780613885u, 2884, 18, 3, -1800, 220, 2795 },  // Lizalfos_Electric
-    { 2781029781u, 1028, 230, 13, 1366, 256, 3230 },  // Lizalfos_Junior
-    { 2781191756u, 7680, 106, 0, -2561, 403, -2195 },  // Chuchu_Ice_Junior
-    { 2782725661u, 388, 12, 5, -1190, 168, 1296 },  // Bokoblin_Senior
-    { 2786168298u, 11328, 148, 0, -3470, 336, -2391 },  // Golem_Little_Ice
-    { 2787713853u, 260, 149, 7, -191, 135, 2212 },  // Bokoblin_Junior
-    { 2789316598u, 7744, 116, 12, 3699, 421, 1346 },  // Chuchu_Ice_Middle
-    { 2789606978u, 324, 52, 12, 3253, 187, 2061 },  // Bokoblin_Middle
-    { 2791887715u, 6656, 11, 13, 4518, 122, 3656 },  // Chuchu_Junior
-    { 2792966559u, 6656, 101, 4, -250, 248, -2209 },  // Chuchu_Junior
-    { 2793393605u, 1860, 104, 10, 3569, 136, -3224 },  // Lizalfos_Fire
-    { 2793433267u, 1876, 40, 9, 1565, 521, -2689 },  // Lizalfos_Fire
-    { 2793754688u, 1412, 12, 5, -1157, 184, 1313 },  // Lizalfos_Senior
-    { 2795258147u, 357, 35, 14, -2010, 267, -98 },  // Bokoblin_Guard_Middle
-    { 2798714672u, 6656, 146, 12, 3864, 245, 2117 },  // Chuchu_Junior
-    { 2802164270u, 388, 102, 2, -3620, 595, 951 },  // Bokoblin_Senior
-    { 2803853014u, 6656, 212, 11, 1082, 208, -336 },  // Chuchu_Junior
-    { 2804071037u, 1348, 84, 10, 4359, 378, -636 },  // Lizalfos_Middle
-    { 2807954694u, 900, 91, 2, -4301, 597, 1083 },  // Moriblin_Senior
-    { 2809275598u, 388, 206, 14, -2827, 350, -711 },  // Bokoblin_Senior
-    { 2810211599u, 10832, 42, 9, 1699, 540, -3240 },  // Golem_Little_Fire
-    { 2810539746u, 388, 49, 2, -4014, 591, 1177 },  // Bokoblin_Senior
-    { 2815076109u, 8192, 115, 0, -778, 340, -3523 },  // Chuchu_Electric_Junior
-    { 2816103143u, 388, 12, 5, -1190, 168, 1296 },  // Bokoblin_Senior
-    { 2816332893u, 6656, 221, 4, 760, 242, -1622 },  // Chuchu_Junior
-    { 2816801862u, 11874, 155, 5, -528, 127, -910 },  // Keese_AllDay
-    { 2817263124u, 293, 38, 9, 1808, 200, -729 },  // Bokoblin_Guard_Junior
-    { 2817900430u, 293, 1, 10, 3044, 388, -1145 },  // Bokoblin_Guard_Junior
-    { 2819972064u, 293, 61, 13, 1709, 278, 3677 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2821676041u, 357, 134, 10, 3494, 211, -2249 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2822726708u, 10304, 212, 5, 1117, 140, -661 },  // Golem_Little
-    { 2826006316u, 324, 53, 5, -926, 126, 828 },  // Bokoblin_Middle
-    { 2828151193u, 293, 11, 13, 4620, 166, 3745 },  // Bokoblin_Guard_Junior
-    { 2830622521u, 324, 44, 3, -2152, 234, 1736 },  // Bokoblin_Middle
-    { 2832028646u, 11842, 107, 10, 4672, 230, -3722 },  // Keese_AllDay
-    { 2832391619u, 900, 219, 2, -3523, 456, 1780 },  // Moriblin_Senior
-    { 2832881705u, 6656, 223, 7, -409, 134, 1667 },  // Chuchu_Junior
-    { 2833845534u, 7168, 226, 9, 2269, 262, -1490 },  // Chuchu_Fire_Junior
-    { 2836043133u, 11842, 49, 3, -3674, 443, 1326 },  // Keese_AllDay
-    { 2836361466u, 324, 2, 10, 3472, 334, -1175 },  // Bokoblin_Middle
-    { 2837608684u, 2884, 238, 8, 810, 138, 2736 },  // Lizalfos_Electric
-    { 2839584475u, 36, 73, 6, -1396, 317, 2002 },  // Bokoblin_Junior
-    { 2839887834u, 1317, 228, 11, 1938, 119, -81 },  // Lizalfos_Guard_Junior
-    { 2840820856u, 324, 23, 13, 2800, 196, 3207 },  // Bokoblin_Middle
-    { 2840846277u, 836, 174, 12, 3017, 236, 1131 },  // Moriblin_Middle
-    { 2844653022u, 1860, 104, 10, 3562, 123, -3088 },  // Lizalfos_Fire
-    { 2847933787u, 36, 223, 6, -671, 172, 1808 },  // Bokoblin_Junior
-    { 2850062014u, 2884, 7, 8, 924, 141, 2664 },  // Lizalfos_Electric
-    { 2850629881u, 357, 195, 0, -1246, 498, -3356 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2851155964u, 1381, 119, 3, -2588, 119, 3259 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 2852501761u, 11842, 107, 10, 4668, 229, -3728 },  // Keese_AllDay
-    { 2853871544u, 22664, 24, 1, -3794, 246, -1557 },  // Giant_Senior
-    { 2855243552u, 357, 114, 0, -1348, 520, -3141 },  // Bokoblin_Guard_Middle
-    { 2856575650u, 644, 148, 0, -3350, 533, -2655 },  // Moriblin_Senior
-    { 2857728549u, 388, 48, 13, 3368, 279, 3237 },  // Bokoblin_Senior
-    { 2860575127u, 8768, 74, 11, 4727, 273, -1308 },  // Octarock_Forest
-    { 2862705460u, 9280, 130, 9, 2175, 335, -3649 },  // Octarock_Stone
-    { 2864080110u, 8192, 220, 3, -2492, 335, 2264 },  // Chuchu_Electric_Junior
-    { 2865036194u, 1317, 67, 1, -4116, 206, -587 },  // Lizalfos_Guard_Junior
-    { 2865948947u, 324, 190, 7, -172, 113, 1677 },  // Bokoblin_Middle
-    { 2866811557u, 836, 53, 5, -1122, 156, 652 },  // Moriblin_Middle
-    { 2867408805u, 1092, 110, 10, 4394, 107, -1829 },  // Lizalfos_Middle
-    { 2872737235u, 1348, 129, 1, -3088, 259, -1319 },  // Lizalfos_Middle
-    { 2875749482u, 6656, 145, 7, 2178, 127, 2007 },  // Chuchu_Junior
-    { 2877674565u, 1909, 40, 9, 1683, 528, -2830 },  // Lizalfos_Fire_Guard_Ambush
-    { 2878454987u, 836, 5, 10, 4327, 269, -3257 },  // Moriblin_Middle
-    { 2879010587u, 8320, 115, 0, -784, 340, -3528 },  // Chuchu_Electric_Senior
-    { 2879641406u, 293, 145, 12, 2545, 122, 1827 },  // Bokoblin_Guard_Junior
-    { 2880917453u, 6656, 167, 5, 754, 146, -10 },  // Chuchu_Junior
-    { 2882988859u, 1348, 45, 10, 2824, 234, -1245 },  // Lizalfos_Middle
-    { 2884178422u, 644, 102, 2, -3974, 780, 962 },  // Moriblin_Senior
-    { 2885168107u, 68, 164, 4, 908, 216, -1507 },  // Bokoblin_Middle
-    { 2885410923u, 10304, 94, 9, 2394, 472, -3495 },  // Golem_Little
-    { 2887317037u, 580, 210, 10, 4295, 266, -2887 },  // Moriblin_Middle
-    { 2889069050u, 293, 149, 7, -165, 146, 2201 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2889283611u, 324, 166, 3, -3953, 159, 2447 },  // Bokoblin_Middle
-    { 2890126292u, 388, 126, 13, 1851, 142, 3513 },  // Bokoblin_Senior
-    { 2890187471u, 1381, 119, 3, -2631, 109, 3302 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 2892866111u, 7744, 92, 0, -3184, 643, -2704 },  // Chuchu_Ice_Middle
-    { 2892933474u, 293, 238, 8, 732, 122, 3086 },  // Bokoblin_Guard_Junior_Ambush
-    { 2893303322u, 324, 198, 12, 2469, 208, 986 },  // Bokoblin_Middle
-    { 2894370832u, 132, 97, 3, -4589, 140, 2604 },  // Bokoblin_Senior
-    { 2894372591u, 7680, 116, 12, 3692, 420, 1346 },  // Chuchu_Ice_Junior
-    { 2895186566u, 388, 227, 10, 3295, 533, -1507 },  // Bokoblin_Senior
-    { 2895512918u, 1156, 89, 14, -3471, 3, -217 },  // Lizalfos_Senior
-    { 2899037577u, 11328, 102, 2, -3504, 683, 1020 },  // Golem_Little_Ice
-    { 2901002269u, 900, 93, 0, -3371, 529, -2909 },  // Moriblin_Senior
-    { 2903725902u, 7680, 201, 2, -4501, 616, 698 },  // Chuchu_Ice_Junior
-    { 2904546599u, 260, 224, 7, 724, 115, 1764 },  // Bokoblin_Junior
-    { 2904887688u, 357, 134, 10, 3473, 222, -2267 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2908563266u, 11328, 58, 0, -2807, 581, -3266 },  // Golem_Little_Ice
-    { 2909342905u, 1092, 119, 3, -2667, 97, 3265 },  // Lizalfos_Middle
-    { 2909479841u, 1092, 52, 12, 3339, 107, 2749 },  // Lizalfos_Middle
-    { 2909550894u, 388, 201, 2, -4429, 680, 711 },  // Bokoblin_Senior
-    { 2909895500u, 7744, 92, 0, -3008, 607, -2854 },  // Chuchu_Ice_Middle
-    { 2910364024u, 324, 199, 5, 644, 147, -576 },  // Bokoblin_Middle
-    { 2912318329u, 772, 229, 12, 2918, 120, 2033 },  // Moriblin_Junior
-    { 2915271898u, 293, 83, 2, -3586, 211, 2081 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2917425872u, 4, 144, 5, 230, 116, 1307 },  // Bokoblin_Junior
-    { 2918382493u, 388, 20, 3, -4638, 133, 3865 },  // Bokoblin_Senior
-    { 2919267280u, 101, 221, 4, 875, 284, -1633 },  // Bokoblin_Guard_Middle
-    { 2919299134u, 1412, 16, 1, -4396, 217, -1940 },  // Lizalfos_Senior
-    { 2919738379u, 68, 167, 5, 707, 115, -85 },  // Bokoblin_Middle
-    { 2920932952u, 324, 224, 7, 732, 115, 1756 },  // Bokoblin_Middle
-    { 2921995136u, 388, 228, 11, 2225, 126, -5 },  // Bokoblin_Senior
-    { 2924866523u, 5252, 24, 1, -3751, 348, -1336 },  // Wizzrobe_Electric_Senior
-    { 2925833015u, 580, 5, 10, 4340, 291, -3062 },  // Moriblin_Middle
-    { 2927381138u, 10304, 61, 13, 1713, 215, 3765 },  // Golem_Little
-    { 2931039824u, 7168, 42, 9, 1578, 447, -3375 },  // Chuchu_Fire_Junior
-    { 2931129991u, 1156, 56, 2, -3108, 546, 1331 },  // Lizalfos_Senior
-    { 2931830636u, 836, 5, 10, 4206, 333, -3116 },  // Moriblin_Middle
-    { 2932609917u, 4164, 29, 12, 2241, 131, 1470 },  // Wizzrobe_Fire
-    { 2932631985u, 388, 228, 11, 2261, 195, -29 },  // Bokoblin_Senior
-    { 2935044013u, 7296, 19, 9, 2575, 365, -1848 },  // Chuchu_Fire_Senior
-    { 2935212090u, 324, 228, 11, 2208, 178, -101 },  // Bokoblin_Middle
-    { 2935242096u, 1317, 213, 13, 3321, 108, 3894 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2944643932u, 12354, 19, 9, 2700, 359, -1892 },  // Keese_Fire_AllDay
-    { 2947262756u, 68, 225, 8, -405, 141, 3150 },  // Bokoblin_Middle
-    { 2947386777u, 1284, 124, 8, 197, 159, 3134 },  // Lizalfos_Junior
-    { 2948045872u, 6656, 190, 7, -397, 131, 1626 },  // Chuchu_Junior
-    { 2949696800u, 324, 111, 13, 2658, 257, 2671 },  // Bokoblin_Middle
-    { 2950944218u, 10304, 65, 9, 1421, 272, -1259 },  // Golem_Little
-    { 2951352812u, 1284, 124, 8, 320, 157, 3195 },  // Lizalfos_Junior
-    { 2951558979u, 12866, 236, 12, 4064, 518, 1371 },  // Keese_Ice_AllDay
-    { 2951738210u, 900, 93, 0, -3376, 529, -2899 },  // Moriblin_Senior
-    { 2953802786u, 11328, 201, 2, -4430, 614, 573 },  // Golem_Little_Ice
-    { 2955487500u, 8256, 213, 13, 2544, 107, 3915 },  // Chuchu_Electric_Middle
-    { 2957680657u, 11328, 147, 0, -4159, 511, -3591 },  // Golem_Little_Ice
-    { 2959265428u, 7168, 11, 13, 4648, 111, 3627 },  // Chuchu_Fire_Junior
-    { 2960003865u, 10304, 52, 12, 3336, 107, 2760 },  // Golem_Little
-    { 2963523003u, 4, 11, 13, 4470, 140, 3746 },  // Bokoblin_Junior
-    { 2966343952u, 388, 142, 9, 1255, 441, -2281 },  // Bokoblin_Senior
-    { 2968358968u, 357, 148, 1, -3497, 300, -2069 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 2968634266u, 900, 148, 0, -3227, 488, -2411 },  // Moriblin_Senior
-    { 2969757916u, 1412, 191, 10, 3432, 276, -2811 },  // Lizalfos_Senior
-    { 2972348245u, 293, 112, 7, 735, 223, 2205 },  // Bokoblin_Guard_Junior
-    { 2973151238u, 357, 199, 5, 669, 145, -562 },  // Bokoblin_Guard_Middle
-    { 2975158469u, 132, 56, 2, -2800, 601, 1425 },  // Bokoblin_Senior
-    { 2976268698u, 1284, 225, 8, -13, 178, 2877 },  // Lizalfos_Junior
-    { 2980321199u, 1156, 56, 2, -3098, 546, 1331 },  // Lizalfos_Senior
-    { 2981731551u, 324, 224, 7, 996, 115, 1382 },  // Bokoblin_Middle
-    { 2983364793u, 8768, 74, 11, 4695, 274, -1265 },  // Octarock_Forest
-    { 2983524121u, 6656, 30, 7, 1946, 156, 2359 },  // Chuchu_Junior
-    { 2987111013u, 772, 128, 5, -341, 130, 1473 },  // Moriblin_Junior
-    { 2987159037u, 8192, 178, 10, 4768, 195, -3663 },  // Chuchu_Electric_Junior
-    { 2987219153u, 293, 215, 5, 431, 125, -731 },  // Bokoblin_Guard_Junior
-    { 2989416588u, 7232, 94, 9, 2324, 456, -3505 },  // Chuchu_Fire_Middle
-    { 2992868506u, 10304, 78, 9, 2134, 100, -625 },  // Golem_Little
-    { 2993701675u, 1412, 12, 5, -1101, 184, 1258 },  // Lizalfos_Senior
-    { 2995429858u, 10304, 86, 5, 983, 173, -762 },  // Golem_Little
-    { 3002990470u, 11842, 49, 3, -3654, 444, 1324 },  // Keese_AllDay
-    { 3003292851u, 324, 167, 5, 705, 115, -67 },  // Bokoblin_Middle
-    { 3004121714u, 1412, 12, 5, -1157, 184, 1313 },  // Lizalfos_Senior
-    { 3006294729u, 3476, 72, 9, 2142, 634, -2288 },  // Moriblin_Senior_Volcano
-    { 3009049476u, 3844, 108, 4, 743, 286, -2272 },  // Bokoblin_Bone_Junior_AllDay
-    { 3012855551u, 357, 56, 2, -2763, 631, 1417 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3014511817u, 293, 216, 14, -1206, 174, -232 },  // Bokoblin_Guard_Junior_Ambush
-    { 3016140340u, 292, 25, 6, -1019, 287, 2165 },  // Bokoblin_Junior
-    { 3019340409u, 2372, 125, 0, -3418, 505, -3548 },  // Lizalfos_Ice
-    { 3021462027u, 8768, 144, 7, 472, 127, 1358 },  // Octarock_Forest
-    { 3021473868u, 9296, 75, 9, 1632, 385, -1631 },  // Octarock_Stone
-    { 3021926191u, 7184, 42, 9, 1654, 510, -3201 },  // Chuchu_Fire_Junior
-    { 3022555288u, 900, 219, 2, -3654, 270, 1766 },  // Moriblin_Senior
-    { 3022572588u, 292, 25, 6, -920, 190, 2341 },  // Bokoblin_Junior
-    { 3022788869u, 8768, 36, 14, -2408, 208, -871 },  // Octarock_Forest
-    { 3023415592u, 1348, 68, 3, -3537, 141, 2738 },  // Lizalfos_Middle
-    { 3024149420u, 7168, 17, 11, 2523, 213, -713 },  // Chuchu_Fire_Junior
-    { 3025312026u, 6656, 124, 8, 264, 127, 2974 },  // Chuchu_Junior
-    { 3026695031u, 836, 220, 3, -2384, 422, 2336 },  // Moriblin_Middle
-    { 3026910449u, 388, 94, 9, 2736, 345, -3317 },  // Bokoblin_Senior
-    { 3027493004u, 1317, 64, 1, -2985, 308, -1690 },  // Lizalfos_Guard_Junior
-    { 3028505639u, 7168, 65, 9, 1431, 306, -1344 },  // Chuchu_Fire_Junior
-    { 3030873147u, 836, 167, 11, 902, 140, -205 },  // Moriblin_Middle
-    { 3030989118u, 1156, 92, 0, -2627, 616, -2714 },  // Lizalfos_Senior
-    { 3031133983u, 1317, 113, 11, 3959, 149, 372 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3032189186u, 6720, 221, 4, 764, 242, -1617 },  // Chuchu_Middle
-    { 3033528943u, 260, 225, 8, 38, 142, 2788 },  // Bokoblin_Junior
-    { 3033752111u, 7232, 191, 10, 3489, 262, -2804 },  // Chuchu_Fire_Middle
-    { 3034567657u, 388, 230, 13, 1353, 221, 3434 },  // Bokoblin_Senior
-    { 3036444865u, 388, 188, 9, 1543, 202, -3691 },  // Bokoblin_Senior
-    { 3038834311u, 836, 5, 10, 4271, 282, -3292 },  // Moriblin_Middle
-    { 3043391100u, 772, 128, 5, -425, 127, 1477 },  // Moriblin_Junior
-    { 3044595384u, 11842, 109, 4, 247, 286, -3111 },  // Keese_AllDay
-    { 3045332891u, 68, 213, 13, 2545, 106, 3923 },  // Bokoblin_Middle
-    { 3046825356u, 68, 224, 7, 965, 143, 1651 },  // Bokoblin_Middle
-    { 3047941854u, 9296, 75, 9, 1869, 403, -1662 },  // Octarock_Stone
-    { 3048608782u, 388, 8, 1, -4011, 359, -1977 },  // Bokoblin_Senior
-    { 3049561233u, 388, 142, 9, 1248, 437, -2297 },  // Bokoblin_Senior
-    { 3050080220u, 388, 206, 14, -2820, 350, -706 },  // Bokoblin_Senior
-    { 3052558583u, 293, 224, 7, 957, 120, 1359 },  // Bokoblin_Guard_Junior
-    { 3053734007u, 8192, 238, 8, 734, 116, 2811 },  // Chuchu_Electric_Junior
-    { 3054866454u, 11328, 106, 0, -2873, 498, -2314 },  // Golem_Little_Ice
-    { 3056122396u, 260, 52, 12, 3139, 160, 2208 },  // Bokoblin_Junior
-    { 3056763948u, 292, 223, 6, -741, 172, 1718 },  // Bokoblin_Junior
-    { 3057996548u, 324, 234, 11, 1538, 116, -205 },  // Bokoblin_Middle
-    { 3059415303u, 260, 168, 5, 198, 115, 1517 },  // Bokoblin_Junior
-    { 3060085627u, 1028, 38, 11, 1657, 116, -289 },  // Lizalfos_Junior
-    { 3060103018u, 8320, 11, 13, 4471, 140, 3751 },  // Chuchu_Electric_Senior
-    { 3064663879u, 11328, 56, 2, -2765, 663, 1300 },  // Golem_Little_Ice
-    { 3064935288u, 932, 159, 5, -312, 256, -997 },  // Moriblin_Senior
-    { 3067611594u, 6656, 229, 12, 2541, 166, 2099 },  // Chuchu_Junior
-    { 3067709812u, 900, 93, 0, -3588, 372, -2711 },  // Moriblin_Senior
-    { 3069536450u, 7232, 226, 9, 2167, 333, -1491 },  // Chuchu_Fire_Middle
-    { 3069764763u, 10816, 65, 9, 1374, 422, -1575 },  // Golem_Little_Fire
-    { 3071197125u, 836, 228, 11, 2179, 164, -77 },  // Moriblin_Middle
-    { 3072210854u, 11328, 63, 0, -2245, 420, -2363 },  // Golem_Little_Ice
-    { 3073158663u, 7168, 107, 10, 4594, 195, -3742 },  // Chuchu_Fire_Junior
-    { 3073427959u, 324, 44, 3, -2058, 209, 1846 },  // Bokoblin_Middle
-    { 3074886066u, 9296, 40, 9, 1733, 537, -2591 },  // Octarock_Stone
-    { 3077518420u, 324, 143, 13, 1195, 149, 3369 },  // Bokoblin_Middle
-    { 3078415160u, 1348, 61, 13, 1653, 108, 3934 },  // Lizalfos_Middle
-    { 3078865551u, 10304, 207, 1, -3871, 203, -1003 },  // Golem_Little
-    { 3081540412u, 7184, 75, 9, 1831, 391, -1674 },  // Chuchu_Fire_Junior
-    { 3085514520u, 388, 16, 1, -4177, 311, -1896 },  // Bokoblin_Senior
-    { 3085780622u, 900, 16, 1, -4138, 327, -2013 },  // Moriblin_Senior
-    { 3087998295u, 8192, 220, 3, -2341, 378, 2229 },  // Chuchu_Electric_Junior
-    { 3090775571u, 10304, 86, 5, 916, 185, -823 },  // Golem_Little
-    { 3091504863u, 11842, 108, 4, 726, 290, -2315 },  // Keese_AllDay
-    { 3091562255u, 644, 219, 2, -3779, 326, 1855 },  // Moriblin_Senior
-    { 3092879307u, 293, 112, 8, 594, 157, 2258 },  // Bokoblin_Guard_Junior
-    { 3097920899u, 7232, 78, 9, 2113, 101, -602 },  // Chuchu_Fire_Middle
-    { 3098201256u, 293, 237, 6, -1415, 196, 1614 },  // Bokoblin_Guard_Junior
-    { 3098858069u, 10304, 109, 4, 803, 307, -3320 },  // Golem_Little
-    { 3101346922u, 1317, 71, 3, -4483, 174, 2134 },  // Lizalfos_Guard_Junior
-    { 3101886944u, 388, 166, 3, -3774, 138, 2517 },  // Bokoblin_Senior
-    { 3102555906u, 8192, 61, 13, 1602, 196, 3813 },  // Chuchu_Electric_Junior
-    { 3103473499u, 68, 44, 3, -2185, 208, 1693 },  // Bokoblin_Middle
-    { 3104076890u, 1348, 136, 3, -4175, 143, 3062 },  // Lizalfos_Middle
-    { 3104814373u, 4, 229, 7, 2480, 207, 2253 },  // Bokoblin_Junior
-    { 3104933987u, 8256, 86, 5, 678, 178, -757 },  // Chuchu_Electric_Middle
-    { 3107142942u, 8320, 138, 3, -3041, 128, 2450 },  // Chuchu_Electric_Senior
-    { 3108471465u, 4164, 220, 3, -2191, 368, 2502 },  // Wizzrobe_Fire
-    { 3112754297u, 324, 228, 11, 2202, 178, -101 },  // Bokoblin_Middle
-    { 3113262814u, 324, 44, 3, -2128, 195, 1736 },  // Bokoblin_Middle
-    { 3116628325u, 8256, 113, 10, 4227, 381, -156 },  // Chuchu_Electric_Middle
-    { 3119612568u, 8192, 86, 5, 900, 163, -913 },  // Chuchu_Electric_Junior
-    { 3119994280u, 388, 180, 4, -1804, 212, -1640 },  // Bokoblin_Senior
-    { 3121696895u, 260, 79, 8, 501, 122, 2934 },  // Bokoblin_Junior
-    { 3125194961u, 7184, 42, 9, 1645, 507, -3194 },  // Chuchu_Fire_Junior
-    { 3131272015u, 324, 120, 7, 31, 117, 1600 },  // Bokoblin_Middle
-    { 3135122384u, 836, 146, 12, 4110, 108, 2374 },  // Moriblin_Middle
-    { 3135846060u, 293, 38, 9, 1807, 200, -763 },  // Bokoblin_Guard_Junior
-    { 3136750335u, 900, 148, 1, -3485, 289, -2095 },  // Moriblin_Senior
-    { 3137938984u, 580, 220, 3, -2334, 378, 2225 },  // Moriblin_Middle
-    { 3140350338u, 7680, 236, 12, 4067, 518, 1319 },  // Chuchu_Ice_Junior
-    { 3141600609u, 6656, 229, 12, 2643, 198, 2022 },  // Chuchu_Junior
-    { 3143066682u, 6656, 65, 4, 1211, 136, -1065 },  // Chuchu_Junior
-    { 3143477402u, 11328, 92, 0, -2962, 524, -2700 },  // Golem_Little_Ice
-    { 3145949422u, 132, 94, 9, 2682, 345, -3291 },  // Bokoblin_Senior
-    { 3146996011u, 293, 48, 13, 3344, 286, 3252 },  // Bokoblin_Guard_Junior
-    { 3147193193u, 324, 23, 13, 2610, 189, 3317 },  // Bokoblin_Middle
-    { 3149150361u, 324, 134, 10, 3307, 230, -2091 },  // Bokoblin_Middle
-    { 3149348100u, 1444, 160, 5, -210, 116, -1183 },  // Lizalfos_Senior
-    { 3156053062u, 260, 224, 7, 916, 133, 1652 },  // Bokoblin_Junior
-    { 3156464048u, 7168, 42, 9, 1795, 553, -3184 },  // Chuchu_Fire_Junior
-    { 3165176848u, 6656, 43, 7, 865, 115, 847 },  // Chuchu_Junior
-    { 3165552876u, 1348, 166, 3, -3931, 157, 2319 },  // Lizalfos_Middle
-    { 3166591788u, 1348, 16, 1, -4388, 217, -1937 },  // Lizalfos_Middle
-    { 3167588283u, 324, 146, 12, 4099, 109, 2340 },  // Bokoblin_Middle
-    { 3172135515u, 1412, 63, 0, -2196, 367, -2683 },  // Lizalfos_Senior
-    { 3172713636u, 4, 145, 7, 2071, 122, 1794 },  // Bokoblin_Junior
-    { 3177717108u, 388, 225, 8, -43, 196, 2909 },  // Bokoblin_Senior
-    { 3182919079u, 1381, 56, 2, -3076, 550, 1363 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 3182993846u, 7680, 102, 2, -3667, 721, 782 },  // Chuchu_Ice_Junior
-    { 3183521796u, 7168, 19, 9, 2586, 514, -1974 },  // Chuchu_Fire_Junior
-    { 3183645002u, 7248, 226, 9, 2017, 424, -1622 },  // Chuchu_Fire_Middle
-    { 3184173562u, 11328, 172, 0, -4220, 296, -2716 },  // Golem_Little_Ice
-    { 3184271367u, 1348, 106, 0, -2620, 442, -1929 },  // Lizalfos_Middle
-    { 3184279717u, 2372, 236, 12, 4039, 519, 1301 },  // Lizalfos_Ice
-    { 3185518054u, 3476, 142, 9, 1465, 449, -2124 },  // Moriblin_Senior_Volcano
-    { 3185801020u, 357, 102, 2, -3634, 600, 973 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3187723205u, 1317, 46, 3, -3253, 134, 2254 },  // Lizalfos_Guard_Junior
-    { 3187994529u, 356, 73, 6, -1457, 258, 1800 },  // Bokoblin_Middle
-    { 3188922109u, 11842, 160, 5, -231, 141, -1207 },  // Keese_AllDay
-    { 3189152414u, 357, 94, 9, 2707, 350, -3327 },  // Bokoblin_Guard_Middle
-    { 3191634263u, 293, 223, 6, -617, 178, 1750 },  // Bokoblin_Guard_Junior
-    { 3193708632u, 836, 216, 14, -1195, 169, -225 },  // Moriblin_Middle
-    { 3197180867u, 324, 23, 13, 2802, 183, 3197 },  // Bokoblin_Middle
-    { 3198384073u, 7296, 65, 9, 1423, 350, -1428 },  // Chuchu_Fire_Senior
-    { 3198445206u, 4, 135, 5, -115, 127, 1167 },  // Bokoblin_Junior
-    { 3199347402u, 68, 102, 2, -3591, 391, 578 },  // Bokoblin_Middle
-    { 3201407717u, 357, 109, 4, 607, 318, -3225 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3202372938u, 132, 114, 0, -1285, 508, -3127 },  // Bokoblin_Senior
-    { 3202685024u, 6656, 103, 11, 2746, 444, -591 },  // Chuchu_Junior
-    { 3204252834u, 6656, 21, 14, -1390, 200, -362 },  // Chuchu_Junior
-    { 3205023768u, 10304, 191, 10, 3319, 336, -2760 },  // Golem_Little
-    { 3205650003u, 4228, 86, 5, 656, 195, -871 },  // Wizzrobe_Fire_Senior
-    { 3206498576u, 7168, 226, 9, 2201, 303, -1458 },  // Chuchu_Fire_Junior
-    { 3207791634u, 8256, 97, 3, -4597, 140, 2609 },  // Chuchu_Electric_Middle
-    { 3208430749u, 357, 56, 2, -2996, 666, 1566 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3211522825u, 900, 93, 0, -3527, 422, -3112 },  // Moriblin_Senior
-    { 3214552070u, 8768, 11, 13, 4557, 120, 3589 },  // Octarock_Forest
-    { 3215812142u, 1412, 91, 2, -4541, 620, 956 },  // Lizalfos_Senior
-    { 3218272665u, 1348, 6, 5, -1089, 142, 442 },  // Lizalfos_Middle
-    { 3220077514u, 1412, 63, 0, -2670, 484, -2397 },  // Lizalfos_Senior
-    { 3220706609u, 10304, 127, 5, 928, 135, -1007 },  // Golem_Little
-    { 3222031674u, 6656, 30, 7, 1953, 155, 2422 },  // Chuchu_Junior
-    { 3222266602u, 10304, 191, 10, 3597, 226, -2773 },  // Golem_Little
-    { 3223711880u, 1348, 129, 1, -3111, 263, -1259 },  // Lizalfos_Middle
-    { 3224520546u, 5188, 47, 11, 1246, 119, 424 },  // Wizzrobe_Electric
-    { 3227528786u, 836, 133, 8, -345, 126, 3579 },  // Moriblin_Middle
-    { 3228573467u, 388, 12, 5, -1190, 168, 1230 },  // Bokoblin_Senior
-    { 3229014488u, 388, 102, 2, -3872, 599, 1178 },  // Bokoblin_Senior
-    { 3231164214u, 324, 202, 5, -1457, 142, 1047 },  // Bokoblin_Middle
-    { 3233752671u, 1348, 106, 0, -2607, 443, -1930 },  // Lizalfos_Middle
-    { 3234954435u, 68, 234, 11, 1531, 116, -193 },  // Bokoblin_Middle
-    { 3235067464u, 388, 227, 10, 3286, 523, -1513 },  // Bokoblin_Senior
-    { 3241082241u, 388, 8, 1, -4007, 359, -1974 },  // Bokoblin_Senior
-    { 3243978151u, 7680, 92, 0, -3042, 523, -2582 },  // Chuchu_Ice_Junior
-    { 3244517268u, 1412, 148, 0, -3241, 486, -2408 },  // Lizalfos_Senior
-    { 3244772377u, 1412, 93, 0, -3927, 426, -3160 },  // Lizalfos_Senior
-    { 3246781715u, 8768, 193, 1, -3327, 225, -1626 },  // Octarock_Forest
-    { 3246787644u, 357, 33, 0, -2632, 353, -3346 },  // Bokoblin_Guard_Middle
-    { 3247345675u, 8256, 107, 10, 4577, 195, -3742 },  // Chuchu_Electric_Middle
-    { 3247444114u, 68, 38, 11, 1429, 116, -512 },  // Bokoblin_Middle
-    { 3249635121u, 836, 85, 14, -2916, 194, 191 },  // Moriblin_Middle
-    { 3252069761u, 11328, 33, 0, -2256, 441, -2995 },  // Golem_Little_Ice
-    { 3252648862u, 1092, 31, 11, 3147, 117, 474 },  // Lizalfos_Middle
-    { 3254972650u, 324, 221, 4, 991, 258, -1555 },  // Bokoblin_Middle
-    { 3260354791u, 7232, 42, 9, 1805, 551, -3200 },  // Chuchu_Fire_Middle
-    { 3260698209u, 388, 142, 9, 1261, 441, -2282 },  // Bokoblin_Senior
-    { 3262296100u, 388, 219, 2, -3742, 365, 1747 },  // Bokoblin_Senior
-    { 3262598113u, 388, 12, 5, -1190, 168, 1230 },  // Bokoblin_Senior
-    { 3264782136u, 7680, 116, 12, 3677, 341, 1524 },  // Chuchu_Ice_Junior
-    { 3266657819u, 11328, 170, 0, -4162, 508, -3577 },  // Golem_Little_Ice
-    { 3271616741u, 11328, 201, 2, -4260, 776, 702 },  // Golem_Little_Ice
-    { 3272527560u, 22600, 143, 8, 1031, 127, 3496 },  // Giant_Middle
-    { 3272619301u, 1876, 42, 9, 1631, 517, -3267 },  // Lizalfos_Fire
-    { 3273553730u, 8768, 104, 10, 3429, 156, -3118 },  // Octarock_Forest
-    { 3277044986u, 36, 25, 6, -898, 179, 2211 },  // Bokoblin_Junior
-    { 3278579885u, 1860, 75, 9, 1446, 445, -1586 },  // Lizalfos_Fire
-    { 3279171758u, 388, 67, 14, -3911, 158, -88 },  // Bokoblin_Senior
-    { 3281607627u, 10304, 130, 9, 2369, 407, -3616 },  // Golem_Little
-    { 3282483655u, 132, 218, 1, -3624, 290, -876 },  // Bokoblin_Senior
-    { 3282859513u, 1860, 130, 9, 2479, 433, -3609 },  // Lizalfos_Fire
-    { 3282979594u, 68, 164, 4, 871, 223, -1519 },  // Bokoblin_Middle
-    { 3283925396u, 6720, 221, 4, 769, 242, -1622 },  // Chuchu_Middle
-    { 3287583050u, 10832, 42, 9, 1395, 508, -3174 },  // Golem_Little_Fire
-    { 3289459527u, 9280, 94, 9, 2271, 443, -3530 },  // Octarock_Stone
-    { 3289608824u, 7232, 65, 9, 1418, 352, -1430 },  // Chuchu_Fire_Middle
-    { 3290052260u, 900, 218, 1, -3722, 302, -1026 },  // Moriblin_Senior
-    { 3290220542u, 836, 126, 13, 2074, 129, 3906 },  // Moriblin_Middle
-    { 3292302033u, 6656, 37, 4, 650, 280, -2270 },  // Chuchu_Junior
-    { 3293431961u, 10304, 89, 14, -3334, 1, -287 },  // Golem_Little
-    { 3297329962u, 132, 188, 9, 1538, 202, -3694 },  // Bokoblin_Senior
-    { 3304266295u, 1284, 232, 8, 672, 231, 3656 },  // Lizalfos_Junior
-    { 3305262389u, 10304, 86, 5, 901, 152, -943 },  // Golem_Little
-    { 3306852344u, 36, 73, 6, -1150, 256, 1768 },  // Bokoblin_Junior
-    { 3306861342u, 7168, 19, 9, 2580, 362, -1840 },  // Chuchu_Fire_Junior
-    { 3308112546u, 1348, 129, 1, -3096, 261, -1296 },  // Lizalfos_Middle
-    { 3308149486u, 324, 44, 3, -2162, 209, 1686 },  // Bokoblin_Middle
-    { 3308363365u, 1317, 96, 3, -4203, 145, 3110 },  // Lizalfos_Guard_Junior
-    { 3309756620u, 10832, 42, 9, 1559, 506, -3206 },  // Golem_Little_Fire
-    { 3312939965u, 900, 12, 5, -1100, 200, 1268 },  // Moriblin_Senior
-    { 3314068401u, 900, 65, 9, 1428, 355, -1449 },  // Moriblin_Senior
-    { 3317401079u, 1348, 129, 1, -3123, 259, -1337 },  // Lizalfos_Middle
-    { 3317875819u, 7168, 188, 4, 1363, 294, -3579 },  // Chuchu_Fire_Junior
-    { 3318585397u, 8768, 196, 8, 865, 137, 3299 },  // Octarock_Forest
-    { 3319858707u, 1412, 115, 0, -742, 340, -3497 },  // Lizalfos_Senior
-    { 3320139539u, 324, 220, 3, -2430, 407, 2193 },  // Bokoblin_Middle
-    { 3321417595u, 324, 5, 10, 4186, 304, -3294 },  // Bokoblin_Middle
-    { 3323495565u, 1444, 160, 5, -269, 130, -1160 },  // Lizalfos_Senior
-    { 3327219888u, 68, 229, 12, 2792, 207, 2222 },  // Bokoblin_Middle
-    { 3328551138u, 1092, 119, 3, -2817, 119, 3148 },  // Lizalfos_Middle
-    { 3332397869u, 324, 67, 14, -3920, 158, -86 },  // Bokoblin_Middle
-    { 3332615673u, 11328, 102, 2, -4155, 784, 779 },  // Golem_Little_Ice
-    { 3335291854u, 1156, 113, 11, 4326, 159, 614 },  // Lizalfos_Senior
-    { 3339079106u, 1348, 166, 3, -3584, 127, 2557 },  // Lizalfos_Middle
-    { 3339539781u, 260, 168, 5, 189, 115, 1513 },  // Bokoblin_Junior
-    { 3341417913u, 10304, 212, 5, 1062, 141, -801 },  // Golem_Little
-    { 3343835479u, 292, 25, 6, -1044, 294, 2259 },  // Bokoblin_Junior
-    { 3345203441u, 324, 18, 3, -1969, 107, 2261 },  // Bokoblin_Middle
-    { 3350178609u, 7248, 39, 9, 2007, 558, -2170 },  // Chuchu_Fire_Middle
-    { 3350792717u, 388, 56, 2, -3077, 668, 1613 },  // Bokoblin_Senior
-    { 3352466265u, 11328, 132, 0, -2984, 650, -3022 },  // Golem_Little_Ice
-    { 3352554498u, 8192, 184, 11, 3602, 543, -880 },  // Chuchu_Electric_Junior
-    { 3354227555u, 6784, 131, 14, -2740, 373, -878 },  // Chuchu_Senior
-    { 3355868115u, 7168, 226, 9, 2219, 286, -1431 },  // Chuchu_Fire_Junior
-    { 3355909133u, 900, 102, 2, -3606, 596, 1107 },  // Moriblin_Senior
-    { 3357701502u, 10816, 42, 9, 1697, 536, -3258 },  // Golem_Little_Fire
-    { 3358832952u, 8768, 193, 1, -3285, 225, -1661 },  // Octarock_Forest
-    { 3362826554u, 2116, 63, 0, -2663, 484, -2394 },  // Lizalfos_Ice
-    { 3365443372u, 7680, 91, 2, -4566, 619, 735 },  // Chuchu_Ice_Junior
-    { 3368910095u, 260, 120, 7, 38, 117, 1620 },  // Bokoblin_Junior
-    { 3371712234u, 5768, 109, 4, 247, 173, -3668 },  // Lynel_Senior
-    { 3374818351u, 836, 210, 10, 4119, 327, -3116 },  // Moriblin_Middle
-    { 3375401710u, 8192, 18, 3, -1606, 115, 2484 },  // Chuchu_Electric_Junior
-    { 3376105921u, 293, 223, 6, -616, 178, 1745 },  // Bokoblin_Guard_Junior
-    { 3378269623u, 7168, 191, 9, 3233, 406, -2864 },  // Chuchu_Fire_Junior
-    { 3382489104u, 36, 223, 6, -677, 172, 1811 },  // Bokoblin_Junior
-    { 3385217840u, 1412, 12, 5, -1199, 184, 1273 },  // Lizalfos_Senior
-    { 3386613796u, 9280, 42, 9, 1692, 534, -3255 },  // Octarock_Stone
-    { 3386845549u, 1028, 32, 7, 1311, 115, 1895 },  // Lizalfos_Junior
-    { 3390216452u, 11842, 37, 4, 621, 278, -2249 },  // Keese_AllDay
-    { 3391176708u, 5640, 50, 14, -2874, 304, -282 },  // Lynel_Junior
-    { 3391240734u, 8256, 140, 3, -2597, 280, 2270 },  // Chuchu_Electric_Middle
-    { 3393529715u, 11328, 147, 0, -4148, 508, -3582 },  // Golem_Little_Ice
-    { 3396778219u, 5704, 90, 10, 3859, 245, -3226 },  // Lynel_Middle
-    { 3397168651u, 10304, 130, 9, 2371, 406, -3616 },  // Golem_Little
-    { 3397251617u, 8768, 104, 10, 3427, 164, -3051 },  // Octarock_Forest
-    { 3399222830u, 293, 73, 6, -1446, 260, 1797 },  // Bokoblin_Guard_Junior
-    { 3402187811u, 6656, 30, 7, 1956, 152, 2421 },  // Chuchu_Junior
-    { 3407230243u, 1028, 38, 11, 1662, 116, -295 },  // Lizalfos_Junior
-    { 3407855905u, 7168, 19, 9, 2562, 507, -1935 },  // Chuchu_Fire_Junior
-    { 3408432116u, 4676, 45, 9, 2728, 235, -881 },  // Wizzrobe_Ice
-    { 3408942335u, 357, 225, 8, 26, 186, 2900 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3410381997u, 22664, 130, 9, 2917, 344, -3561 },  // Giant_Senior
-    { 3411566654u, 1284, 196, 13, 1144, 120, 3185 },  // Lizalfos_Junior
-    { 3418425290u, 1412, 12, 5, -1199, 184, 1273 },  // Lizalfos_Senior
-    { 3418834490u, 11842, 49, 3, -3654, 443, 1323 },  // Keese_AllDay
-    { 3419296513u, 2884, 7, 8, 928, 141, 2649 },  // Lizalfos_Electric
-    { 3420059437u, 7712, 73, 6, -1196, 250, 1856 },  // Chuchu_Ice_Junior
-    { 3422416346u, 1284, 0, 7, 500, 115, 2088 },  // Lizalfos_Junior
-    { 3422943264u, 7680, 116, 12, 3697, 378, 1458 },  // Chuchu_Ice_Junior
-    { 3424594270u, 1092, 225, 8, -49, 203, 2988 },  // Lizalfos_Middle
-    { 3424903399u, 10304, 200, 5, 818, 125, -1069 },  // Golem_Little
-    { 3425951968u, 10304, 65, 9, 1419, 276, -1266 },  // Golem_Little
-    { 3427816620u, 6656, 127, 4, 1148, 138, -1042 },  // Chuchu_Junior
-    { 3428411661u, 68, 112, 7, 745, 221, 2216 },  // Bokoblin_Middle
-    { 3428426765u, 2372, 56, 2, -3272, 467, 1430 },  // Lizalfos_Ice
-    { 3433747135u, 10304, 200, 5, 687, 141, -1062 },  // Golem_Little
-    { 3434324650u, 324, 229, 12, 2796, 145, 1911 },  // Bokoblin_Middle
-    { 3436641902u, 292, 51, 6, -960, 189, 1560 },  // Bokoblin_Junior
-    { 3438608270u, 1284, 124, 8, 364, 173, 3220 },  // Lizalfos_Junior
-    { 3440829723u, 8256, 184, 11, 3608, 543, -877 },  // Chuchu_Electric_Middle
-    { 3441661312u, 1348, 105, 3, -1850, 232, 3189 },  // Lizalfos_Middle
-    { 3446211624u, 900, 218, 1, -3532, 320, -989 },  // Moriblin_Senior
-    { 3448300281u, 324, 225, 8, -143, 181, 2992 },  // Bokoblin_Middle
-    { 3449248938u, 68, 229, 7, 2475, 207, 2249 },  // Bokoblin_Middle
-    { 3449367158u, 1412, 13, 9, 2612, 255, -1313 },  // Lizalfos_Senior
-    { 3449816076u, 260, 145, 12, 2631, 208, 1786 },  // Bokoblin_Junior
-    { 3452986497u, 4740, 185, 3, -1555, 428, 3741 },  // Wizzrobe_Ice_Senior
-    { 3459126991u, 10304, 42, 4, 1161, 390, -3399 },  // Golem_Little
-    { 3460346431u, 4164, 220, 3, -2162, 334, 2141 },  // Wizzrobe_Fire
-    { 3461458546u, 10304, 61, 13, 1738, 216, 3771 },  // Golem_Little
-    { 3466703978u, 836, 26, 3, -2764, 271, 2429 },  // Moriblin_Middle
-    { 3471356955u, 1909, 42, 9, 1680, 532, -2866 },  // Lizalfos_Fire_Guard_Ambush
-    { 3472447239u, 1412, 93, 0, -3523, 422, -3119 },  // Lizalfos_Senior
-    { 3474716851u, 11328, 102, 2, -3510, 684, 1002 },  // Golem_Little_Ice
-    { 3475003021u, 293, 126, 13, 1865, 142, 3495 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3482369321u, 1348, 61, 13, 1634, 251, 3743 },  // Lizalfos_Middle
-    { 3489610376u, 2372, 56, 2, -3133, 476, 1414 },  // Lizalfos_Ice
-    { 3490329192u, 8768, 108, 4, 738, 285, -2379 },  // Octarock_Forest
-    { 3492998907u, 7680, 56, 2, -3025, 680, 1503 },  // Chuchu_Ice_Junior
-    { 3495042527u, 5188, 86, 5, 892, 156, -941 },  // Wizzrobe_Electric
-    { 3495043470u, 1412, 201, 2, -4494, 614, 705 },  // Lizalfos_Senior
-    { 3498190668u, 13378, 108, 4, 732, 286, -2384 },  // Keese_Electric_AllDay
-    { 3498944866u, 7184, 39, 9, 1891, 478, -1959 },  // Chuchu_Fire_Junior
-    { 3499141879u, 293, 133, 8, -321, 128, 3567 },  // Bokoblin_Guard_Junior
-    { 3499468098u, 1876, 142, 9, 1509, 430, -2126 },  // Lizalfos_Fire
-    { 3504006347u, 6656, 221, 4, 765, 242, -1626 },  // Chuchu_Junior
-    { 3504260577u, 1444, 157, 5, -161, 185, -1029 },  // Lizalfos_Senior
-    { 3505780117u, 580, 216, 14, -1200, 116, -172 },  // Moriblin_Middle
-    { 3515533418u, 5800, 150, 5, -157, 247, -888 },  // Lynel_Senior
-    { 3516966747u, 5188, 196, 8, 1158, 137, 3130 },  // Wizzrobe_Electric
-    { 3517682454u, 388, 102, 2, -3609, 596, 1114 },  // Bokoblin_Senior
-    { 3518622941u, 2116, 56, 2, -3228, 641, 1542 },  // Lizalfos_Ice
-    { 3522391437u, 2372, 91, 2, -4749, 613, 1362 },  // Lizalfos_Ice
-    { 3522501949u, 836, 220, 3, -2283, 430, 2336 },  // Moriblin_Middle
-    { 3524139480u, 9296, 42, 9, 1688, 534, -3246 },  // Octarock_Stone
-    { 3524727021u, 388, 38, 9, 1808, 209, -754 },  // Bokoblin_Senior
-    { 3530599535u, 10304, 86, 5, 688, 146, -1022 },  // Golem_Little
-    { 3530959412u, 10816, 19, 9, 2594, 505, -2000 },  // Golem_Little_Fire
-    { 3531396311u, 357, 102, 2, -3596, 607, 1099 },  // Bokoblin_Guard_Middle
-    { 3535260366u, 900, 12, 5, -1200, 200, 1241 },  // Moriblin_Senior
-    { 3535639669u, 260, 57, 7, 1496, 115, 1949 },  // Bokoblin_Junior
-    { 3538639251u, 324, 234, 11, 1530, 116, -205 },  // Bokoblin_Middle
-    { 3543306585u, 1412, 105, 3, -1993, 215, 3190 },  // Lizalfos_Senior
-    { 3544363341u, 8768, 196, 8, 778, 132, 3229 },  // Octarock_Forest
-    { 3545253920u, 1317, 149, 8, -67, 148, 2511 },  // Lizalfos_Guard_Junior
-    { 3545918782u, 8768, 221, 4, 1017, 232, -1502 },  // Octarock_Forest
-    { 3551478024u, 2884, 140, 3, -2524, 276, 2091 },  // Lizalfos_Electric
-    { 3552615182u, 8256, 131, 14, -2664, 350, -930 },  // Chuchu_Electric_Middle
-    { 3554029075u, 900, 19, 9, 2674, 310, -1641 },  // Moriblin_Senior
-    { 3556098992u, 7712, 73, 6, -1332, 251, 2010 },  // Chuchu_Ice_Junior
-    { 3557656033u, 388, 102, 2, -3630, 595, 950 },  // Bokoblin_Senior
-    { 3559235234u, 388, 67, 14, -3910, 158, -83 },  // Bokoblin_Senior
-    { 3560976514u, 293, 238, 8, 761, 123, 3071 },  // Bokoblin_Guard_Junior_Ambush
-    { 3562327878u, 8256, 220, 3, -2490, 339, 2361 },  // Chuchu_Electric_Middle
-    { 3566895504u, 260, 9, 5, -873, 122, 975 },  // Bokoblin_Junior
-    { 3568184844u, 7168, 42, 9, 1366, 462, -3403 },  // Chuchu_Fire_Junior
-    { 3572226454u, 22600, 174, 12, 2991, 251, 788 },  // Giant_Middle
-    { 3574854239u, 10304, 166, 2, -3809, 245, 2145 },  // Golem_Little
-    { 3576222113u, 10816, 65, 9, 1379, 424, -1580 },  // Golem_Little_Fire
-    { 3583519194u, 388, 142, 9, 1251, 428, -2284 },  // Bokoblin_Senior
-    { 3584374624u, 4, 145, 12, 2531, 117, 1825 },  // Bokoblin_Junior
-    { 3585099001u, 11328, 33, 0, -2359, 496, -3301 },  // Golem_Little_Ice
-    { 3586499884u, 11328, 106, 0, -2867, 494, -2296 },  // Golem_Little_Ice
-    { 3587290090u, 1412, 115, 0, -752, 340, -3548 },  // Lizalfos_Senior
-    { 3589430247u, 9280, 94, 9, 2184, 459, -3460 },  // Octarock_Stone
-    { 3589838160u, 10816, 94, 9, 2407, 489, -3414 },  // Golem_Little_Fire
-    { 3590131943u, 68, 164, 4, 776, 205, -1390 },  // Bokoblin_Middle
-    { 3590591370u, 10832, 42, 9, 1704, 507, -3125 },  // Golem_Little_Fire
-    { 3592700427u, 1317, 87, 8, -79, 108, 3875 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3593116712u, 1284, 47, 11, 1512, 115, 480 },  // Lizalfos_Junior
-    { 3595431153u, 8768, 74, 11, 4682, 261, -1212 },  // Octarock_Forest
-    { 3595838113u, 324, 213, 13, 2551, 106, 3919 },  // Bokoblin_Middle
-    { 3595905537u, 1348, 46, 3, -3096, 123, 2061 },  // Lizalfos_Middle
-    { 3597997631u, 1348, 84, 10, 4361, 378, -626 },  // Lizalfos_Middle
-    { 3598215551u, 11328, 106, 0, -2790, 418, -2038 },  // Golem_Little_Ice
-    { 3602422705u, 7744, 64, 0, -2636, 390, -1764 },  // Chuchu_Ice_Middle
-    { 3603889691u, 7248, 42, 9, 1385, 508, -3121 },  // Chuchu_Fire_Middle
-    { 3604142769u, 7744, 148, 0, -3233, 486, -2392 },  // Chuchu_Ice_Middle
-    { 3608369281u, 7184, 42, 9, 1661, 507, -3182 },  // Chuchu_Fire_Junior
-    { 3612011113u, 836, 43, 5, 594, 175, 590 },  // Moriblin_Middle
-    { 3614008268u, 356, 54, 6, -625, 171, 1921 },  // Bokoblin_Middle
-    { 3616407325u, 388, 139, 3, -4616, 130, 3532 },  // Bokoblin_Senior
-    { 3617481495u, 7744, 62, 0, -4078, 93, -2518 },  // Chuchu_Ice_Middle
-    { 3620236718u, 1284, 198, 12, 2674, 195, 1131 },  // Lizalfos_Junior
-    { 3622599157u, 1348, 116, 12, 3673, 402, 1386 },  // Lizalfos_Middle
-    { 3623813729u, 3844, 98, 4, 192, 280, -1838 },  // Bokoblin_Bone_Junior_AllDay
-    { 3624763946u, 324, 38, 9, 1800, 205, -738 },  // Bokoblin_Middle
-    { 3625653268u, 1092, 68, 3, -3872, 147, 2552 },  // Lizalfos_Middle
-    { 3625742751u, 132, 97, 3, -4592, 140, 2612 },  // Bokoblin_Senior
-    { 3627901807u, 22600, 36, 14, -2370, 262, -420 },  // Giant_Middle
-    { 3630432231u, 324, 44, 3, -2114, 209, 1708 },  // Bokoblin_Middle
-    { 3631292818u, 900, 93, 0, -3381, 529, -2901 },  // Moriblin_Senior
-    { 3631703548u, 11328, 208, 0, -1499, 382, -3142 },  // Golem_Little_Ice
-    { 3633159584u, 11328, 92, 0, -2960, 523, -2693 },  // Golem_Little_Ice
-    { 3633293139u, 132, 218, 1, -3512, 305, -1070 },  // Bokoblin_Senior
-    { 3633727247u, 932, 158, 5, -447, 127, -1091 },  // Moriblin_Senior
-    { 3634153783u, 11842, 108, 4, 726, 291, -2314 },  // Keese_AllDay
-    { 3635457190u, 6656, 190, 5, -164, 136, 1546 },  // Chuchu_Junior
-    { 3635838494u, 10304, 89, 14, -3329, 1, -298 },  // Golem_Little
-    { 3637193649u, 22600, 98, 4, -481, 279, -2040 },  // Giant_Middle
-    { 3638033846u, 324, 111, 13, 2529, 257, 2578 },  // Bokoblin_Middle
-    { 3640111180u, 12354, 19, 9, 2670, 336, -1827 },  // Keese_Fire_AllDay
-    { 3640931780u, 8256, 115, 0, -781, 340, -3528 },  // Chuchu_Electric_Middle
-    { 3641231808u, 260, 171, 7, 2020, 136, 1674 },  // Bokoblin_Junior
-    { 3649395942u, 2884, 238, 8, 823, 138, 2730 },  // Lizalfos_Electric
-    { 3649516712u, 260, 224, 7, 736, 115, 1758 },  // Bokoblin_Junior
-    { 3650235623u, 4740, 148, 0, -3454, 521, -2638 },  // Wizzrobe_Ice_Senior
-    { 3652398790u, 7168, 42, 9, 1581, 440, -3388 },  // Chuchu_Fire_Junior
-    { 3652737448u, 1317, 124, 8, 312, 180, 3244 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3654331576u, 1909, 42, 9, 1590, 540, -2818 },  // Lizalfos_Fire_Guard_Ambush
-    { 3661345066u, 357, 216, 14, -1234, 141, -548 },  // Bokoblin_Guard_Middle_Ambush
-    { 3664044714u, 260, 120, 7, 33, 117, 1598 },  // Bokoblin_Junior
-    { 3665891287u, 260, 224, 7, 729, 115, 1767 },  // Bokoblin_Junior
-    { 3666582301u, 1317, 209, 0, -2346, 399, -1928 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3666777562u, 644, 132, 0, -3150, 519, -2985 },  // Moriblin_Senior
-    { 3666830740u, 2372, 56, 2, -3246, 644, 1578 },  // Lizalfos_Ice
-    { 3666953199u, 324, 229, 12, 2882, 119, 2093 },  // Bokoblin_Middle
-    { 3667133752u, 2372, 56, 2, -3258, 466, 1427 },  // Lizalfos_Ice
-    { 3667788602u, 293, 54, 7, -172, 130, 2184 },  // Bokoblin_Guard_Junior
-    { 3671763985u, 324, 44, 3, -2058, 209, 1860 },  // Bokoblin_Middle
-    { 3672330822u, 4, 168, 7, 498, 115, 1581 },  // Bokoblin_Junior
-    { 3673541387u, 388, 139, 3, -4867, 145, 3554 },  // Bokoblin_Senior
-    { 3674929488u, 1348, 71, 3, -4455, 163, 2173 },  // Lizalfos_Middle
-    { 3675325068u, 6688, 223, 6, -741, 186, 1760 },  // Chuchu_Junior
-    { 3677093415u, 293, 190, 7, -343, 130, 1604 },  // Bokoblin_Guard_Junior
-    { 3677746478u, 10304, 218, 1, -3571, 318, -938 },  // Golem_Little
-    { 3680814462u, 8192, 115, 0, -777, 340, -3527 },  // Chuchu_Electric_Junior
-    { 3681194665u, 7744, 92, 0, -3198, 642, -2663 },  // Chuchu_Ice_Middle
-    { 3681740071u, 7168, 14, 9, 2363, 236, -1406 },  // Chuchu_Fire_Junior
-    { 3682015981u, 1412, 93, 0, -3376, 530, -2911 },  // Lizalfos_Senior
-    { 3683950194u, 8768, 135, 5, -149, 130, 1230 },  // Octarock_Forest
-    { 3687310089u, 388, 23, 13, 2799, 196, 3201 },  // Bokoblin_Senior
-    { 3689359989u, 388, 126, 13, 2106, 132, 3914 },  // Bokoblin_Senior
-    { 3691083335u, 1348, 113, 11, 3961, 143, 422 },  // Lizalfos_Middle
-    { 3691101881u, 388, 12, 5, -1114, 168, 1253 },  // Bokoblin_Senior
-    { 3692367822u, 836, 6, 5, -1090, 170, 532 },  // Moriblin_Middle
-    { 3692540850u, 772, 120, 7, -40, 118, 1579 },  // Moriblin_Junior
-    { 3695008700u, 388, 33, 0, -2679, 346, -3356 },  // Bokoblin_Senior
-    { 3695400129u, 1412, 91, 2, -4582, 622, 1107 },  // Lizalfos_Senior
-    { 3697862807u, 900, 93, 0, -3584, 368, -2734 },  // Moriblin_Senior
-    { 3698279676u, 6656, 30, 7, 2024, 130, 2227 },  // Chuchu_Junior
-    { 3699217064u, 7680, 64, 0, -2645, 389, -1764 },  // Chuchu_Ice_Junior
-    { 3699668018u, 644, 102, 2, -3999, 617, 1161 },  // Moriblin_Senior
-    { 3705527175u, 836, 2, 11, 3300, 514, -1049 },  // Moriblin_Middle
-    { 3706280648u, 22600, 113, 11, 4442, 161, 351 },  // Giant_Middle
-    { 3706515879u, 7680, 56, 2, -3030, 666, 1574 },  // Chuchu_Ice_Junior
-    { 3708092627u, 11328, 91, 2, -4179, 598, 1169 },  // Golem_Little_Ice
-    { 3710287904u, 6656, 145, 12, 2405, 126, 1810 },  // Chuchu_Junior
-    { 3710726552u, 6656, 21, 14, -1399, 199, -365 },  // Chuchu_Junior
-    { 3710791781u, 11328, 170, 0, -4336, 480, -3644 },  // Golem_Little_Ice
-    { 3712100937u, 10304, 109, 4, 871, 314, -3268 },  // Golem_Little
-    { 3713097319u, 36, 214, 6, -949, 238, 1950 },  // Bokoblin_Junior
-    { 3716675756u, 580, 102, 2, -3515, 327, 493 },  // Moriblin_Middle
-    { 3716939128u, 1412, 93, 0, -3315, 474, -2871 },  // Lizalfos_Senior
-    { 3717403928u, 11328, 58, 0, -2816, 583, -3266 },  // Golem_Little_Ice
-    { 3720159568u, 11874, 154, 5, -88, 144, -930 },  // Keese_AllDay
-    { 3721461503u, 1317, 46, 3, -3216, 132, 2239 },  // Lizalfos_Guard_Junior
-    { 3721951060u, 36, 73, 6, -1396, 317, 1995 },  // Bokoblin_Junior
-    { 3723093382u, 10304, 188, 9, 1563, 379, -3481 },  // Golem_Little
-    { 3724314614u, 260, 229, 12, 2907, 121, 2055 },  // Bokoblin_Junior
-    { 3724995139u, 388, 12, 5, -1114, 168, 1253 },  // Bokoblin_Senior
-    { 3725167410u, 68, 74, 11, 4688, 306, -851 },  // Bokoblin_Middle
-    { 3728668138u, 388, 35, 14, -2027, 262, -70 },  // Bokoblin_Senior
-    { 3728812696u, 10832, 39, 9, 2169, 554, -2045 },  // Golem_Little_Fire
-    { 3728917372u, 11328, 116, 12, 3684, 378, 1435 },  // Golem_Little_Ice
-    { 3731715510u, 4676, 56, 2, -3077, 591, 1227 },  // Wizzrobe_Ice
-    { 3735463296u, 8192, 61, 13, 1607, 197, 3785 },  // Chuchu_Electric_Junior
-    { 3736032419u, 9280, 42, 9, 1850, 434, -3354 },  // Octarock_Stone
-    { 3738021512u, 324, 23, 13, 2816, 192, 3195 },  // Bokoblin_Middle
-    { 3740849117u, 4, 135, 5, -116, 127, 1176 },  // Bokoblin_Junior
-    { 3741497810u, 22664, 204, 11, 2485, 152, -134 },  // Giant_Senior
-    { 3741519184u, 68, 228, 11, 2180, 116, -17 },  // Bokoblin_Middle
-    { 3742695727u, 11842, 86, 5, 704, 202, -815 },  // Keese_AllDay
-    { 3743194910u, 293, 12, 6, -1211, 195, 1609 },  // Bokoblin_Guard_Junior
-    { 3744086851u, 1348, 97, 3, -4565, 140, 2624 },  // Lizalfos_Middle
-    { 3744176720u, 22600, 60, 5, 421, 161, 330 },  // Giant_Middle
-    { 3746799062u, 900, 56, 2, -3421, 639, 1153 },  // Moriblin_Senior
-    { 3747626617u, 4, 145, 12, 2531, 117, 1819 },  // Bokoblin_Junior
-    { 3748391410u, 6656, 131, 14, -2691, 349, -982 },  // Chuchu_Junior
-    { 3749341763u, 11328, 33, 0, -2168, 430, -3082 },  // Golem_Little_Ice
-    { 3749908010u, 293, 137, 3, -1657, 114, 2183 },  // Bokoblin_Guard_Junior
-    { 3752446980u, 260, 145, 7, 2318, 212, 2216 },  // Bokoblin_Junior
-    { 3752955641u, 357, 134, 10, 3473, 221, -2257 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3753182745u, 9296, 42, 9, 1376, 514, -3216 },  // Octarock_Stone
-    { 3755408198u, 1412, 166, 2, -3838, 244, 2167 },  // Lizalfos_Senior
-    { 3756287049u, 11328, 132, 0, -2992, 647, -3014 },  // Golem_Little_Ice
-    { 3761999810u, 12866, 56, 2, -2695, 652, 1524 },  // Keese_Ice_AllDay
-    { 3764029509u, 7232, 226, 9, 2109, 386, -1500 },  // Chuchu_Fire_Middle
-    { 3764255989u, 293, 234, 11, 1530, 115, -218 },  // Bokoblin_Guard_Junior
-    { 3765836139u, 1284, 179, 8, 766, 235, 3630 },  // Lizalfos_Junior
-    { 3768812202u, 10304, 52, 12, 3345, 107, 2745 },  // Golem_Little
-    { 3772466855u, 10304, 229, 12, 3034, 113, 1790 },  // Golem_Little
-    { 3773466958u, 900, 35, 14, -1999, 262, -76 },  // Moriblin_Senior
-    { 3774417706u, 1156, 132, 0, -2852, 704, -3097 },  // Lizalfos_Senior
-    { 3776627622u, 644, 218, 1, -3550, 328, -1040 },  // Moriblin_Senior
-    { 3777908197u, 10304, 218, 1, -3547, 297, -903 },  // Golem_Little
-    { 3781270006u, 68, 59, 7, 1341, 303, 1543 },  // Bokoblin_Middle
-    { 3781976522u, 8192, 131, 14, -2656, 300, -1063 },  // Chuchu_Electric_Junior
-    { 3782413847u, 1348, 129, 1, -3116, 259, -1332 },  // Lizalfos_Middle
-    { 3785551271u, 1444, 156, 5, -357, 172, -850 },  // Lizalfos_Senior
-    { 3788100745u, 5768, 70, 0, -2028, 348, -3629 },  // Lynel_Senior
-    { 3790684507u, 8768, 86, 5, 754, 154, -971 },  // Octarock_Forest
-    { 3791877420u, 1092, 65, 4, 1161, 173, -1266 },  // Lizalfos_Middle
-    { 3793218808u, 324, 219, 2, -3743, 366, 1743 },  // Bokoblin_Middle
-    { 3793606957u, 7712, 73, 6, -1328, 250, 2010 },  // Chuchu_Ice_Junior
-    { 3796932537u, 7184, 226, 9, 2029, 427, -1632 },  // Chuchu_Fire_Junior
-    { 3797936297u, 8768, 86, 5, 778, 153, -1018 },  // Octarock_Forest
-    { 3799235236u, 900, 203, 1, -3610, 366, -446 },  // Moriblin_Senior
-    { 3799907517u, 644, 130, 9, 2438, 378, -3790 },  // Moriblin_Senior
-    { 3801856830u, 900, 148, 1, -3469, 293, -2078 },  // Moriblin_Senior
-    { 3803775886u, 4228, 134, 10, 3047, 443, -2300 },  // Wizzrobe_Fire_Senior
-    { 3805799870u, 772, 229, 12, 2983, 117, 2120 },  // Moriblin_Junior
-    { 3805933890u, 7248, 39, 9, 1847, 578, -2144 },  // Chuchu_Fire_Middle
-    { 3809811002u, 1284, 10, 11, 1563, 116, 92 },  // Lizalfos_Junior
-    { 3810198838u, 260, 145, 7, 2197, 117, 2123 },  // Bokoblin_Junior
-    { 3811207618u, 11842, 230, 13, 1349, 195, 3288 },  // Keese_AllDay
-    { 3811803402u, 1412, 31, 11, 3309, 128, 504 },  // Lizalfos_Senior
-    { 3815335376u, 7168, 226, 9, 2233, 276, -1439 },  // Chuchu_Fire_Junior
-    { 3815853720u, 324, 1, 10, 3077, 382, -1129 },  // Bokoblin_Middle
-    { 3818473767u, 1348, 64, 1, -2950, 313, -1683 },  // Lizalfos_Middle
-    { 3819015096u, 132, 84, 10, 4353, 398, -882 },  // Bokoblin_Senior
-    { 3821715452u, 388, 74, 11, 4698, 260, -1407 },  // Bokoblin_Senior
-    { 3823719232u, 324, 228, 11, 2042, 116, -15 },  // Bokoblin_Middle
-    { 3825158129u, 1444, 159, 5, -328, 151, -1001 },  // Lizalfos_Senior
-    { 3826366479u, 293, 214, 6, -652, 175, 1911 },  // Bokoblin_Guard_Junior
-    { 3826946127u, 324, 52, 12, 3213, 178, 2062 },  // Bokoblin_Middle
-    { 3828203441u, 11328, 106, 0, -2859, 496, -2304 },  // Golem_Little_Ice
-    { 3831630707u, 10832, 94, 9, 2362, 529, -3131 },  // Golem_Little_Fire
-    { 3831867213u, 22600, 31, 11, 3526, 251, 365 },  // Giant_Middle
-    { 3832764573u, 324, 44, 3, -2082, 226, 1763 },  // Bokoblin_Middle
-    { 3833114478u, 836, 5, 10, 4357, 286, -3037 },  // Moriblin_Middle
-    { 3834847456u, 11328, 56, 2, -2779, 666, 1289 },  // Golem_Little_Ice
-    { 3835821821u, 324, 111, 13, 2366, 319, 2799 },  // Bokoblin_Middle
-    { 3835920240u, 4676, 65, 4, 1380, 243, -1198 },  // Wizzrobe_Ice
-    { 3837724254u, 10304, 42, 9, 1846, 433, -3351 },  // Golem_Little
-    { 3838103112u, 8768, 104, 10, 3222, 179, -3044 },  // Octarock_Forest
-    { 3839327210u, 1284, 169, 5, -1340, 120, 227 },  // Lizalfos_Junior
-    { 3839704391u, 11328, 33, 0, -2227, 442, -3102 },  // Golem_Little_Ice
-    { 3844280836u, 1284, 228, 11, 2064, 126, -53 },  // Lizalfos_Junior
-    { 3850375434u, 12866, 56, 2, -2686, 650, 1530 },  // Keese_Ice_AllDay
-    { 3850683841u, 260, 225, 8, -13, 162, 2841 },  // Bokoblin_Junior
-    { 3851826705u, 10304, 188, 9, 1581, 382, -3473 },  // Golem_Little
-    { 3857498106u, 836, 164, 4, 712, 241, -1557 },  // Moriblin_Middle
-    { 3857616401u, 11842, 86, 5, 696, 202, -815 },  // Keese_AllDay
-    { 3859936523u, 7168, 130, 9, 2116, 317, -3609 },  // Chuchu_Fire_Junior
-    { 3861156397u, 388, 78, 9, 2101, 101, -605 },  // Bokoblin_Senior
-    { 3861158814u, 2372, 102, 2, -3693, 595, 1142 },  // Lizalfos_Ice
-    { 3861499453u, 10304, 81, 5, -982, 115, -569 },  // Golem_Little
-    { 3864588119u, 1412, 63, 0, -2218, 366, -2662 },  // Lizalfos_Senior
-    { 3865087168u, 260, 168, 7, 284, 115, 1669 },  // Bokoblin_Junior
-    { 3868394662u, 357, 64, 1, -2948, 323, -1711 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3872427104u, 12866, 56, 2, -2687, 652, 1515 },  // Keese_Ice_AllDay
-    { 3873805887u, 12866, 236, 12, 4065, 519, 1362 },  // Keese_Ice_AllDay
-    { 3876811782u, 900, 109, 4, 635, 355, -3216 },  // Moriblin_Senior
-    { 3879433600u, 324, 112, 8, 597, 158, 2268 },  // Bokoblin_Middle
-    { 3885003746u, 11328, 106, 0, -2786, 417, -2039 },  // Golem_Little_Ice
-    { 3885067885u, 68, 233, 1, -3653, 233, -759 },  // Bokoblin_Middle
-    { 3889065750u, 1876, 75, 9, 1681, 472, -1825 },  // Lizalfos_Fire
-    { 3889305716u, 6656, 101, 4, -252, 248, -2187 },  // Chuchu_Junior
-    { 3892008477u, 8768, 86, 5, 983, 185, -604 },  // Octarock_Forest
-    { 3892529633u, 388, 233, 1, -3654, 233, -773 },  // Bokoblin_Senior
-    { 3892854876u, 8768, 124, 8, 332, 118, 2968 },  // Octarock_Forest
-    { 3893659623u, 324, 216, 14, -1254, 137, -497 },  // Bokoblin_Middle
-    { 3896122125u, 836, 216, 14, -1194, 169, -237 },  // Moriblin_Middle
-    { 3898366362u, 900, 93, 0, -3934, 426, -3169 },  // Moriblin_Senior
-    { 3900774838u, 1348, 166, 3, -3934, 160, 2338 },  // Lizalfos_Middle
-    { 3901615017u, 293, 144, 5, 202, 121, 1304 },  // Bokoblin_Guard_Junior
-    { 3903312517u, 388, 105, 3, -1775, 227, 3342 },  // Bokoblin_Senior
-    { 3903428323u, 3844, 108, 4, 760, 289, -2373 },  // Bokoblin_Bone_Junior_AllDay
-    { 3904435620u, 900, 130, 9, 2430, 379, -3797 },  // Moriblin_Senior
-    { 3904504815u, 11328, 102, 2, -4016, 783, 818 },  // Golem_Little_Ice
-    { 3904615317u, 11842, 86, 5, 699, 198, -818 },  // Keese_AllDay
-    { 3905379107u, 12354, 19, 9, 2668, 362, -1852 },  // Keese_Fire_AllDay
-    { 3907284509u, 1092, 31, 11, 3138, 117, 480 },  // Lizalfos_Middle
-    { 3914440242u, 36, 12, 6, -1211, 188, 1636 },  // Bokoblin_Junior
-    { 3915511938u, 1284, 10, 11, 1452, 115, 124 },  // Lizalfos_Junior
-    { 3915745085u, 11328, 92, 0, -2948, 522, -2698 },  // Golem_Little_Ice
-    { 3916122715u, 9296, 142, 9, 1587, 555, -2563 },  // Octarock_Stone
-    { 3922677252u, 388, 99, 13, 1944, 153, 3433 },  // Bokoblin_Senior
-    { 3926276313u, 7168, 226, 9, 2191, 312, -1460 },  // Chuchu_Fire_Junior
-    { 3927349617u, 324, 238, 8, 745, 125, 2758 },  // Bokoblin_Middle
-    { 3927556506u, 8192, 107, 10, 4590, 195, -3742 },  // Chuchu_Electric_Junior
-    { 3927855038u, 10304, 229, 12, 3023, 112, 1776 },  // Golem_Little
-    { 3928287106u, 4740, 219, 2, -3362, 641, 1568 },  // Wizzrobe_Ice_Senior
-    { 3929037981u, 388, 61, 13, 1730, 269, 3665 },  // Bokoblin_Senior
-    { 3932271530u, 132, 95, 4, -1936, 212, -1536 },  // Bokoblin_Senior
-    { 3932727673u, 36, 25, 6, -903, 179, 2215 },  // Bokoblin_Junior
-    { 3933164219u, 1092, 110, 10, 4436, 103, -2174 },  // Lizalfos_Middle
-    { 3934011998u, 7248, 142, 9, 1708, 575, -2329 },  // Chuchu_Fire_Middle
-    { 3937963951u, 3844, 98, 4, 99, 282, -1832 },  // Bokoblin_Bone_Junior_AllDay
-    { 3938472907u, 7168, 19, 9, 2674, 345, -1879 },  // Chuchu_Fire_Junior
-    { 3938633975u, 11842, 108, 4, 726, 290, -2314 },  // Keese_AllDay
-    { 3940737997u, 1348, 71, 3, -4513, 165, 2189 },  // Lizalfos_Middle
-    { 3942743694u, 68, 164, 4, 787, 194, -1460 },  // Bokoblin_Middle
-    { 3943371449u, 2884, 138, 3, -3042, 128, 2436 },  // Lizalfos_Electric
-    { 3946910806u, 324, 166, 3, -3634, 143, 2468 },  // Bokoblin_Middle
-    { 3947980913u, 324, 200, 4, 647, 144, -1244 },  // Bokoblin_Middle
-    { 3949489249u, 1156, 148, 0, -3216, 453, -2447 },  // Lizalfos_Senior
-    { 3952210665u, 388, 226, 9, 2097, 400, -1535 },  // Bokoblin_Senior
-    { 3953795061u, 292, 25, 6, -1017, 287, 2169 },  // Bokoblin_Junior
-    { 3954973619u, 1412, 94, 9, 2672, 345, -3296 },  // Lizalfos_Senior
-    { 3955037107u, 388, 234, 11, 1731, 118, -99 },  // Bokoblin_Senior
-    { 3956589875u, 357, 24, 1, -3561, 254, -1506 },  // Bokoblin_Guard_Middle
-    { 3958659699u, 1348, 68, 3, -3895, 148, 2540 },  // Lizalfos_Middle
-    { 3960027373u, 1604, 75, 9, 1470, 458, -1570 },  // Lizalfos_Fire
-    { 3960364544u, 324, 44, 3, -2126, 209, 1698 },  // Bokoblin_Middle
-    { 3963151458u, 1317, 46, 3, -3218, 131, 2220 },  // Lizalfos_Guard_Junior
-    { 3967201154u, 68, 144, 7, 513, 121, 1268 },  // Bokoblin_Middle
-    { 3967601672u, 836, 167, 11, 912, 148, -254 },  // Moriblin_Middle
-    { 3973789605u, 8768, 104, 10, 3386, 170, -3030 },  // Octarock_Forest
-    { 3974961742u, 11328, 91, 2, -4191, 598, 1167 },  // Golem_Little_Ice
-    { 3976522554u, 357, 56, 2, -3016, 668, 1585 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 3978450689u, 13378, 108, 4, 728, 287, -2393 },  // Keese_Electric_AllDay
-    { 3982947025u, 1381, 225, 8, 18, 177, 2997 },  // Lizalfos_Guard_Middle_LongVisibility
-    { 3983126891u, 8768, 197, 7, 649, 123, 1163 },  // Octarock_Forest
-    { 3983767224u, 1412, 63, 0, -2214, 379, -2716 },  // Lizalfos_Senior
-    { 3990176033u, 2116, 33, 0, -2682, 346, -3352 },  // Lizalfos_Ice
-    { 3991036631u, 1156, 33, 0, -2192, 449, -2893 },  // Lizalfos_Senior
-    { 3991592510u, 1092, 6, 5, -1125, 142, 408 },  // Lizalfos_Middle
-    { 3991821019u, 36, 214, 6, -645, 190, 2190 },  // Bokoblin_Junior
-    { 3996532934u, 260, 168, 5, 193, 115, 1526 },  // Bokoblin_Junior
-    { 3996820229u, 293, 23, 13, 2793, 187, 3208 },  // Bokoblin_Guard_Junior
-    { 3998819966u, 6656, 229, 12, 2626, 198, 2037 },  // Chuchu_Junior
-    { 3999620644u, 1412, 12, 5, -1157, 184, 1313 },  // Lizalfos_Senior
-    { 4002823893u, 7680, 215, 5, 488, 139, -827 },  // Chuchu_Ice_Junior
-    { 4004178926u, 1412, 55, 0, -2158, 379, -2721 },  // Lizalfos_Senior
-    { 4005700062u, 1092, 97, 3, -4579, 140, 2645 },  // Lizalfos_Middle
-    { 4006690094u, 7168, 191, 10, 3481, 262, -2808 },  // Chuchu_Fire_Junior
-    { 4008555687u, 2372, 106, 0, -2814, 505, -2446 },  // Lizalfos_Ice
-    { 4010381516u, 7168, 78, 9, 2096, 101, -596 },  // Chuchu_Fire_Junior
-    { 4010862330u, 11328, 201, 2, -4186, 783, 788 },  // Golem_Little_Ice
-    { 4011777332u, 644, 195, 0, -1281, 470, -3400 },  // Moriblin_Senior
-    { 4012732075u, 388, 104, 10, 3380, 329, -3670 },  // Bokoblin_Senior
-    { 4013355074u, 7168, 42, 9, 1772, 436, -3393 },  // Chuchu_Fire_Junior
-    { 4013942664u, 293, 51, 6, -977, 194, 1547 },  // Bokoblin_Guard_Junior
-    { 4014557905u, 7680, 102, 2, -3652, 720, 826 },  // Chuchu_Ice_Junior
-    { 4015273956u, 8768, 123, 8, 762, 143, 3318 },  // Octarock_Forest
-    { 4015799166u, 10304, 127, 5, 1007, 125, -973 },  // Golem_Little
-    { 4015946473u, 260, 145, 7, 2135, 118, 1936 },  // Bokoblin_Junior
-    { 4016721203u, 293, 229, 12, 2777, 209, 2223 },  // Bokoblin_Guard_Junior
-    { 4018800762u, 388, 21, 14, -1296, 136, -522 },  // Bokoblin_Senior
-    { 4022246325u, 1876, 94, 9, 2399, 513, -3173 },  // Lizalfos_Fire
-    { 4026272294u, 11328, 106, 0, -2628, 469, -2067 },  // Golem_Little_Ice
-    { 4027168957u, 357, 219, 2, -3507, 458, 1784 },  // Bokoblin_Guard_Middle
-    { 4027406459u, 324, 227, 10, 3223, 420, -1561 },  // Bokoblin_Middle
-    { 4027585672u, 293, 17, 9, 2456, 176, -906 },  // Bokoblin_Guard_Junior
-    { 4029235517u, 836, 85, 14, -2895, 212, 106 },  // Moriblin_Middle
-    { 4032898651u, 292, 73, 6, -1284, 290, 1673 },  // Bokoblin_Junior
-    { 4033038466u, 68, 44, 3, -2164, 249, 1712 },  // Bokoblin_Middle
-    { 4033456431u, 2372, 170, 0, -4041, 298, -3201 },  // Lizalfos_Ice
-    { 4034184112u, 7808, 209, 0, -2312, 391, -1868 },  // Chuchu_Ice_Senior
-    { 4034578883u, 1028, 10, 11, 1789, 121, 7 },  // Lizalfos_Junior
-    { 4035635769u, 580, 28, 10, 4321, 257, -2940 },  // Moriblin_Middle
-    { 4035694334u, 7184, 75, 9, 1636, 428, -1870 },  // Chuchu_Fire_Junior
-    { 4035828775u, 900, 83, 2, -3603, 221, 2039 },  // Moriblin_Senior
-    { 4038674057u, 388, 17, 9, 2497, 172, -933 },  // Bokoblin_Senior
-    { 4040048939u, 7680, 215, 5, 484, 138, -827 },  // Chuchu_Ice_Junior
-    { 4041456295u, 324, 228, 11, 2169, 144, 31 },  // Bokoblin_Middle
-    { 4042990435u, 324, 68, 3, -3610, 143, 2783 },  // Bokoblin_Middle
-    { 4044305345u, 8768, 66, 14, -2406, 312, 781 },  // Octarock_Forest
-    { 4047901245u, 1284, 124, 8, 272, 146, 3148 },  // Lizalfos_Junior
-    { 4048539845u, 10816, 19, 9, 2597, 505, -2002 },  // Golem_Little_Fire
-    { 4048781083u, 324, 167, 11, 912, 148, -246 },  // Bokoblin_Middle
-    { 4052230258u, 7232, 130, 9, 2251, 363, -3661 },  // Chuchu_Fire_Middle
-    { 4052292666u, 900, 92, 0, -3081, 511, -2520 },  // Moriblin_Senior
-    { 4055040075u, 8768, 143, 8, 888, 128, 3447 },  // Octarock_Forest
-    { 4056566945u, 1284, 47, 11, 1280, 131, 662 },  // Lizalfos_Junior
-    { 4057706205u, 324, 17, 11, 2515, 213, -720 },  // Bokoblin_Middle
-    { 4060618740u, 293, 59, 7, 1330, 308, 1535 },  // Bokoblin_Guard_Junior
-    { 4061769477u, 6656, 5, 10, 4343, 271, -3284 },  // Chuchu_Junior
-    { 4065855047u, 1284, 228, 11, 2068, 126, -63 },  // Lizalfos_Junior
-    { 4065994007u, 324, 68, 3, -3600, 144, 2651 },  // Bokoblin_Middle
-    { 4066400454u, 6720, 131, 14, -2691, 356, -969 },  // Chuchu_Middle
-    { 4068095928u, 10832, 94, 9, 2361, 526, -3136 },  // Golem_Little_Fire
-    { 4069373007u, 4, 100, 13, 4648, 163, 3744 },  // Bokoblin_Junior
-    { 4069717596u, 7744, 91, 2, -4578, 619, 724 },  // Chuchu_Ice_Middle
-    { 4069859273u, 2372, 56, 2, -3258, 467, 1414 },  // Lizalfos_Ice
-    { 4072594054u, 6656, 43, 7, 858, 115, 818 },  // Chuchu_Junior
-    { 4074285193u, 12866, 56, 2, -2687, 652, 1523 },  // Keese_Ice_AllDay
-    { 4074608034u, 1348, 17, 11, 2521, 214, -729 },  // Lizalfos_Middle
-    { 4074970074u, 836, 53, 5, -1127, 155, 646 },  // Moriblin_Middle
-    { 4075182467u, 292, 237, 6, -1432, 194, 1597 },  // Bokoblin_Junior
-    { 4076851586u, 324, 225, 8, -17, 162, 2838 },  // Bokoblin_Middle
-    { 4078915565u, 10304, 42, 4, 1134, 389, -3396 },  // Golem_Little
-    { 4079018505u, 1317, 7, 8, 972, 125, 2508 },  // Lizalfos_Junior_Guard_Ambush
-    { 4080357896u, 293, 9, 5, -889, 142, 965 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4080554254u, 22600, 158, 4, -752, 187, -1268 },  // Giant_Middle
-    { 4082998376u, 10304, 207, 1, -3952, 203, -991 },  // Golem_Little
-    { 4083019170u, 580, 164, 4, 966, 238, -1487 },  // Moriblin_Middle
-    { 4086047655u, 900, 93, 0, -3855, 410, -3052 },  // Moriblin_Senior
-    { 4086260839u, 1412, 91, 2, -4431, 634, 1087 },  // Lizalfos_Senior
-    { 4090427046u, 357, 8, 1, -4042, 352, -1962 },  // Bokoblin_Guard_Middle
-    { 4091037637u, 68, 168, 7, 492, 115, 1581 },  // Bokoblin_Middle
-    { 4091531612u, 8192, 107, 10, 4617, 195, -3742 },  // Chuchu_Electric_Junior
-    { 4094607870u, 10304, 220, 3, -2512, 332, 2324 },  // Golem_Little
-    { 4096295992u, 324, 210, 10, 4202, 298, -3035 },  // Bokoblin_Middle
-    { 4097085738u, 8192, 7, 13, 1137, 224, 2665 },  // Chuchu_Electric_Junior
-    { 4098417800u, 292, 54, 6, -629, 171, 1913 },  // Bokoblin_Junior
-    { 4099815924u, 22536, 230, 13, 1493, 307, 3092 },  // Giant_Junior
-    { 4100606948u, 36, 214, 6, -951, 238, 1956 },  // Bokoblin_Junior
-    { 4100872014u, 900, 84, 10, 4319, 382, -410 },  // Moriblin_Senior
-    { 4101346722u, 10336, 154, 5, -142, 128, -967 },  // Golem_Little
-    { 4101523938u, 11360, 151, 5, -369, 119, -753 },  // Golem_Little_Ice
-    { 4101701470u, 5768, 188, 4, 1258, 207, -3754 },  // Lynel_Senior
-    { 4102134443u, 7168, 14, 9, 2153, 247, -1305 },  // Chuchu_Fire_Junior
-    { 4103043942u, 9280, 42, 4, 1046, 395, -3234 },  // Octarock_Stone
-    { 4104304317u, 324, 6, 5, -1109, 170, 431 },  // Bokoblin_Middle
-    { 4106133691u, 8768, 144, 7, 415, 124, 1374 },  // Octarock_Forest
-    { 4107322389u, 7232, 19, 9, 2565, 505, -1933 },  // Chuchu_Fire_Middle
-    { 4108482492u, 357, 20, 3, -4626, 138, 3839 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 4108911525u, 1412, 166, 3, -3584, 127, 2547 },  // Lizalfos_Senior
-    { 4108994729u, 8768, 176, 14, -2060, 207, -876 },  // Octarock_Forest
-    { 4109247023u, 3476, 39, 9, 1928, 509, -1972 },  // Moriblin_Senior_Volcano
-    { 4110372067u, 1348, 31, 11, 3365, 118, 436 },  // Lizalfos_Middle
-    { 4114297051u, 11328, 63, 0, -2261, 417, -2362 },  // Golem_Little_Ice
-    { 4115537013u, 1412, 33, 0, -2312, 461, -3091 },  // Lizalfos_Senior
-    { 4119991707u, 1028, 225, 8, -43, 203, 2980 },  // Lizalfos_Junior
-    { 4120682356u, 36, 223, 6, -562, 173, 1596 },  // Bokoblin_Junior
-    { 4128444200u, 580, 110, 10, 4751, 106, -2013 },  // Moriblin_Middle
-    { 4131736488u, 324, 229, 12, 2800, 149, 1810 },  // Bokoblin_Middle
-    { 4133849588u, 388, 91, 2, -4498, 621, 840 },  // Bokoblin_Senior
-    { 4139538633u, 324, 126, 13, 2070, 121, 3918 },  // Bokoblin_Middle
-    { 4140485773u, 68, 204, 11, 2641, 317, -553 },  // Bokoblin_Middle
-    { 4140585504u, 11328, 106, 0, -2622, 468, -2077 },  // Golem_Little_Ice
-    { 4141977199u, 7184, 39, 9, 1863, 457, -1930 },  // Chuchu_Fire_Junior
-    { 4143726007u, 1412, 170, 0, -4426, 392, -3387 },  // Lizalfos_Senior
-    { 4145234022u, 4676, 228, 11, 2309, 220, -131 },  // Wizzrobe_Ice
-    { 4145483226u, 1284, 47, 11, 1595, 115, 438 },  // Lizalfos_Junior
-    { 4147206591u, 357, 206, 14, -2813, 356, -686 },  // Bokoblin_Guard_Middle
-    { 4147666648u, 324, 238, 8, 785, 117, 2672 },  // Bokoblin_Middle
-    { 4153350758u, 8768, 104, 10, 3344, 163, -3086 },  // Octarock_Forest
-    { 4153956892u, 900, 203, 1, -3620, 384, -349 },  // Moriblin_Senior
-    { 4156343042u, 10304, 81, 5, -992, 116, -573 },  // Golem_Little
-    { 4157018341u, 1348, 225, 8, -396, 145, 3124 },  // Lizalfos_Middle
-    { 4158990778u, 388, 12, 5, -1190, 168, 1296 },  // Bokoblin_Senior
-    { 4160426790u, 1412, 44, 3, -2166, 255, 1829 },  // Lizalfos_Senior
-    { 4163984418u, 324, 29, 7, 2163, 215, 1376 },  // Bokoblin_Middle
-    { 4164707434u, 1317, 7, 8, 879, 127, 2493 },  // Lizalfos_Junior_Guard_Ambush
-    { 4164823329u, 8768, 86, 5, 752, 154, -971 },  // Octarock_Forest
-    { 4165273127u, 4740, 203, 14, -3464, 180, 90 },  // Wizzrobe_Ice_Senior
-    { 4169217372u, 1444, 157, 5, -140, 185, -1084 },  // Lizalfos_Senior
-    { 4171154330u, 4, 122, 7, 2029, 124, 1943 },  // Bokoblin_Junior
-    { 4171225834u, 7680, 56, 2, -3041, 675, 1535 },  // Chuchu_Ice_Junior
-    { 4172026967u, 6656, 171, 7, 1869, 137, 1632 },  // Chuchu_Junior
-    { 4172077709u, 900, 7, 8, 884, 122, 2416 },  // Moriblin_Senior
-    { 4173230338u, 1348, 31, 11, 3294, 118, 387 },  // Lizalfos_Middle
-    { 4174209577u, 900, 203, 1, -3552, 378, -410 },  // Moriblin_Senior
-    { 4174919353u, 7744, 116, 12, 3668, 360, 1480 },  // Chuchu_Ice_Middle
-    { 4177870046u, 772, 145, 7, 2467, 197, 1982 },  // Moriblin_Junior
-    { 4177964947u, 836, 22, 11, 3134, 533, -840 },  // Moriblin_Middle
-    { 4180656335u, 260, 9, 5, -861, 131, 959 },  // Bokoblin_Junior
-    { 4182226419u, 132, 139, 3, -4625, 130, 3524 },  // Bokoblin_Senior
-    { 4182230508u, 357, 219, 2, -3458, 464, 1758 },  // Bokoblin_Guard_Middle
-    { 4184990085u, 8192, 220, 3, -2385, 423, 2341 },  // Chuchu_Electric_Junior
-    { 4185395208u, 1860, 104, 10, 3397, 126, -3243 },  // Lizalfos_Fire
-    { 4185470782u, 357, 203, 1, -3811, 351, -400 },  // Bokoblin_Guard_Middle_TreeHouseTop
-    { 4187594509u, 6656, 145, 7, 2113, 140, 2120 },  // Chuchu_Junior
-    { 4188296079u, 1860, 130, 9, 2299, 349, -3702 },  // Lizalfos_Fire
-    { 4188379052u, 10304, 42, 4, 1166, 390, -3396 },  // Golem_Little
-    { 4190231963u, 10832, 39, 9, 2153, 554, -2016 },  // Golem_Little_Fire
-    { 4190403022u, 8256, 140, 3, -2562, 304, 2271 },  // Chuchu_Electric_Middle
-    { 4190653483u, 8768, 104, 10, 3311, 162, -3094 },  // Octarock_Forest
-    { 4191101345u, 324, 48, 13, 3363, 279, 3238 },  // Bokoblin_Middle
-    { 4192271973u, 5704, 98, 4, -761, 219, -1838 },  // Lynel_Middle
-    { 4195415165u, 7744, 114, 0, -1322, 515, -3163 },  // Chuchu_Ice_Middle
-    { 4196261432u, 10304, 199, 5, 551, 156, -644 },  // Golem_Little
-    { 4197576112u, 7712, 73, 6, -1200, 250, 1858 },  // Chuchu_Ice_Junior
-    { 4198474180u, 7680, 86, 5, 555, 161, -834 },  // Chuchu_Ice_Junior
-    { 4199159362u, 2372, 91, 2, -4683, 623, 1238 },  // Lizalfos_Ice
-    { 4199558693u, 1604, 166, 3, -3802, 142, 2429 },  // Lizalfos_Fire
-    { 4200912374u, 5640, 12, 5, -1146, 152, 1276 },  // Lynel_Junior
-    { 4201101120u, 388, 139, 3, -4874, 145, 3549 },  // Bokoblin_Senior
-    { 4201407767u, 4, 52, 12, 3154, 177, 2075 },  // Bokoblin_Junior
-    { 4202922750u, 7296, 78, 9, 2091, 103, -612 },  // Chuchu_Fire_Senior
-    { 4203931395u, 900, 65, 9, 1427, 297, -1316 },  // Moriblin_Senior
-    { 4204525924u, 8192, 61, 13, 1626, 196, 3793 },  // Chuchu_Electric_Junior
-    { 4204884016u, 388, 216, 14, -1248, 136, -498 },  // Bokoblin_Senior
-    { 4205300208u, 1412, 115, 0, -735, 340, -3520 },  // Lizalfos_Senior
-    { 4206227899u, 1284, 111, 13, 2370, 321, 2902 },  // Lizalfos_Junior
-    { 4208032330u, 1284, 61, 13, 1606, 281, 3690 },  // Lizalfos_Junior
-    { 4209594171u, 10304, 212, 5, 1036, 163, -698 },  // Golem_Little
-    { 4210247064u, 3220, 142, 9, 1486, 439, -2133 },  // Moriblin_Senior_Volcano
-    { 4211944259u, 292, 214, 6, -745, 201, 1864 },  // Bokoblin_Junior
-    { 4212590498u, 68, 234, 11, 1532, 121, -159 },  // Bokoblin_Middle
-    { 4214147977u, 11842, 86, 5, 692, 198, -818 },  // Keese_AllDay
-    { 4214846788u, 388, 97, 3, -4502, 148, 3119 },  // Bokoblin_Senior
-    { 4216138091u, 7168, 130, 9, 2255, 364, -3652 },  // Chuchu_Fire_Junior
-    { 4216901535u, 7168, 11, 13, 4548, 121, 3630 },  // Chuchu_Fire_Junior
-    { 4217140674u, 8256, 220, 3, -2490, 336, 2269 },  // Chuchu_Electric_Middle
-    { 4217236343u, 10816, 19, 9, 2555, 509, -1961 },  // Golem_Little_Fire
-    { 4218272639u, 388, 113, 10, 4222, 381, -158 },  // Bokoblin_Senior
-    { 4218806331u, 9280, 94, 9, 2092, 457, -3408 },  // Octarock_Stone
-    { 4219896310u, 324, 57, 7, 1498, 115, 1938 },  // Bokoblin_Middle
-    { 4222903886u, 1604, 68, 3, -3732, 138, 2616 },  // Lizalfos_Fire
-    { 4224780126u, 388, 195, 0, -1263, 487, -3334 },  // Bokoblin_Senior
-    { 4225465059u, 388, 97, 3, -4491, 147, 2704 },  // Bokoblin_Senior
-    { 4227186242u, 7168, 65, 9, 1424, 296, -1312 },  // Chuchu_Fire_Junior
-    { 4231401856u, 11842, 160, 5, -216, 142, -1206 },  // Keese_AllDay
-    { 4232997408u, 1860, 42, 9, 1726, 547, -3218 },  // Lizalfos_Fire
-    { 4235426495u, 1348, 203, 1, -3791, 340, -380 },  // Lizalfos_Middle
-    { 4236865073u, 8768, 36, 14, -2362, 208, -831 },  // Octarock_Forest
-    { 4240775581u, 900, 125, 0, -3653, 335, -3799 },  // Moriblin_Senior
-    { 4244742414u, 260, 52, 12, 3230, 178, 2052 },  // Bokoblin_Junior
-    { 4245359492u, 1317, 166, 3, -3906, 155, 2309 },  // Lizalfos_Guard_Junior
-    { 4246046905u, 5768, 195, 4, -401, 208, -3100 },  // Lynel_Senior
-    { 4248384073u, 324, 30, 13, 1756, 375, 2634 },  // Bokoblin_Middle
-    { 4248386011u, 11874, 155, 5, -442, 131, -803 },  // Keese_AllDay
-    { 4249643249u, 8256, 18, 3, -1697, 174, 2618 },  // Chuchu_Electric_Middle
-    { 4250164172u, 1092, 209, 0, -2277, 401, -1911 },  // Lizalfos_Middle
-    { 4250923257u, 324, 225, 8, -112, 189, 2992 },  // Bokoblin_Middle
-    { 4254605257u, 10832, 40, 9, 1989, 528, -2884 },  // Golem_Little_Fire
-    { 4255560210u, 10304, 52, 12, 3321, 108, 2750 },  // Golem_Little
-    { 4255805343u, 293, 11, 13, 4642, 121, 3612 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4256352054u, 8768, 86, 5, 964, 189, -657 },  // Octarock_Forest
-    { 4256565956u, 293, 61, 13, 1756, 282, 3727 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4262997539u, 68, 127, 4, 908, 122, -1206 },  // Bokoblin_Middle
-    { 4265974524u, 260, 54, 7, -192, 139, 2189 },  // Bokoblin_Junior
-    { 4268269593u, 388, 20, 3, -4634, 133, 3862 },  // Bokoblin_Senior
-    { 4268364423u, 260, 190, 5, -248, 125, 1498 },  // Bokoblin_Junior
-    { 4269998213u, 4676, 13, 9, 2675, 265, -1082 },  // Wizzrobe_Ice
-    { 4273653908u, 1348, 74, 11, 4636, 364, -1040 },  // Lizalfos_Middle
-    { 4274734637u, 1348, 213, 13, 3308, 108, 3902 },  // Lizalfos_Middle
-    { 4283589620u, 1909, 40, 9, 1589, 540, -2813 },  // Lizalfos_Fire_Guard_Ambush
-    { 4284767198u, 6656, 224, 7, 895, 129, 1887 },  // Chuchu_Junior
-    { 4288655898u, 12354, 19, 9, 2668, 362, -1845 },  // Keese_Fire_AllDay
-    { 4290512288u, 324, 199, 5, 734, 150, -574 },  // Bokoblin_Middle
-    { 4291604915u, 293, 25, 6, -861, 183, 2203 },  // Bokoblin_Guard_Junior
-    { 4293252327u, 900, 67, 1, -4113, 201, -560 },  // Moriblin_Senior
-    { 4294216779u, 10304, 109, 4, 829, 308, -3303 },  // Golem_Little
-    { 4294851010u, 11328, 63, 0, -2259, 417, -2374 },  // Golem_Little_Ice
-    { 78835459u, 293, 184, 10, 3664, 263, -1241 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 143431898u, 1317, 204, 11, 2694, 165, -360 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 184192573u, 293, 51, 6, -625, 171, 1607 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 243070540u, 293, 99, 13, 1944, 254, 3266 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 286156549u, 2628, 97, 3, -4401, 148, 2636 },  // Lizalfos_Electric
-    { 309234090u, 293, 84, 10, 4108, 410, -500 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 352538035u, 293, 84, 10, 4093, 386, -510 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 387501742u, 1317, 22, 11, 3641, 428, -580 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 389373855u, 1317, 181, 5, -614, 126, -651 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 433239886u, 293, 222, 5, -770, 171, 303 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 465634981u, 1317, 231, 14, -1728, 300, -877 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 485819731u, 1317, 34, 12, 2678, 277, 1389 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 487037258u, 293, 168, 7, 268, 115, 1638 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 502637932u, 293, 219, 2, -3673, 239, 1875 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 528473653u, 293, 82, 10, 3686, 268, -1238 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 540083681u, 1316, 220, 3, -2176, 329, 2077 },  // Lizalfos_Junior
-    { 540738285u, 293, 226, 9, 2032, 453, -1374 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 587467696u, 293, 173, 5, -1112, 144, 984 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 671999855u, 293, 0, 7, 75, 124, 2080 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 790636477u, 804, 175, 14, -1687, 207, 109 },  // Moriblin_Junior
-    { 794716415u, 1317, 15, 11, 3064, 266, 10 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 824008620u, 293, 230, 13, 1302, 236, 3164 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 909791261u, 293, 126, 13, 1842, 146, 3606 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 954325039u, 293, 69, 13, 1790, 194, 3037 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1020292918u, 293, 214, 6, -1059, 249, 2020 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1048447017u, 1317, 22, 11, 3358, 405, -787 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1066146870u, 293, 126, 13, 1802, 159, 3279 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1068462048u, 293, 118, 11, 4048, 381, -304 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1094541451u, 293, 126, 13, 1824, 142, 3598 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1168687682u, 1317, 121, 7, 977, 149, 968 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1176137530u, 293, 230, 13, 1299, 240, 3180 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1196886240u, 1317, 69, 13, 1808, 182, 3190 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1217080480u, 293, 126, 13, 1761, 154, 3283 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1218994038u, 293, 118, 11, 4048, 427, -304 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1232681151u, 1317, 22, 11, 3414, 417, -754 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1259286104u, 293, 202, 5, -1600, 115, 1033 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1277357706u, 293, 199, 5, 491, 139, -507 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1281550913u, 293, 202, 5, -1596, 136, 1002 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1288562591u, 5800, 214, 6, -669, 190, 2081 },  // Lynel_Senior
-    { 1368399329u, 1317, 69, 13, 1792, 194, 3162 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1399783231u, 293, 237, 5, -1701, 107, 1576 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1455489018u, 293, 216, 14, -1112, 147, -460 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1463562875u, 293, 226, 9, 2027, 425, -1373 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1482250345u, 1317, 15, 11, 3036, 266, -29 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1486392406u, 1316, 182, 10, 3687, 341, -992 },  // Lizalfos_Junior
-    { 1609910351u, 293, 184, 10, 3610, 344, -1024 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1612709432u, 1317, 22, 11, 3634, 439, -591 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1618111426u, 293, 171, 7, 1802, 134, 1524 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1640931976u, 293, 82, 10, 3732, 200, -1230 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1648654830u, 1317, 34, 12, 2679, 286, 1410 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1697234423u, 293, 29, 7, 2276, 226, 1373 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1735539233u, 1317, 22, 11, 3726, 468, -586 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1775680432u, 293, 196, 13, 1039, 130, 3226 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1808684326u, 804, 229, 12, 2872, 286, 2057 },  // Moriblin_Junior
-    { 1811035589u, 293, 29, 7, 2260, 238, 1376 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1824929331u, 1317, 231, 14, -1708, 307, -871 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1848240742u, 1317, 106, 1, -2951, 376, -2141 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 1855292179u, 292, 177, 7, 1693, 115, 2168 },  // Bokoblin_Junior
-    { 1867845270u, 293, 149, 8, -88, 157, 2424 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1941299093u, 293, 184, 10, 3652, 260, -1246 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 1992889235u, 4708, 114, 4, -1138, 144, -2624 },  // Wizzrobe_Ice
-    { 1996824004u, 2628, 97, 3, -4542, 167, 2520 },  // Lizalfos_Electric
-    { 2028366933u, 1317, 204, 11, 2448, 139, -248 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2030358393u, 1317, 22, 11, 3584, 292, -592 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2038154970u, 293, 99, 13, 1960, 260, 3282 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2045168746u, 293, 205, 14, -3179, 272, -568 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2085140467u, 2628, 71, 3, -4831, 151, 2167 },  // Lizalfos_Electric
-    { 2113781419u, 293, 190, 7, -385, 192, 1761 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2120813408u, 1317, 22, 11, 3581, 329, -568 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2150075210u, 293, 217, 0, -2202, 507, -2113 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2159353477u, 293, 126, 13, 1786, 166, 3464 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2224623027u, 2628, 71, 3, -4836, 152, 2184 },  // Lizalfos_Electric
-    { 2253356130u, 2628, 97, 3, -4558, 166, 2530 },  // Lizalfos_Electric
-    { 2285582472u, 293, 73, 5, -1490, 84, 1828 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2293041085u, 293, 82, 10, 3758, 230, -1228 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2323694143u, 2628, 71, 3, -4844, 152, 2200 },  // Lizalfos_Electric
-    { 2325419409u, 293, 189, 5, 368, 128, -1166 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2349472777u, 293, 84, 10, 4104, 438, -496 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2383519508u, 1317, 22, 11, 3636, 379, -594 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2404842641u, 1317, 237, 5, -1802, 122, 1462 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2422696524u, 1317, 22, 11, 3585, 353, -580 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2434795977u, 293, 137, 5, -1654, 97, 1961 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2441464160u, 1317, 192, 11, 2791, 184, -264 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2480859927u, 293, 126, 13, 1639, 223, 3261 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2494770958u, 293, 126, 13, 1638, 132, 3368 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2497584981u, 1317, 212, 4, 1309, 130, -687 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2521681360u, 293, 73, 5, -1472, 159, 1839 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2538656462u, 293, 232, 8, 587, 170, 3736 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2551178664u, 1317, 228, 11, 2086, 199, 122 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2597747360u, 293, 1, 10, 3025, 388, -1249 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2663640029u, 293, 99, 13, 1944, 257, 3284 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2686098826u, 1317, 22, 11, 3400, 408, -770 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2716371349u, 293, 69, 13, 1780, 198, 3028 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2720829350u, 293, 215, 5, 252, 128, -709 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2795912794u, 293, 118, 11, 4013, 428, -332 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2879824750u, 1317, 197, 7, 681, 119, 995 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 2883241798u, 293, 173, 5, -1144, 144, 1044 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2899011447u, 293, 167, 11, 811, 148, -17 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2969876181u, 293, 0, 7, 61, 127, 2070 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 2986027363u, 804, 211, 10, 3257, 417, -1877 },  // Moriblin_Junior
-    { 3002889636u, 1317, 103, 11, 3083, 361, -441 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3033977400u, 293, 237, 5, -1650, 112, 1553 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3063344506u, 293, 183, 10, 3860, 344, -1108 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3142203791u, 1317, 184, 11, 3551, 506, -966 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3161032034u, 293, 164, 4, 1042, 277, -1382 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3193935694u, 293, 226, 9, 2055, 475, -1368 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3198555883u, 293, 173, 5, -1136, 153, 1006 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3219348996u, 293, 224, 7, 1049, 163, 1791 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3308598352u, 804, 220, 3, -2133, 423, 2442 },  // Moriblin_Junior
-    { 3326076576u, 293, 144, 7, 319, 128, 1291 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3326313096u, 293, 175, 14, -1691, 207, 159 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3344676505u, 5220, 77, 8, -567, 165, 3806 },  // Wizzrobe_Electric
-    { 3346705999u, 293, 73, 6, -1350, 249, 1872 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3395792517u, 293, 237, 5, -1689, 135, 1543 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3407924480u, 1317, 22, 11, 3370, 282, -694 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3476407294u, 293, 218, 1, -3530, 405, -1090 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3486101056u, 293, 216, 5, -1065, 146, -495 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3514989850u, 293, 126, 13, 1795, 141, 3286 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3516993228u, 293, 118, 11, 4013, 382, -332 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3523641314u, 293, 202, 14, -1621, 115, 998 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3580607483u, 293, 202, 14, -1621, 136, 1033 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3609046300u, 1317, 22, 11, 3399, 436, -764 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3683406634u, 293, 25, 6, -1099, 281, 2137 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3701576696u, 1317, 197, 5, 686, 118, 962 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3730939662u, 293, 173, 5, -1121, 153, 1033 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3758988995u, 1317, 103, 11, 3084, 348, -474 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3773799888u, 292, 205, 14, -3056, 272, -576 },  // Bokoblin_Junior
-    { 3779788102u, 293, 73, 5, -1480, 109, 1812 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3818466056u, 293, 51, 6, -610, 163, 1565 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3838349298u, 293, 149, 8, -78, 158, 2382 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3839482753u, 293, 126, 13, 1630, 217, 3298 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3881851610u, 1317, 22, 11, 3596, 297, -556 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3896327169u, 4196, 104, 10, 3684, 296, -3481 },  // Wizzrobe_Fire
-    { 3918019498u, 293, 190, 7, -398, 195, 1762 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3923881587u, 1317, 225, 8, 111, 203, 3004 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 3938225711u, 293, 4, 10, 3188, 396, -1424 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 3989916214u, 293, 1, 10, 2988, 390, -1203 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4002179690u, 1317, 225, 8, 130, 200, 3006 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 4004061010u, 293, 126, 13, 1828, 138, 3609 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4010333502u, 1317, 228, 11, 2077, 185, 121 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 4020411446u, 1317, 204, 11, 2284, 116, -250 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 4031610821u, 293, 106, 0, -2802, 506, -2373 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4155649555u, 293, 126, 13, 1698, 167, 3494 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4157417392u, 1317, 22, 11, 3717, 520, -601 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 4173853490u, 293, 183, 10, 3693, 204, -1215 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4211944607u, 293, 84, 10, 4088, 460, -493 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4216137812u, 1317, 34, 12, 2698, 282, 1371 },  // Lizalfos_Guard_Junior_LongVisibility
-    { 4246752370u, 293, 219, 2, -3646, 239, 1850 },  // Bokoblin_Guard_Junior_TreeHouseTop
-    { 4264205954u, 293, 177, 7, 1710, 116, 2168 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 155063u, 1028, 13, 11, 1487, 117, 139, 131080 },  // Lizalfos_Junior
+    { 412873u, 900, 119, 0, -2617, 442, -1924, 69704 },  // Moriblin_Senior
+    { 7007387u, 1317, 51, 11, 1279, 139, 686, 135433 },  // Lizalfos_Guard_Junior
+    { 31741041u, 36, 15, 6, -1211, 188, 1647, 8 },  // Bokoblin_Junior
+    { 32123431u, 7248, 46, 9, 1528, 505, -3338, 918048 },  // Chuchu_Fire_Middle
+    { 33672954u, 1284, 42, 11, 1538, 120, -367, 135176 },  // Lizalfos_Junior
+    { 33688736u, 772, 267, 12, 2676, 222, 2379, 69640 },  // Moriblin_Junior
+    { 36393683u, 8768, 156, 5, -312, 120, 1441, 1114144 },  // Octarock_Forest
+    { 37816451u, 10304, 90, 5, -987, 115, -568, 1310752 },  // Golem_Little
+    { 40529870u, 1860, 117, 10, 3405, 128, -3223, 200744 },  // Lizalfos_Fire
+    { 40912747u, 1348, 76, 3, -3495, 146, 2760, 135208 },  // Lizalfos_Middle
+    { 44135244u, 1412, 195, 3, -3580, 127, 2550, 135240 },  // Lizalfos_Senior
+    { 48063290u, 36, 29, 6, -893, 179, 2215, 8 },  // Bokoblin_Junior
+    { 48957650u, 324, 48, 3, -2196, 174, 1735, 4136 },  // Bokoblin_Middle
+    { 49008408u, 836, 94, 14, -2899, 206, 141, 69672 },  // Moriblin_Middle
+    { 50843965u, 8768, 156, 5, -205, 133, 1342, 1114144 },  // Octarock_Forest
+    { 55249506u, 293, 165, 7, 502, 121, 1265, 4361 },  // Bokoblin_Guard_Junior
+    { 56636238u, 11328, 169, 0, -3298, 491, -2395, 1441824 },  // Golem_Little_Ice
+    { 57543256u, 68, 156, 5, -113, 127, 1171, 40 },  // Bokoblin_Middle
+    { 60314273u, 10816, 150, 9, 2428, 379, -3775, 1376288 },  // Golem_Little_Fire
+    { 61476265u, 388, 15, 5, -1190, 168, 1296, 4168 },  // Bokoblin_Senior
+    { 63194249u, 7680, 101, 2, -4567, 619, 724, 983040 },  // Chuchu_Ice_Junior
+    { 63255521u, 1348, 256, 1, -3480, 312, -1052, 135208 },  // Lizalfos_Middle
+    { 66161362u, 1412, 269, 14, -1655, 257, -848, 135240 },  // Lizalfos_Senior
+    { 67254538u, 7168, 22, 9, 2665, 347, -1870, 917504 },  // Chuchu_Fire_Junior
+    { 69301786u, 7680, 237, 2, -4491, 614, 710, 983040 },  // Chuchu_Ice_Junior
+    { 71313383u, 357, 101, 2, -4763, 620, 1338, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 72224583u, 388, 110, 3, -4508, 148, 3113, 4168 },  // Bokoblin_Senior
+    { 77426438u, 68, 3, 10, 3335, 520, -1482, 40 },  // Bokoblin_Middle
+    { 78639580u, 293, 47, 5, 592, 192, 566, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 80692187u, 260, 76, 3, -3667, 149, 2683, 4104 },  // Bokoblin_Junior
+    { 82403539u, 132, 28, 1, -3545, 252, -1496, 72 },  // Bokoblin_Senior
+    { 84385002u, 132, 219, 9, 1538, 203, -3690, 72 },  // Bokoblin_Senior
+    { 86620264u, 5704, 61, 2, -3062, 688, 1068, 720944 },  // Lynel_Middle
+    { 89924997u, 900, 258, 3, -2437, 407, 2197, 69704 },  // Moriblin_Senior
+    { 90345466u, 1348, 86, 9, 2112, 101, -612, 135208 },  // Lizalfos_Middle
+    { 91305348u, 357, 160, 3, -4879, 151, 3526, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 91488073u, 1444, 185, 5, -170, 181, -1119, 135368 },  // Lizalfos_Senior
+    { 95161572u, 11842, 122, 4, 244, 284, -2992, 1507362 },  // Keese_AllDay
+    { 96332747u, 9280, 219, 9, 1612, 397, -3450, 1179680 },  // Octarock_Stone
+    { 99415611u, 11842, 54, 3, -3667, 444, 1376, 1507362 },  // Keese_AllDay
+    { 100612012u, 1412, 222, 10, 3566, 235, -2790, 135240 },  // Lizalfos_Senior
+    { 101922076u, 1348, 109, 3, -4193, 139, 3091, 135208 },  // Lizalfos_Middle
+    { 102668443u, 3220, 43, 9, 1897, 490, -1985, 393800 },  // Moriblin_Senior_Volcano
+    { 104442477u, 7232, 222, 9, 3237, 405, -2861, 917536 },  // Chuchu_Fire_Middle
+    { 104486458u, 11328, 101, 2, -4415, 621, 826, 1441824 },  // Golem_Little_Ice
+    { 107840627u, 293, 166, 12, 2503, 122, 1811, 4361 },  // Bokoblin_Guard_Junior
+    { 108218263u, 6656, 267, 12, 2936, 163, 1744, 851968 },  // Chuchu_Junior
+    { 109283973u, 260, 197, 5, 186, 115, 1522, 4104 },  // Bokoblin_Junior
+    { 111223489u, 9792, 101, 2, -4462, 565, 1370, 1245216 },  // Octarock_Snow
+    { 111590953u, 9280, 257, 2, -3797, 327, 1840, 1179680 },  // Octarock_Stone
+    { 111610835u, 8192, 208, 10, 4595, 195, -3667, 1048576 },  // Chuchu_Electric_Junior
+    { 118082339u, 388, 76, 3, -3756, 138, 2616, 4168 },  // Bokoblin_Senior
+    { 118954450u, 293, 267, 12, 2803, 219, 2277, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 119465492u, 1284, 124, 13, 2415, 322, 2890, 135176 },  // Lizalfos_Junior
+    { 121564161u, 388, 273, 1, -3651, 233, -764, 4168 },  // Bokoblin_Senior
+    { 123317298u, 1348, 110, 3, -4635, 140, 3127, 135208 },  // Lizalfos_Middle
+    { 126518171u, 1348, 241, 1, -3811, 331, -381, 135208 },  // Lizalfos_Middle
+    { 129667315u, 1860, 219, 9, 1444, 343, -3490, 200744 },  // Lizalfos_Fire
+    { 131050949u, 324, 153, 8, -359, 126, 3553, 4136 },  // Bokoblin_Middle
+    { 132089712u, 4, 267, 12, 2795, 207, 2225, 8 },  // Bokoblin_Junior
+    { 135849728u, 7168, 222, 10, 3305, 347, -2752, 917504 },  // Chuchu_Fire_Junior
+    { 150326810u, 8768, 74, 14, -2448, 305, 692, 1114144 },  // Octarock_Forest
+    { 159162998u, 8768, 206, 14, -2079, 207, -1012, 1114144 },  // Octarock_Forest
+    { 159494551u, 11360, 174, 5, -374, 119, -763, 1441952 },  // Golem_Little_Ice
+    { 159909367u, 293, 166, 7, 2059, 127, 1769, 4361 },  // Bokoblin_Guard_Junior
+    { 160070374u, 900, 93, 10, 4344, 398, -865, 69704 },  // Moriblin_Senior
+    { 160198103u, 11874, 178, 5, -525, 127, -886, 1507490 },  // Keese_AllDay
+    { 160751214u, 10304, 72, 9, 1429, 269, -1252, 1310752 },  // Golem_Little
+    { 161193723u, 1317, 157, 3, -4176, 148, 3049, 135433 },  // Lizalfos_Guard_Junior
+    { 162713229u, 8768, 164, 8, 979, 131, 3352, 1114144 },  // Octarock_Forest
+    { 165507875u, 900, 15, 5, -1100, 200, 1268, 69704 },  // Moriblin_Senior
+    { 167828043u, 1317, 19, 1, -4369, 221, -1939, 135433 },  // Lizalfos_Guard_Junior
+    { 171210282u, 260, 166, 7, 2171, 119, 2029, 4104 },  // Bokoblin_Junior
+    { 173740639u, 260, 197, 7, 289, 115, 1661, 4104 },  // Bokoblin_Junior
+    { 176202752u, 8768, 232, 8, 819, 135, 3258, 1114144 },  // Octarock_Forest
+    { 177227833u, 8192, 151, 14, -2655, 301, -1059, 1048576 },  // Chuchu_Electric_Junior
+    { 178649063u, 836, 5, 10, 4228, 337, -3176, 69672 },  // Moriblin_Middle
+    { 180143677u, 11328, 115, 2, -3512, 683, 1013, 1441824 },  // Golem_Little_Ice
+    { 181612398u, 1348, 72, 4, 1190, 182, -1263, 135208 },  // Lizalfos_Middle
+    { 183915297u, 7168, 264, 9, 2117, 293, -1327, 917504 },  // Chuchu_Fire_Junior
+    { 185019670u, 293, 167, 12, 4082, 112, 2373, 4361 },  // Bokoblin_Guard_Junior
+    { 186404819u, 1412, 37, 0, -2235, 445, -3026, 135240 },  // Lizalfos_Senior
+    { 188550499u, 8192, 258, 3, -2512, 319, 2242, 1048576 },  // Chuchu_Electric_Junior
+    { 189834586u, 7168, 219, 9, 1548, 398, -3441, 917504 },  // Chuchu_Fire_Junior
+    { 191916109u, 1412, 68, 0, -2190, 358, -2646, 135240 },  // Lizalfos_Senior
+    { 192088109u, 772, 277, 5, -1623, 140, 1492, 69640 },  // Moriblin_Junior
+    { 192559341u, 2884, 279, 8, 826, 137, 2737, 331816 },  // Lizalfos_Electric
+    { 196362379u, 324, 267, 12, 2787, 229, 2399, 4136 },  // Bokoblin_Middle
+    { 196713556u, 8768, 206, 14, -2174, 208, -1108, 1114144 },  // Octarock_Forest
+    { 196781734u, 836, 266, 11, 2176, 141, -155, 69672 },  // Moriblin_Middle
+    { 198804540u, 293, 42, 11, 1397, 121, -523, 4361 },  // Bokoblin_Guard_Junior
+    { 200205161u, 8192, 66, 13, 1618, 197, 3785, 1048576 },  // Chuchu_Electric_Junior
+    { 202618881u, 7712, 81, 6, -1208, 250, 2081, 983040 },  // Chuchu_Ice_Junior
+    { 209009649u, 4676, 115, 2, -4000, 616, 1176, 589864 },  // Wizzrobe_Ice
+    { 209694102u, 293, 48, 3, -2142, 258, 1836, 4361 },  // Bokoblin_Guard_Junior
+    { 211268704u, 8256, 21, 3, -1611, 116, 2481, 1048608 },  // Chuchu_Electric_Middle
+    { 211559169u, 324, 279, 8, 894, 159, 2968, 4136 },  // Bokoblin_Middle
+    { 211876828u, 11842, 122, 4, 237, 284, -2998, 1507362 },  // Keese_AllDay
+    { 212274056u, 1892, 181, 5, -424, 127, -1077, 200872 },  // Lizalfos_Fire
+    { 213147214u, 1284, 112, 13, 2376, 107, 3931, 135176 },  // Lizalfos_Junior
+    { 214219304u, 7168, 22, 9, 2710, 342, -1842, 917504 },  // Chuchu_Fire_Junior
+    { 215581842u, 324, 267, 12, 2895, 120, 2043, 4136 },  // Bokoblin_Middle
+    { 217659729u, 324, 195, 3, -3639, 144, 2454, 4136 },  // Bokoblin_Middle
+    { 218572864u, 6720, 116, 11, 2836, 481, -604, 852000 },  // Chuchu_Middle
+    { 218991381u, 68, 267, 12, 2807, 208, 2258, 40 },  // Bokoblin_Middle
+    { 219076688u, 324, 115, 2, -3536, 380, 572, 4136 },  // Bokoblin_Middle
+    { 221144016u, 1876, 44, 9, 1636, 513, -2719, 201256 },  // Lizalfos_Fire
+    { 223282845u, 324, 158, 3, -1678, 123, 2200, 4136 },  // Bokoblin_Middle
+    { 224074490u, 68, 21, 3, -1966, 106, 2262, 40 },  // Bokoblin_Middle
+    { 225233466u, 1876, 80, 9, 2028, 582, -2589, 201256 },  // Lizalfos_Fire
+    { 226000588u, 7168, 22, 9, 2644, 352, -1876, 917504 },  // Chuchu_Fire_Junior
+    { 226047354u, 324, 57, 12, 3087, 165, 2157, 4136 },  // Bokoblin_Middle
+    { 228712591u, 1348, 49, 10, 2824, 234, -1268, 135208 },  // Lizalfos_Middle
+    { 231871219u, 1284, 66, 13, 1706, 252, 3726, 135176 },  // Lizalfos_Junior
+    { 232359866u, 12866, 61, 2, -2683, 652, 1518, 1638434 },  // Keese_Ice_AllDay
+    { 232962450u, 5640, 77, 13, 1619, 367, 2929, 720912 },  // Lynel_Junior
+    { 235215622u, 7680, 95, 5, 761, 181, -751, 983040 },  // Chuchu_Ice_Junior
+    { 236961388u, 772, 136, 5, 42, 124, 1423, 69640 },  // Moriblin_Junior
+    { 236982467u, 932, 176, 5, -100, 210, -871, 69832 },  // Moriblin_Senior
+    { 237760997u, 5768, 15, 5, -1146, 152, 1276, 720976 },  // Lynel_Senior
+    { 238388640u, 6656, 114, 4, -269, 248, -2208, 851968 },  // Chuchu_Junior
+    { 238837886u, 11328, 237, 2, -4352, 714, 702, 1441824 },  // Golem_Little_Ice
+    { 239361284u, 7232, 264, 9, 2145, 358, -1511, 917536 },  // Chuchu_Fire_Middle
+    { 239823894u, 11328, 119, 0, -2635, 469, -2074, 1441824 },  // Golem_Little_Ice
+    { 241160302u, 357, 127, 0, -1287, 509, -3148, 4393 },  // Bokoblin_Guard_Middle
+    { 241518569u, 7168, 107, 9, 2321, 455, -3503, 917504 },  // Chuchu_Fire_Junior
+    { 241891525u, 324, 47, 5, 599, 175, 589, 4136 },  // Bokoblin_Middle
+    { 242791513u, 7168, 264, 9, 2151, 344, -1475, 917504 },  // Chuchu_Fire_Junior
+    { 247283217u, 1092, 35, 11, 3337, 118, 477, 131112 },  // Lizalfos_Middle
+    { 248077260u, 388, 160, 3, -4867, 145, 3545, 4168 },  // Bokoblin_Senior
+    { 249470919u, 1876, 46, 9, 1621, 513, -3281, 201256 },  // Lizalfos_Fire
+    { 251481765u, 1284, 87, 8, 644, 112, 3031, 135176 },  // Lizalfos_Junior
+    { 252691552u, 7168, 95, 5, 953, 187, -598, 917504 },  // Chuchu_Fire_Junior
+    { 253689331u, 7168, 150, 9, 2351, 413, -3594, 917504 },  // Chuchu_Fire_Junior
+    { 253854310u, 7168, 46, 9, 1415, 479, -3395, 917504 },  // Chuchu_Fire_Junior
+    { 253979430u, 900, 247, 0, -2345, 392, -1900, 69704 },  // Moriblin_Senior
+    { 255331369u, 7248, 46, 9, 1524, 506, -3246, 918048 },  // Chuchu_Fire_Middle
+    { 258668576u, 8768, 95, 5, 569, 144, -949, 1114144 },  // Octarock_Forest
+    { 260375696u, 8192, 161, 3, -2600, 280, 2265, 1048576 },  // Chuchu_Electric_Junior
+    { 262021965u, 357, 231, 0, -1302, 506, -3353, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 262330296u, 1348, 71, 1, -2971, 317, -1693, 135208 },  // Lizalfos_Middle
+    { 263628665u, 10304, 250, 5, 1022, 161, -705, 1310752 },  // Golem_Little
+    { 265035073u, 1348, 126, 11, 3960, 143, 401, 135208 },  // Lizalfos_Middle
+    { 267602085u, 7232, 264, 9, 2174, 327, -1483, 917536 },  // Chuchu_Fire_Middle
+    { 273212448u, 1348, 241, 1, -3812, 344, -370, 135208 },  // Lizalfos_Middle
+    { 273617847u, 1348, 119, 0, -3030, 219, -2350, 135208 },  // Lizalfos_Middle
+    { 274706856u, 260, 57, 12, 3129, 158, 2208, 4104 },  // Bokoblin_Junior
+    { 274897826u, 11328, 119, 0, -2877, 498, -2309, 1441824 },  // Golem_Little_Ice
+    { 277007734u, 260, 56, 5, -799, 131, 1349, 4104 },  // Bokoblin_Junior
+    { 277868335u, 10816, 72, 9, 1371, 419, -1565, 1376288 },  // Golem_Little_Fire
+    { 278887622u, 1348, 110, 3, -4562, 140, 3195, 135208 },  // Lizalfos_Middle
+    { 282854643u, 11328, 61, 2, -2769, 664, 1296, 1441824 },  // Golem_Little_Ice
+    { 285993100u, 1348, 66, 13, 1651, 109, 3925, 135208 },  // Lizalfos_Middle
+    { 289523826u, 1156, 61, 2, -3109, 546, 1323, 131144 },  // Lizalfos_Senior
+    { 290332106u, 324, 221, 7, -346, 125, 1582, 4136 },  // Bokoblin_Middle
+    { 293284437u, 580, 254, 14, -1205, 116, -176, 65576 },  // Moriblin_Middle
+    { 298345565u, 324, 266, 11, 2206, 180, -124, 4136 },  // Bokoblin_Middle
+    { 298823816u, 4, 125, 7, 744, 220, 2221, 8 },  // Bokoblin_Junior
+    { 299681209u, 1284, 66, 13, 1666, 269, 3702, 135176 },  // Lizalfos_Junior
+    { 301199816u, 8192, 258, 3, -2490, 339, 2355, 1048576 },  // Chuchu_Electric_Junior
+    { 301505455u, 324, 4, 10, 3179, 396, -1508, 4136 },  // Bokoblin_Middle
+    { 301819567u, 260, 267, 12, 2823, 147, 1839, 4104 },  // Bokoblin_Junior
+    { 305749401u, 7680, 67, 0, -4069, 93, -2521, 983040 },  // Chuchu_Ice_Junior
+    { 305883818u, 7168, 14, 13, 4534, 112, 3464, 917504 },  // Chuchu_Fire_Junior
+    { 307156074u, 10304, 122, 4, 822, 308, -3304, 1310752 },  // Golem_Little
+    { 307343106u, 7168, 219, 9, 1613, 397, -3441, 917504 },  // Chuchu_Fire_Junior
+    { 310454977u, 1876, 163, 9, 1495, 430, -2100, 201256 },  // Lizalfos_Fire
+    { 314086047u, 7168, 264, 9, 2130, 272, -1310, 917504 },  // Chuchu_Fire_Junior
+    { 315072520u, 1604, 195, 3, -3727, 139, 2551, 196648 },  // Lizalfos_Fire
+    { 317134149u, 1284, 112, 13, 2375, 106, 3938, 135176 },  // Lizalfos_Junior
+    { 318255316u, 388, 244, 14, -2828, 350, -703, 4168 },  // Bokoblin_Senior
+    { 322128821u, 260, 62, 7, 1501, 115, 1949, 4104 },  // Bokoblin_Junior
+    { 322985871u, 1412, 169, 0, -3422, 371, -2382, 135240 },  // Lizalfos_Senior
+    { 323241358u, 292, 252, 6, -811, 221, 1958, 4104 },  // Bokoblin_Junior
+    { 323278622u, 1028, 268, 13, 1361, 256, 3227, 131080 },  // Lizalfos_Junior
+    { 324159621u, 7712, 81, 6, -1277, 250, 1838, 983040 },  // Chuchu_Ice_Junior
+    { 326958040u, 10304, 195, 2, -3800, 246, 2138, 1310752 },  // Golem_Little
+    { 327849573u, 8768, 117, 10, 3329, 168, -3047, 1114144 },  // Octarock_Forest
+    { 328185575u, 260, 262, 7, 871, 118, 1680, 4104 },  // Bokoblin_Junior
+    { 328804142u, 900, 109, 3, -4195, 139, 3083, 69704 },  // Moriblin_Senior
+    { 328847149u, 293, 42, 9, 1820, 216, -734, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 329409903u, 5768, 78, 0, -1690, 341, -3557, 720976 },  // Lynel_Senior
+    { 331166831u, 8768, 164, 8, 886, 133, 3358, 1114144 },  // Octarock_Forest
+    { 333487850u, 1317, 241, 1, -3824, 335, -386, 135433 },  // Lizalfos_Guard_Junior
+    { 334353976u, 4, 262, 7, 959, 143, 1650, 8 },  // Bokoblin_Junior
+    { 335083066u, 260, 195, 3, -3817, 144, 2306, 4104 },  // Bokoblin_Junior
+    { 337345172u, 1412, 72, 4, 1252, 202, -1256, 135240 },  // Lizalfos_Senior
+    { 338012109u, 132, 256, 1, -3508, 306, -1061, 72 },  // Bokoblin_Senior
+    { 339089672u, 516, 267, 12, 2711, 176, 1971, 65544 },  // Moriblin_Junior
+    { 342419687u, 388, 257, 2, -3606, 215, 1835, 4168 },  // Bokoblin_Senior
+    { 345383439u, 836, 161, 3, -2593, 283, 2251, 69672 },  // Moriblin_Middle
+    { 346741434u, 5188, 77, 13, 1845, 240, 3120, 655400 },  // Wizzrobe_Electric
+    { 352843100u, 7680, 115, 2, -3655, 717, 886, 983040 },  // Chuchu_Ice_Junior
+    { 353294566u, 1348, 135, 3, -2600, 105, 3260, 135208 },  // Lizalfos_Middle
+    { 353716716u, 10304, 236, 5, 828, 124, -1062, 1310752 },  // Golem_Little
+    { 355969194u, 836, 214, 11, 3569, 529, -806, 69672 },  // Moriblin_Middle
+    { 356173544u, 1092, 86, 11, 2198, 120, -238, 131112 },  // Lizalfos_Middle
+    { 358002355u, 7168, 14, 13, 4449, 118, 3707, 917504 },  // Chuchu_Fire_Junior
+    { 360875766u, 10304, 245, 1, -3872, 205, -998, 1310752 },  // Golem_Little
+    { 368255114u, 1381, 128, 0, -713, 345, -3535, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 371124352u, 68, 242, 11, 2315, 168, -188, 40 },  // Bokoblin_Middle
+    { 371671997u, 324, 145, 13, 2074, 113, 3903, 4136 },  // Bokoblin_Middle
+    { 371984587u, 7168, 150, 9, 2329, 417, -3599, 917504 },  // Chuchu_Fire_Junior
+    { 372186287u, 1412, 118, 3, -1741, 221, 3212, 135240 },  // Lizalfos_Senior
+    { 374760175u, 68, 48, 3, -2059, 209, 1740, 40 },  // Bokoblin_Middle
+    { 376607542u, 7744, 276, 12, 4066, 518, 1317, 983072 },  // Chuchu_Ice_Middle
+    { 377547942u, 1028, 42, 11, 1669, 116, -292, 131080 },  // Lizalfos_Junior
+    { 378046435u, 772, 261, 7, -435, 124, 1621, 69640 },  // Moriblin_Junior
+    { 378794469u, 8768, 82, 11, 4656, 260, -1198, 1114144 },  // Octarock_Forest
+    { 382378032u, 388, 234, 12, 2850, 210, 1116, 4168 },  // Bokoblin_Senior
+    { 383402107u, 324, 263, 8, -181, 175, 3010, 4136 },  // Bokoblin_Middle
+    { 387639707u, 293, 156, 5, -275, 132, 1238, 4361 },  // Bokoblin_Guard_Junior
+    { 389726128u, 7184, 43, 9, 2017, 558, -2180, 918016 },  // Chuchu_Fire_Junior
+    { 389756872u, 2372, 37, 0, -2206, 389, -2741, 266280 },  // Lizalfos_Ice
+    { 394593651u, 1412, 169, 1, -3520, 310, -2388, 135240 },  // Lizalfos_Senior
+    { 398151326u, 900, 130, 0, -3698, 349, -3834, 69704 },  // Moriblin_Senior
+    { 399543717u, 1284, 263, 8, -22, 170, 2872, 135176 },  // Lizalfos_Junior
+    { 401250753u, 388, 231, 0, -1275, 488, -3333, 4168 },  // Bokoblin_Senior
+    { 402035949u, 11328, 67, 0, -4430, 215, -2229, 1441824 },  // Golem_Little_Ice
+    { 402377215u, 1348, 93, 10, 4351, 378, -628, 135208 },  // Lizalfos_Middle
+    { 405430044u, 1348, 110, 3, -4496, 142, 3082, 135208 },  // Lizalfos_Middle
+    { 407168222u, 324, 257, 2, -3780, 326, 1850, 4136 },  // Bokoblin_Middle
+    { 408190251u, 10304, 250, 5, 1014, 179, -653, 1310752 },  // Golem_Little
+    { 408882126u, 8768, 232, 8, 825, 143, 3314, 1114144 },  // Octarock_Forest
+    { 408989699u, 1348, 71, 1, -2962, 303, -1699, 135208 },  // Lizalfos_Middle
+    { 410228374u, 324, 258, 3, -2434, 407, 2190, 4136 },  // Bokoblin_Middle
+    { 410255045u, 11328, 101, 2, -4420, 620, 819, 1441824 },  // Golem_Little_Ice
+    { 410988243u, 4740, 247, 0, -2486, 384, -1813, 589896 },  // Wizzrobe_Ice_Senior
+    { 411701014u, 6656, 24, 14, -1398, 198, -357, 851968 },  // Chuchu_Junior
+    { 412761148u, 1909, 44, 9, 1709, 526, -2731, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 415569071u, 324, 158, 3, -1661, 130, 2198, 4136 },  // Bokoblin_Middle
+    { 416895860u, 3844, 111, 4, 97, 282, -1824, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 417101529u, 6656, 262, 7, 894, 141, 1969, 851968 },  // Chuchu_Junior
+    { 420427774u, 4, 166, 12, 2525, 117, 1827, 8 },  // Bokoblin_Junior
+    { 420780146u, 2884, 279, 8, 916, 134, 3038, 331816 },  // Lizalfos_Electric
+    { 421096694u, 1284, 51, 11, 1619, 116, 476, 135176 },  // Lizalfos_Junior
+    { 422758731u, 292, 56, 6, -804, 184, 1719, 4104 },  // Bokoblin_Junior
+    { 424589667u, 10304, 46, 4, 1141, 389, -3371, 1310752 },  // Golem_Little
+    { 425872362u, 7168, 264, 9, 2086, 353, -1385, 917504 },  // Chuchu_Fire_Junior
+    { 428039658u, 324, 42, 9, 1792, 205, -737, 4136 },  // Bokoblin_Middle
+    { 429548850u, 388, 37, 0, -2674, 346, -3355, 4168 },  // Bokoblin_Senior
+    { 430166592u, 68, 64, 7, 1344, 303, 1552, 40 },  // Bokoblin_Middle
+    { 430307885u, 324, 7, 5, -1102, 169, 466, 4136 },  // Bokoblin_Middle
+    { 431616705u, 10304, 195, 2, -3800, 245, 2145, 1310752 },  // Golem_Little
+    { 438554606u, 5704, 126, 11, 4479, 155, 789, 720944 },  // Lynel_Middle
+    { 439849452u, 1028, 36, 7, 1309, 115, 1904, 131080 },  // Lizalfos_Junior
+    { 439909900u, 4, 113, 13, 4650, 163, 3735, 8 },  // Bokoblin_Junior
+    { 440992068u, 3588, 122, 4, 469, 280, -3074, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 442162840u, 388, 256, 1, -3772, 240, -815, 4168 },  // Bokoblin_Senior
+    { 442349961u, 11328, 169, 0, -3295, 490, -2402, 1441824 },  // Golem_Little_Ice
+    { 442816501u, 68, 97, 13, 3700, 107, 3809, 40 },  // Bokoblin_Middle
+    { 449372901u, 357, 256, 1, -3632, 295, -868, 4393 },  // Bokoblin_Guard_Middle
+    { 453230663u, 324, 279, 8, 794, 117, 2676, 4136 },  // Bokoblin_Middle
+    { 456323933u, 10304, 150, 9, 2399, 399, -3663, 1310752 },  // Golem_Little
+    { 458098675u, 324, 262, 7, 1004, 115, 1383, 4136 },  // Bokoblin_Middle
+    { 459435312u, 1284, 234, 12, 2690, 195, 1129, 135176 },  // Lizalfos_Junior
+    { 459804714u, 5640, 85, 8, -782, 177, 3656, 720912 },  // Lynel_Junior
+    { 460115728u, 4, 166, 7, 2067, 122, 1796, 8 },  // Bokoblin_Junior
+    { 460884492u, 12354, 22, 9, 2588, 304, -1822, 1572898 },  // Keese_Fire_AllDay
+    { 462089252u, 1348, 19, 1, -4395, 217, -1932, 135208 },  // Lizalfos_Middle
+    { 463568543u, 836, 2, 11, 3394, 507, -1062, 69672 },  // Moriblin_Middle
+    { 467647463u, 324, 217, 11, 1042, 122, 290, 4136 },  // Bokoblin_Middle
+    { 470788393u, 293, 234, 12, 2831, 220, 1138, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 471322153u, 6656, 5, 10, 4047, 307, -3219, 851968 },  // Chuchu_Junior
+    { 474701617u, 1348, 195, 3, -3922, 157, 2319, 135208 },  // Lizalfos_Middle
+    { 475707588u, 292, 81, 6, -1275, 290, 1677, 4104 },  // Bokoblin_Junior
+    { 476088826u, 324, 254, 14, -1248, 136, -555, 4136 },  // Bokoblin_Middle
+    { 479232562u, 324, 164, 13, 1201, 150, 3370, 4136 },  // Bokoblin_Middle
+    { 481900238u, 1604, 76, 3, -3798, 139, 2598, 196648 },  // Lizalfos_Fire
+    { 486354635u, 292, 59, 6, -633, 171, 1921, 4104 },  // Bokoblin_Junior
+    { 489333550u, 11328, 102, 0, -2958, 524, -2705, 1441824 },  // Golem_Little_Ice
+    { 489376067u, 324, 263, 8, 65, 152, 2837, 4136 },  // Bokoblin_Middle
+    { 491027219u, 1284, 84, 8, -221, 90, 2673, 135176 },  // Lizalfos_Junior
+    { 496979747u, 12354, 22, 9, 2578, 303, -1801, 1572898 },  // Keese_Fire_AllDay
+    { 498399182u, 1348, 71, 1, -3028, 334, -1552, 135208 },  // Lizalfos_Middle
+    { 501305565u, 324, 26, 13, 2612, 189, 3306, 4136 },  // Bokoblin_Middle
+    { 502557530u, 132, 107, 9, 2678, 345, -3288, 72 },  // Bokoblin_Senior
+    { 504281183u, 10304, 99, 14, -3329, 1, -292, 1310752 },  // Golem_Little
+    { 505268816u, 900, 15, 5, -1200, 200, 1241, 69704 },  // Moriblin_Senior
+    { 505543268u, 1348, 71, 1, -3034, 337, -1462, 135208 },  // Lizalfos_Middle
+    { 505888518u, 324, 24, 14, -1287, 136, -519, 4136 },  // Bokoblin_Middle
+    { 508692713u, 11328, 115, 2, -4057, 780, 793, 1441824 },  // Golem_Little_Ice
+    { 509168239u, 8768, 165, 7, 491, 125, 1442, 1114144 },  // Octarock_Forest
+    { 509703455u, 6656, 116, 11, 2757, 445, -571, 851968 },  // Chuchu_Junior
+    { 510128032u, 1412, 101, 2, -4687, 624, 1226, 135240 },  // Lizalfos_Senior
+    { 510961903u, 1028, 13, 11, 1856, 121, 201, 131080 },  // Lizalfos_Junior
+    { 511014295u, 8192, 151, 14, -2667, 351, -939, 1048576 },  // Chuchu_Electric_Junior
+    { 514245995u, 580, 123, 10, 4742, 106, -2010, 65576 },  // Moriblin_Middle
+    { 514378947u, 10832, 107, 9, 2212, 554, -3030, 1376800 },  // Golem_Little_Fire
+    { 514872961u, 293, 75, 14, -3891, 162, -96, 4361 },  // Bokoblin_Guard_Junior
+    { 515436304u, 388, 54, 2, -4025, 593, 1187, 4168 },  // Bokoblin_Senior
+    { 516795431u, 7680, 102, 0, -3189, 644, -2664, 983040 },  // Chuchu_Ice_Junior
+    { 517107305u, 11328, 129, 12, 3838, 468, 1460, 1441824 },  // Golem_Little_Ice
+    { 517850908u, 292, 277, 6, -1439, 194, 1598, 4104 },  // Bokoblin_Junior
+    { 518392637u, 1348, 20, 11, 2510, 213, -730, 135208 },  // Lizalfos_Middle
+    { 519389775u, 324, 76, 3, -3615, 142, 2770, 4136 },  // Bokoblin_Middle
+    { 520467944u, 1348, 118, 3, -2093, 183, 3208, 135208 },  // Lizalfos_Middle
+    { 522713069u, 7680, 61, 2, -3092, 666, 1537, 983040 },  // Chuchu_Ice_Junior
+    { 523476258u, 10304, 235, 5, 528, 138, -629, 1310752 },  // Golem_Little
+    { 524690876u, 1412, 72, 4, 1324, 224, -1229, 135240 },  // Lizalfos_Senior
+    { 525601999u, 1412, 200, 0, -4047, 297, -3207, 135240 },  // Lizalfos_Senior
+    { 526219962u, 932, 176, 5, -92, 210, -861, 69832 },  // Moriblin_Senior
+    { 528859891u, 1860, 46, 9, 1425, 480, -3390, 200744 },  // Lizalfos_Fire
+    { 529099813u, 1412, 144, 0, -3174, 441, -3500, 135240 },  // Lizalfos_Senior
+    { 531777006u, 388, 254, 14, -1253, 136, -552, 4168 },  // Bokoblin_Senior
+    { 531894364u, 388, 247, 0, -2496, 376, -1823, 4168 },  // Bokoblin_Senior
+    { 533817381u, 7680, 95, 5, 491, 128, -899, 983040 },  // Chuchu_Ice_Junior
+    { 536488003u, 1860, 72, 9, 1455, 336, -1419, 200744 },  // Lizalfos_Fire
+    { 537878327u, 388, 66, 13, 1792, 280, 3755, 4168 },  // Bokoblin_Senior
+    { 541382949u, 11874, 180, 5, -83, 153, -1069, 1507490 },  // Keese_AllDay
+    { 543914872u, 357, 155, 10, 3502, 207, -2263, 4393 },  // Bokoblin_Guard_Middle
+    { 543961826u, 1348, 96, 8, -61, 108, 3878, 135208 },  // Lizalfos_Middle
+    { 544257454u, 388, 61, 2, -3073, 668, 1605, 4168 },  // Bokoblin_Senior
+    { 547171185u, 68, 48, 3, -2056, 209, 1746, 40 },  // Bokoblin_Middle
+    { 548170311u, 8320, 258, 3, -2333, 378, 2230, 1048640 },  // Chuchu_Electric_Senior
+    { 549618249u, 1092, 247, 0, -2274, 400, -1905, 131112 },  // Lizalfos_Middle
+    { 549822702u, 4, 263, 8, -158, 179, 3012, 8 },  // Bokoblin_Junior
+    { 551429314u, 6656, 114, 4, -270, 248, -2184, 851968 },  // Chuchu_Junior
+    { 554150108u, 9280, 46, 9, 1219, 461, -3300, 1179680 },  // Octarock_Stone
+    { 554836133u, 772, 267, 12, 2613, 227, 2175, 69640 },  // Moriblin_Junior
+    { 557063790u, 11328, 61, 2, -2781, 666, 1301, 1441824 },  // Golem_Little_Ice
+    { 558859502u, 12354, 22, 9, 2688, 358, -1890, 1572898 },  // Keese_Fire_AllDay
+    { 560400027u, 8256, 258, 3, -2512, 320, 2250, 1048608 },  // Chuchu_Electric_Middle
+    { 560461234u, 10816, 72, 9, 1382, 418, -1561, 1376288 },  // Golem_Little_Fire
+    { 560511650u, 357, 244, 14, -2849, 355, -701, 4393 },  // Bokoblin_Guard_Middle
+    { 563829086u, 8192, 279, 8, 755, 117, 2801, 1048576 },  // Chuchu_Electric_Junior
+    { 564311273u, 7232, 16, 9, 2607, 256, -1309, 917536 },  // Chuchu_Fire_Middle
+    { 565416702u, 772, 275, 11, 3285, 292, -146, 69640 },  // Moriblin_Junior
+    { 567343403u, 10832, 43, 9, 2161, 553, -2022, 1376800 },  // Golem_Little_Fire
+    { 567757486u, 1284, 263, 8, -7, 181, 2912, 135176 },  // Lizalfos_Junior
+    { 570094754u, 900, 15, 5, -1167, 200, 1312, 69704 },  // Moriblin_Senior
+    { 572499201u, 11328, 115, 2, -4006, 785, 794, 1441824 },  // Golem_Little_Ice
+    { 576338634u, 388, 75, 14, -3914, 158, -80, 4168 },  // Bokoblin_Senior
+    { 577965410u, 900, 75, 1, -4114, 201, -568, 69704 },  // Moriblin_Senior
+    { 578805078u, 8768, 117, 10, 3216, 169, -3085, 1114144 },  // Octarock_Forest
+    { 581630282u, 68, 267, 7, 2477, 207, 2259, 40 },  // Bokoblin_Middle
+    { 582636056u, 7712, 81, 6, -1277, 250, 1834, 983040 },  // Chuchu_Ice_Junior
+    { 582718625u, 357, 23, 3, -4625, 138, 3882, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 584015546u, 1412, 15, 5, -1157, 184, 1313, 135240 },  // Lizalfos_Senior
+    { 586069873u, 4676, 48, 2, -2506, 642, 1590, 589864 },  // Wizzrobe_Ice
+    { 591110349u, 357, 61, 2, -3052, 672, 1581, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 597921874u, 7168, 86, 9, 2100, 101, -596, 917504 },  // Chuchu_Fire_Junior
+    { 598364472u, 8256, 258, 3, -2345, 376, 2219, 1048608 },  // Chuchu_Electric_Middle
+    { 598761443u, 1412, 15, 5, -1101, 184, 1258, 135240 },  // Lizalfos_Senior
+    { 599463312u, 10816, 150, 9, 2448, 377, -3789, 1376288 },  // Golem_Little_Fire
+    { 599496708u, 388, 31, 14, -1576, 268, -1216, 4168 },  // Bokoblin_Senior
+    { 600223672u, 4164, 0, 7, 596, 202, 2120, 524328 },  // Wizzrobe_Fire
+    { 609705216u, 357, 144, 0, -3213, 454, -3506, 4393 },  // Bokoblin_Guard_Middle_Ambush
+    { 613479287u, 260, 57, 12, 3185, 182, 2111, 4104 },  // Bokoblin_Junior
+    { 614671614u, 324, 21, 3, -1668, 90, 2373, 4136 },  // Bokoblin_Middle
+    { 615786510u, 293, 266, 11, 2174, 158, -83, 4361 },  // Bokoblin_Guard_Junior
+    { 616400489u, 1284, 143, 8, 195, 158, 3150, 135176 },  // Lizalfos_Junior
+    { 617704566u, 132, 160, 3, -4629, 130, 3525, 72 },  // Bokoblin_Senior
+    { 618093973u, 1412, 101, 2, -4539, 621, 968, 135240 },  // Lizalfos_Senior
+    { 620111792u, 324, 263, 8, 55, 165, 2860, 4136 },  // Bokoblin_Middle
+    { 627769133u, 1317, 8, 8, 908, 127, 2487, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 628401097u, 1348, 110, 3, -4680, 140, 3173, 135208 },  // Lizalfos_Middle
+    { 629321287u, 4164, 45, 5, -1696, 231, 1388, 524328 },  // Wizzrobe_Fire
+    { 630723241u, 12354, 122, 4, 326, 283, -3259, 1572898 },  // Keese_Fire_AllDay
+    { 631350222u, 292, 81, 6, -1450, 258, 1789, 4104 },  // Bokoblin_Junior
+    { 635710903u, 388, 76, 3, -4133, 159, 2598, 4168 },  // Bokoblin_Senior
+    { 637156226u, 1444, 180, 5, -146, 170, -1024, 135368 },  // Lizalfos_Senior
+    { 637470906u, 7232, 264, 9, 2128, 376, -1507, 917536 },  // Chuchu_Fire_Middle
+    { 638321301u, 1876, 44, 9, 2056, 539, -2930, 201256 },  // Lizalfos_Fire
+    { 641929439u, 8768, 82, 11, 4722, 257, -1429, 1114144 },  // Octarock_Forest
+    { 641933914u, 132, 127, 0, -1281, 507, -3124, 72 },  // Bokoblin_Senior
+    { 642600740u, 4676, 61, 2, -3099, 587, 1220, 589864 },  // Wizzrobe_Ice
+    { 646062832u, 6656, 207, 7, 1662, 126, 2161, 851968 },  // Chuchu_Junior
+    { 649350944u, 10304, 267, 12, 3028, 112, 1771, 1310752 },  // Golem_Little
+    { 649983064u, 772, 267, 12, 2570, 174, 2220, 69640 },  // Moriblin_Junior
+    { 650894496u, 11328, 237, 2, -4424, 614, 577, 1441824 },  // Golem_Little_Ice
+    { 651042509u, 324, 20, 9, 2493, 171, -923, 4136 },  // Bokoblin_Middle
+    { 652490556u, 10304, 256, 1, -3578, 317, -927, 1310752 },  // Golem_Little
+    { 656370739u, 1284, 170, 8, -26, 145, 2498, 135176 },  // Lizalfos_Junior
+    { 658240119u, 388, 264, 9, 2101, 400, -1529, 4168 },  // Bokoblin_Senior
+    { 660970525u, 3476, 163, 9, 1497, 439, -2129, 397896 },  // Moriblin_Senior_Volcano
+    { 663638345u, 324, 75, 14, -3918, 158, -81, 4136 },  // Bokoblin_Middle
+    { 664391761u, 324, 266, 11, 2299, 210, -133, 4136 },  // Bokoblin_Middle
+    { 664715705u, 6656, 143, 8, 350, 129, 2985, 851968 },  // Chuchu_Junior
+    { 667550225u, 10832, 43, 9, 2155, 556, -2041, 1376800 },  // Golem_Little_Fire
+    { 668954152u, 11842, 122, 4, 246, 286, -3112, 1507362 },  // Keese_AllDay
+    { 669219149u, 388, 76, 3, -4137, 159, 2594, 4168 },  // Bokoblin_Senior
+    { 673950066u, 9296, 46, 9, 1505, 506, -3242, 1180192 },  // Octarock_Stone
+    { 675573397u, 324, 279, 8, 744, 116, 2798, 4136 },  // Bokoblin_Middle
+    { 675796627u, 260, 166, 7, 2191, 116, 2132, 4104 },  // Bokoblin_Junior
+    { 676192432u, 1348, 7, 5, -1104, 142, 408, 135208 },  // Lizalfos_Middle
+    { 678592431u, 388, 37, 0, -2676, 346, -3347, 4168 },  // Bokoblin_Senior
+    { 680779429u, 293, 196, 5, 710, 115, -77, 4361 },  // Bokoblin_Guard_Junior
+    { 681825716u, 357, 61, 2, -3022, 667, 1575, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 684351998u, 8768, 82, 11, 4676, 279, -1318, 1114144 },  // Octarock_Forest
+    { 685720050u, 36, 15, 6, -1215, 188, 1641, 8 },  // Bokoblin_Junior
+    { 687058618u, 900, 50, 2, -3194, 180, 1852, 69704 },  // Moriblin_Senior
+    { 687591537u, 8768, 263, 8, 51, 167, 3011, 1114144 },  // Octarock_Forest
+    { 690896644u, 2116, 61, 2, -2744, 620, 1396, 262184 },  // Lizalfos_Ice
+    { 691127437u, 836, 50, 2, -3140, 163, 1873, 69672 },  // Moriblin_Middle
+    { 692724928u, 11328, 101, 2, -4183, 599, 1158, 1441824 },  // Golem_Little_Ice
+    { 692801740u, 324, 266, 11, 2306, 212, -140, 4136 },  // Bokoblin_Middle
+    { 694858205u, 1092, 35, 11, 3144, 117, 480, 131112 },  // Lizalfos_Middle
+    { 696206435u, 357, 231, 0, -1254, 512, -3142, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 696249181u, 1028, 143, 8, 304, 152, 3148, 131080 },  // Lizalfos_Junior
+    { 697327925u, 6720, 250, 11, 1078, 209, -327, 852000 },  // Chuchu_Middle
+    { 698472245u, 2884, 258, 3, -2300, 358, 2147, 331816 },  // Lizalfos_Electric
+    { 701662810u, 900, 103, 0, -3937, 426, -3164, 69704 },  // Moriblin_Senior
+    { 702094619u, 836, 94, 14, -3021, 165, 355, 69672 },  // Moriblin_Middle
+    { 703786444u, 324, 75, 14, -3916, 158, -90, 4136 },  // Bokoblin_Middle
+    { 705317289u, 10304, 122, 4, 835, 315, -3247, 1310752 },  // Golem_Little
+    { 705507914u, 7184, 46, 9, 1427, 507, -3213, 918016 },  // Chuchu_Fire_Junior
+    { 708216968u, 10816, 46, 9, 1783, 551, -3204, 1376288 },  // Golem_Little_Fire
+    { 709379341u, 388, 256, 1, -3726, 302, -1029, 4168 },  // Bokoblin_Senior
+    { 709646735u, 292, 29, 6, -920, 190, 2346, 4104 },  // Bokoblin_Junior
+    { 710804719u, 324, 279, 8, 881, 159, 2968, 4136 },  // Bokoblin_Middle
+    { 711518193u, 68, 190, 4, 781, 195, -1406, 40 },  // Bokoblin_Middle
+    { 713094856u, 7184, 46, 9, 1688, 507, -3158, 918016 },  // Chuchu_Fire_Junior
+    { 713348493u, 324, 166, 7, 2083, 122, 1796, 4136 },  // Bokoblin_Middle
+    { 714198732u, 7232, 46, 9, 1778, 437, -3397, 917536 },  // Chuchu_Fire_Middle
+    { 714239954u, 3476, 155, 9, 2783, 774, -2654, 397896 },  // Moriblin_Senior_Volcano
+    { 714828466u, 324, 48, 3, -2106, 228, 1748, 4136 },  // Bokoblin_Middle
+    { 715866561u, 8256, 110, 3, -4582, 140, 2606, 1048608 },  // Chuchu_Electric_Middle
+    { 716252783u, 11328, 246, 0, -1503, 381, -3145, 1441824 },  // Golem_Little_Ice
+    { 717038457u, 932, 179, 5, -381, 166, -864, 69832 },  // Moriblin_Senior
+    { 720837969u, 1156, 126, 11, 4323, 159, 605, 131144 },  // Lizalfos_Senior
+    { 721609695u, 772, 221, 5, -353, 132, 1511, 69640 },  // Moriblin_Junior
+    { 723865476u, 11328, 63, 0, -2807, 580, -3262, 1441824 },  // Golem_Little_Ice
+    { 728472959u, 357, 121, 9, 1232, 448, -2284, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 729068293u, 10304, 46, 9, 1204, 406, -3402, 1310752 },  // Golem_Little
+    { 731749771u, 293, 26, 13, 2815, 187, 3183, 4361 },  // Bokoblin_Guard_Junior
+    { 736408835u, 324, 234, 12, 2581, 205, 1034, 4136 },  // Bokoblin_Middle
+    { 738152719u, 10304, 57, 12, 3338, 108, 2739, 1310752 },  // Golem_Little
+    { 739724916u, 68, 242, 11, 2308, 164, -182, 40 },  // Bokoblin_Middle
+    { 741009083u, 10304, 222, 10, 3286, 359, -2762, 1310752 },  // Golem_Little
+    { 742164841u, 1412, 219, 9, 1550, 202, -3685, 135240 },  // Lizalfos_Senior
+    { 744855500u, 324, 262, 7, 999, 115, 1390, 4136 },  // Bokoblin_Middle
+    { 745482182u, 772, 147, 5, -396, 124, 1550, 69640 },  // Moriblin_Junior
+    { 745621049u, 10304, 267, 12, 3026, 112, 1783, 1310752 },  // Golem_Little
+    { 747059457u, 900, 122, 4, 656, 351, -3238, 69704 },  // Moriblin_Senior
+    { 750049145u, 1444, 174, 5, -323, 192, -834, 135368 },  // Lizalfos_Senior
+    { 751037428u, 1317, 247, 0, -2318, 391, -1868, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 751150750u, 324, 196, 11, 908, 148, -247, 4136 },  // Bokoblin_Middle
+    { 752365712u, 388, 115, 2, -3619, 362, 469, 4168 },  // Bokoblin_Senior
+    { 756376350u, 388, 9, 1, -4003, 359, -1977, 4168 },  // Bokoblin_Senior
+    { 757544675u, 2372, 144, 0, -3462, 495, -3578, 266280 },  // Lizalfos_Ice
+    { 760347177u, 388, 101, 2, -4297, 605, 1073, 4168 },  // Bokoblin_Senior
+    { 760802821u, 8768, 40, 14, -2371, 207, -835, 1114144 },  // Octarock_Forest
+    { 760989856u, 6656, 143, 8, 352, 125, 2985, 851968 },  // Chuchu_Junior
+    { 761657246u, 1876, 264, 9, 2201, 448, -1646, 201256 },  // Lizalfos_Fire
+    { 770452127u, 9280, 219, 4, 1283, 258, -3610, 1179680 },  // Octarock_Stone
+    { 770511078u, 11328, 37, 0, -2357, 495, -3301, 1441824 },  // Golem_Little_Ice
+    { 773019745u, 388, 9, 1, -4011, 359, -1982, 4168 },  // Bokoblin_Senior
+    { 777478310u, 7232, 264, 9, 2147, 358, -1512, 917536 },  // Chuchu_Fire_Middle
+    { 777725831u, 388, 160, 3, -4872, 145, 3545, 4168 },  // Bokoblin_Senior
+    { 777962100u, 1412, 169, 0, -3235, 487, -2399, 135240 },  // Lizalfos_Senior
+    { 778162430u, 388, 163, 9, 1252, 437, -2303, 4168 },  // Bokoblin_Senior
+    { 778242681u, 5252, 95, 5, 682, 183, -752, 655432 },  // Wizzrobe_Electric_Senior
+    { 780410236u, 5188, 13, 11, 1576, 119, 307, 655400 },  // Wizzrobe_Electric
+    { 780471353u, 3220, 43, 9, 1883, 477, -1969, 393800 },  // Moriblin_Senior_Volcano
+    { 780543934u, 357, 117, 10, 3377, 329, -3676, 4393 },  // Bokoblin_Guard_Middle
+    { 780723947u, 10304, 30, 3, -2548, 319, 2321, 1310752 },  // Golem_Little
+    { 781641585u, 10304, 256, 1, -3564, 316, -937, 1310752 },  // Golem_Little
+    { 781827020u, 7232, 219, 4, 1370, 297, -3580, 917536 },  // Chuchu_Fire_Middle
+    { 784788655u, 324, 263, 8, 67, 153, 2876, 4136 },  // Bokoblin_Middle
+    { 785244347u, 11328, 37, 0, -2152, 492, -3083, 1441824 },  // Golem_Little_Ice
+    { 785821913u, 324, 259, 4, 981, 260, -1561, 4136 },  // Bokoblin_Middle
+    { 786731763u, 293, 267, 12, 2786, 207, 2232, 4361 },  // Bokoblin_Guard_Junior
+    { 788755615u, 293, 145, 13, 2072, 113, 3891, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 790795800u, 7744, 9, 1, -4135, 327, -2015, 983072 },  // Chuchu_Ice_Middle
+    { 792872166u, 6688, 252, 6, -838, 208, 1812, 851968 },  // Chuchu_Junior
+    { 794315804u, 293, 75, 14, -3907, 162, -108, 4361 },  // Bokoblin_Guard_Junior
+    { 795246686u, 6784, 151, 14, -2691, 365, -946, 852032 },  // Chuchu_Senior
+    { 795395900u, 1156, 99, 14, -3460, 2, -147, 131144 },  // Lizalfos_Senior
+    { 795782529u, 4164, 0, 8, 485, 121, 2255, 524328 },  // Wizzrobe_Fire
+    { 797513132u, 324, 87, 8, 495, 122, 2933, 4136 },  // Bokoblin_Middle
+    { 799697775u, 7808, 169, 1, -3520, 309, -2380, 983104 },  // Chuchu_Ice_Senior
+    { 800790857u, 1876, 107, 9, 2396, 505, -3246, 201256 },  // Lizalfos_Fire
+    { 807158507u, 900, 93, 10, 4270, 378, -556, 69704 },  // Moriblin_Senior
+    { 808127529u, 10304, 122, 4, 883, 309, -3297, 1310752 },  // Golem_Little
+    { 808251561u, 6656, 116, 11, 2851, 480, -572, 851968 },  // Chuchu_Junior
+    { 808318373u, 8192, 95, 5, 684, 178, -751, 1048576 },  // Chuchu_Electric_Junior
+    { 809304132u, 9296, 44, 9, 1733, 537, -2591, 1180192 },  // Octarock_Stone
+    { 809779390u, 900, 160, 3, -4623, 130, 3544, 69704 },  // Moriblin_Senior
+    { 813327000u, 8768, 117, 10, 3404, 162, -3070, 1114144 },  // Octarock_Forest
+    { 814973765u, 580, 259, 4, 968, 253, -1492, 65576 },  // Moriblin_Middle
+    { 815609981u, 10304, 235, 5, 500, 123, -615, 1310752 },  // Golem_Little
+    { 817220492u, 5188, 18, 11, 3232, 333, 44, 655400 },  // Wizzrobe_Electric
+    { 818738781u, 1412, 269, 14, -1840, 256, -836, 135240 },  // Lizalfos_Senior
+    { 819630444u, 9280, 259, 9, 1229, 405, -1899, 1179680 },  // Octarock_Stone
+    { 822300682u, 357, 39, 14, -2020, 269, -64, 4393 },  // Bokoblin_Guard_Middle
+    { 831762340u, 8256, 8, 13, 1142, 223, 2662, 1048608 },  // Chuchu_Electric_Middle
+    { 832605614u, 7680, 129, 12, 3669, 359, 1483, 983040 },  // Chuchu_Ice_Junior
+    { 832637722u, 1317, 195, 3, -3939, 160, 2300, 135433 },  // Lizalfos_Guard_Junior
+    { 833902723u, 324, 124, 13, 2376, 257, 2515, 4136 },  // Bokoblin_Middle
+    { 835876134u, 1348, 118, 3, -1730, 218, 3185, 135208 },  // Lizalfos_Middle
+    { 836634595u, 1284, 209, 8, 709, 224, 3617, 135176 },  // Lizalfos_Junior
+    { 837939551u, 1028, 0, 7, 645, 115, 2008, 131080 },  // Lizalfos_Junior
+    { 838608604u, 11328, 37, 0, -2262, 440, -2967, 1441824 },  // Golem_Little_Ice
+    { 840171449u, 10304, 258, 3, -2546, 320, 2325, 1310752 },  // Golem_Little
+    { 842997169u, 1317, 126, 11, 3947, 149, 432, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 844262840u, 324, 195, 3, -3862, 146, 2291, 4136 },  // Bokoblin_Middle
+    { 844535813u, 4, 197, 7, 490, 115, 1575, 8 },  // Bokoblin_Junior
+    { 847467802u, 1909, 44, 9, 1714, 526, -2728, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 850883484u, 6656, 248, 10, 4273, 258, -2906, 851968 },  // Chuchu_Junior
+    { 851152328u, 324, 12, 5, -871, 135, 980, 4136 },  // Bokoblin_Middle
+    { 851162926u, 357, 117, 10, 3379, 331, -3658, 4393 },  // Bokoblin_Guard_Middle
+    { 851170738u, 22664, 199, 5, -1177, 139, 119, 786512 },  // Giant_Senior
+    { 853717408u, 1317, 256, 1, -3659, 356, -978, 135433 },  // Lizalfos_Guard_Junior
+    { 854994967u, 324, 26, 13, 2814, 192, 3204, 4136 },  // Bokoblin_Middle
+    { 857595307u, 8192, 258, 3, -2510, 333, 2320, 1048576 },  // Chuchu_Electric_Junior
+    { 858828110u, 324, 124, 13, 2489, 321, 2850, 4136 },  // Bokoblin_Middle
+    { 859285077u, 7680, 115, 2, -3667, 722, 786, 983040 },  // Chuchu_Ice_Junior
+    { 859714112u, 1348, 149, 1, -3201, 321, -1077, 135208 },  // Lizalfos_Middle
+    { 861157724u, 11328, 68, 0, -2264, 417, -2369, 1441824 },  // Golem_Little_Ice
+    { 862704338u, 293, 279, 8, 885, 144, 2983, 4361 },  // Bokoblin_Guard_Junior
+    { 864686182u, 357, 155, 10, 3483, 211, -2238, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 865518559u, 7184, 46, 9, 1648, 506, -3183, 918016 },  // Chuchu_Fire_Junior
+    { 869313541u, 1348, 129, 12, 3758, 437, 1392, 135208 },  // Lizalfos_Middle
+    { 872881653u, 8768, 164, 8, 837, 137, 3389, 1114144 },  // Octarock_Forest
+    { 875467786u, 7168, 264, 9, 2203, 302, -1459, 917504 },  // Chuchu_Fire_Junior
+    { 875961525u, 324, 42, 9, 1808, 195, -749, 4136 },  // Bokoblin_Middle
+    { 877313805u, 900, 103, 0, -3370, 529, -2902, 69704 },  // Moriblin_Senior
+    { 877734963u, 324, 167, 12, 4112, 108, 2361, 4136 },  // Bokoblin_Middle
+    { 878673290u, 1317, 143, 8, 294, 174, 3230, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 879814288u, 900, 15, 5, -1167, 200, 1312, 69704 },  // Moriblin_Senior
+    { 880622559u, 836, 18, 11, 3117, 263, 23, 69672 },  // Moriblin_Middle
+    { 880677065u, 8768, 117, 10, 3371, 160, -3095, 1114144 },  // Octarock_Forest
+    { 881259927u, 8192, 66, 13, 1613, 196, 3818, 1048576 },  // Chuchu_Electric_Junior
+    { 882719152u, 12866, 61, 2, -2691, 652, 1530, 1638434 },  // Keese_Ice_AllDay
+    { 882844355u, 324, 267, 12, 2922, 120, 2056, 4136 },  // Bokoblin_Middle
+    { 884650541u, 1348, 119, 0, -2814, 508, -2436, 135208 },  // Lizalfos_Middle
+    { 884769439u, 8768, 117, 10, 3278, 172, -3039, 1114144 },  // Octarock_Forest
+    { 886079513u, 388, 101, 2, -4294, 598, 1079, 4168 },  // Bokoblin_Senior
+    { 893201085u, 2372, 61, 2, -3295, 642, 1549, 266280 },  // Lizalfos_Ice
+    { 893857558u, 324, 124, 13, 2411, 325, 2808, 4136 },  // Bokoblin_Middle
+    { 894527336u, 12354, 121, 4, 725, 281, -2272, 1572898 },  // Keese_Fire_AllDay
+    { 897735524u, 11842, 54, 3, -3668, 443, 1376, 1507362 },  // Keese_AllDay
+    { 900218234u, 357, 101, 2, -4746, 618, 1337, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 902838187u, 580, 5, 10, 4153, 304, -3295, 65576 },  // Moriblin_Middle
+    { 903085374u, 900, 247, 0, -2299, 393, -1884, 69704 },  // Moriblin_Senior
+    { 904172580u, 36, 252, 6, -958, 238, 1955, 8 },  // Bokoblin_Junior
+    { 907082154u, 388, 266, 11, 2247, 220, -39, 4168 },  // Bokoblin_Senior
+    { 908690016u, 7296, 86, 9, 2106, 102, -623, 917568 },  // Chuchu_Fire_Senior
+    { 909790673u, 1412, 15, 5, -1101, 184, 1258, 135240 },  // Lizalfos_Senior
+    { 911208189u, 388, 19, 1, -4198, 316, -1922, 4168 },  // Bokoblin_Senior
+    { 913031101u, 4740, 102, 0, -3003, 566, -2650, 589896 },  // Wizzrobe_Ice_Senior
+    { 913689830u, 1348, 48, 3, -2165, 255, 1836, 135208 },  // Lizalfos_Middle
+    { 914382311u, 357, 155, 10, 3459, 216, -2241, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 914412650u, 68, 156, 5, -290, 127, 1262, 40 },  // Bokoblin_Middle
+    { 918474122u, 6656, 221, 7, -150, 138, 1584, 851968 },  // Chuchu_Junior
+    { 918937002u, 388, 188, 14, -1548, 262, -1133, 4168 },  // Bokoblin_Senior
+    { 920097998u, 11842, 122, 4, 247, 286, -3114, 1507362 },  // Keese_AllDay
+    { 920231066u, 324, 124, 13, 2682, 257, 2671, 4136 },  // Bokoblin_Middle
+    { 920512733u, 4740, 101, 2, -4268, 604, 1085, 589896 },  // Wizzrobe_Ice_Senior
+    { 921461692u, 3220, 43, 9, 1915, 495, -1988, 393800 },  // Moriblin_Senior_Volcano
+    { 922378679u, 10304, 57, 12, 3330, 108, 2745, 1310752 },  // Golem_Little
+    { 923739580u, 9296, 80, 9, 1870, 590, -2231, 1180192 },  // Octarock_Stone
+    { 925151920u, 8256, 30, 3, -2640, 213, 2412, 1048608 },  // Chuchu_Electric_Middle
+    { 926370827u, 4228, 155, 9, 3149, 455, -2833, 524360 },  // Wizzrobe_Fire_Senior
+    { 927336859u, 1412, 8, 8, 883, 117, 2463, 135240 },  // Lizalfos_Senior
+    { 927761522u, 900, 103, 0, -3381, 529, -2908, 69704 },  // Moriblin_Senior
+    { 932931692u, 388, 28, 1, -3575, 246, -1503, 4168 },  // Bokoblin_Senior
+    { 933659928u, 388, 66, 13, 1724, 269, 3662, 4168 },  // Bokoblin_Senior
+    { 934839239u, 9296, 80, 9, 1872, 590, -2236, 1180192 },  // Octarock_Stone
+    { 935511264u, 9296, 44, 9, 1700, 532, -2624, 1180192 },  // Octarock_Stone
+    { 936444533u, 324, 234, 12, 2475, 208, 986, 4136 },  // Bokoblin_Middle
+    { 938169908u, 388, 101, 2, -4504, 621, 842, 4168 },  // Bokoblin_Senior
+    { 938864907u, 7744, 119, 0, -2552, 400, -2195, 983072 },  // Chuchu_Ice_Middle
+    { 940799969u, 4, 34, 7, 1912, 115, 2294, 8 },  // Bokoblin_Junior
+    { 943734742u, 580, 254, 14, -1210, 116, -172, 65576 },  // Moriblin_Middle
+    { 944105547u, 357, 122, 4, 641, 328, -3196, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 946245607u, 1909, 44, 9, 1738, 527, -2765, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 947278028u, 644, 3, 10, 3380, 491, -1463, 65608 },  // Moriblin_Senior
+    { 947700979u, 10304, 72, 9, 1437, 273, -1260, 1310752 },  // Golem_Little
+    { 950083343u, 324, 12, 5, -868, 131, 962, 4136 },  // Bokoblin_Middle
+    { 953135122u, 68, 190, 4, 925, 221, -1480, 40 },  // Bokoblin_Middle
+    { 954380264u, 357, 107, 9, 2755, 350, -3335, 4393 },  // Bokoblin_Guard_Middle
+    { 958369144u, 10816, 46, 9, 1798, 551, -3208, 1376288 },  // Golem_Little_Fire
+    { 959282854u, 1284, 232, 13, 1172, 121, 3188, 135176 },  // Lizalfos_Junior
+    { 959527222u, 7168, 120, 10, 4586, 195, -3742, 917504 },  // Chuchu_Fire_Junior
+    { 961698596u, 68, 42, 11, 1424, 116, -504, 40 },  // Bokoblin_Middle
+    { 962915971u, 932, 184, 5, -365, 126, -996, 69832 },  // Moriblin_Senior
+    { 965816389u, 11328, 68, 0, -2253, 419, -2355, 1441824 },  // Golem_Little_Ice
+    { 966573691u, 9296, 46, 9, 1576, 516, -3310, 1180192 },  // Octarock_Stone
+    { 969811449u, 7680, 101, 2, -4579, 620, 732, 983040 },  // Chuchu_Ice_Junior
+    { 973004645u, 388, 160, 3, -4619, 130, 3528, 4168 },  // Bokoblin_Senior
+    { 975912942u, 388, 215, 3, -1870, 227, 3509, 4168 },  // Bokoblin_Senior
+    { 976200260u, 12354, 22, 9, 2732, 366, -1875, 1572898 },  // Keese_Fire_AllDay
+    { 977371565u, 388, 247, 0, -2486, 375, -1812, 4168 },  // Bokoblin_Senior
+    { 977578737u, 324, 267, 12, 2876, 123, 2066, 4136 },  // Bokoblin_Middle
+    { 983496084u, 68, 48, 3, -2063, 215, 1799, 40 },  // Bokoblin_Middle
+    { 987980991u, 388, 126, 10, 4218, 381, -160, 4168 },  // Bokoblin_Senior
+    { 988282125u, 388, 22, 9, 2641, 304, -1631, 4168 },  // Bokoblin_Senior
+    { 988365870u, 7808, 169, 0, -3237, 486, -2393, 983104 },  // Chuchu_Ice_Senior
+    { 990998031u, 7168, 150, 9, 2145, 321, -3614, 917504 },  // Chuchu_Fire_Junior
+    { 995417248u, 11328, 115, 2, -3501, 684, 1009, 1441824 },  // Golem_Little_Ice
+    { 995612392u, 7232, 219, 9, 1527, 373, -3477, 917536 },  // Chuchu_Fire_Middle
+    { 996254223u, 7680, 129, 12, 3813, 460, 1456, 983040 },  // Chuchu_Ice_Junior
+    { 996452146u, 324, 16, 9, 2694, 268, -930, 4136 },  // Bokoblin_Middle
+    { 998011909u, 1412, 128, 0, -735, 340, -3548, 135240 },  // Lizalfos_Senior
+    { 1001365173u, 772, 136, 7, -36, 118, 1597, 69640 },  // Moriblin_Junior
+    { 1002767823u, 1348, 35, 11, 3265, 119, 386, 135208 },  // Lizalfos_Middle
+    { 1006030925u, 8768, 206, 14, -2152, 208, -1107, 1114144 },  // Octarock_Forest
+    { 1006676483u, 1284, 199, 5, -1362, 121, 241, 135176 },  // Lizalfos_Junior
+    { 1011464761u, 324, 266, 11, 2165, 144, 31, 4136 },  // Bokoblin_Middle
+    { 1013811738u, 357, 244, 14, -2838, 355, -686, 4393 },  // Bokoblin_Guard_Middle
+    { 1014744211u, 6656, 221, 7, -148, 141, 1584, 851968 },  // Chuchu_Junior
+    { 1015522689u, 324, 124, 13, 2430, 328, 2791, 4136 },  // Bokoblin_Middle
+    { 1015670154u, 324, 195, 3, -3945, 158, 2441, 4136 },  // Bokoblin_Middle
+    { 1017714556u, 900, 242, 11, 2631, 317, -570, 69704 },  // Moriblin_Senior
+    { 1017773918u, 3220, 155, 9, 2785, 775, -2643, 393800 },  // Moriblin_Senior_Volcano
+    { 1019891529u, 132, 119, 0, -3040, 220, -2340, 72 },  // Bokoblin_Senior
+    { 1019922464u, 7168, 17, 9, 2333, 249, -1457, 917504 },  // Chuchu_Fire_Junior
+    { 1020478573u, 7232, 72, 9, 1424, 295, -1310, 917536 },  // Chuchu_Fire_Middle
+    { 1021249854u, 1412, 60, 0, -2172, 367, -2690, 135240 },  // Lizalfos_Senior
+    { 1021674645u, 388, 160, 3, -4872, 145, 3553, 4168 },  // Bokoblin_Senior
+    { 1022135161u, 10304, 20, 9, 2134, 100, -632, 1310752 },  // Golem_Little
+    { 1022923663u, 388, 110, 3, -4508, 148, 3121, 4168 },  // Bokoblin_Senior
+    { 1023880069u, 293, 52, 13, 3358, 288, 3265, 4361 },  // Bokoblin_Guard_Junior
+    { 1024142041u, 6656, 201, 7, 1867, 140, 1633, 851968 },  // Chuchu_Junior
+    { 1027245261u, 324, 5, 10, 4185, 304, -3285, 4136 },  // Bokoblin_Middle
+    { 1028264440u, 22664, 117, 10, 3489, 179, -3336, 786512 },  // Giant_Senior
+    { 1031691508u, 260, 267, 12, 2620, 209, 2095, 4104 },  // Bokoblin_Junior
+    { 1034701535u, 7680, 237, 2, -4495, 614, 710, 983040 },  // Chuchu_Ice_Junior
+    { 1038203817u, 8192, 30, 3, -2636, 213, 2417, 1048576 },  // Chuchu_Electric_Junior
+    { 1040659265u, 324, 158, 3, -1673, 130, 2191, 4136 },  // Bokoblin_Middle
+    { 1043246721u, 68, 242, 11, 2324, 171, -181, 40 },  // Bokoblin_Middle
+    { 1043582976u, 2884, 161, 2, -2911, 307, 2209, 331816 },  // Lizalfos_Electric
+    { 1047563228u, 580, 266, 11, 2247, 158, 35, 65576 },  // Moriblin_Middle
+    { 1051203749u, 324, 266, 11, 2225, 166, -60, 4136 },  // Bokoblin_Middle
+    { 1051376314u, 12354, 121, 4, 720, 281, -2284, 1572898 },  // Keese_Fire_AllDay
+    { 1052826748u, 1348, 93, 10, 4363, 378, -632, 135208 },  // Lizalfos_Middle
+    { 1053216703u, 11842, 54, 3, -3653, 443, 1324, 1507362 },  // Keese_AllDay
+    { 1057522081u, 6656, 147, 5, -404, 132, 1539, 851968 },  // Chuchu_Junior
+    { 1059947333u, 324, 266, 11, 2227, 202, -122, 4136 },  // Bokoblin_Middle
+    { 1062355950u, 324, 263, 8, -113, 189, 2985, 4136 },  // Bokoblin_Middle
+    { 1065058194u, 900, 122, 4, 749, 272, -3459, 69704 },  // Moriblin_Senior
+    { 1068511187u, 1348, 110, 3, -4495, 142, 3085, 135208 },  // Lizalfos_Middle
+    { 1069458457u, 357, 23, 3, -4615, 138, 3865, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1070286140u, 260, 59, 7, -193, 135, 2203, 4104 },  // Bokoblin_Junior
+    { 1070764311u, 1028, 0, 7, 502, 116, 1972, 131080 },  // Lizalfos_Junior
+    { 1070864093u, 324, 279, 8, 894, 152, 2957, 4136 },  // Bokoblin_Middle
+    { 1072541836u, 388, 22, 9, 2663, 300, -1631, 4168 },  // Bokoblin_Senior
+    { 1073978275u, 10816, 150, 9, 2426, 380, -3774, 1376288 },  // Golem_Little_Fire
+    { 1074739318u, 7680, 95, 5, 559, 163, -834, 983040 },  // Chuchu_Ice_Junior
+    { 1076356240u, 7184, 43, 9, 1862, 577, -2154, 918016 },  // Chuchu_Fire_Junior
+    { 1078021373u, 8192, 66, 13, 1598, 197, 3793, 1048576 },  // Chuchu_Electric_Junior
+    { 1078964392u, 1284, 209, 8, 788, 109, 3890, 135176 },  // Lizalfos_Junior
+    { 1079504047u, 10304, 122, 4, 875, 307, -3298, 1310752 },  // Golem_Little
+    { 1080088104u, 11328, 169, 0, -3300, 491, -2400, 1441824 },  // Golem_Little_Ice
+    { 1080209254u, 293, 26, 13, 2803, 203, 3178, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1082879458u, 836, 4, 10, 3131, 393, -1398, 69672 },  // Moriblin_Middle
+    { 1084112513u, 1284, 51, 11, 1553, 116, 530, 135176 },  // Lizalfos_Junior
+    { 1085964156u, 7168, 46, 9, 1612, 475, -3342, 917504 },  // Chuchu_Fire_Junior
+    { 1086580688u, 10304, 245, 1, -3895, 206, -935, 1310752 },  // Golem_Little
+    { 1090300090u, 293, 12, 5, -879, 128, 957, 4361 },  // Bokoblin_Guard_Junior
+    { 1091424185u, 7184, 46, 9, 1665, 510, -3195, 918016 },  // Chuchu_Fire_Junior
+    { 1092594931u, 10832, 46, 9, 1670, 506, -3171, 1376800 },  // Golem_Little_Fire
+    { 1092598474u, 8192, 66, 13, 1628, 251, 3735, 1048576 },  // Chuchu_Electric_Junior
+    { 1092895672u, 260, 262, 7, 734, 115, 1767, 4104 },  // Bokoblin_Junior
+    { 1094548807u, 900, 15, 5, -1100, 200, 1268, 69704 },  // Moriblin_Senior
+    { 1098506623u, 580, 257, 2, -3704, 382, 1734, 65576 },  // Moriblin_Middle
+    { 1099140217u, 260, 221, 7, -338, 125, 1584, 4104 },  // Bokoblin_Junior
+    { 1102707996u, 6656, 221, 5, -329, 140, 1516, 851968 },  // Chuchu_Junior
+    { 1103584980u, 260, 14, 13, 4637, 120, 3629, 4104 },  // Bokoblin_Junior
+    { 1103836040u, 324, 251, 13, 2547, 106, 3912, 4136 },  // Bokoblin_Middle
+    { 1106197104u, 7168, 22, 9, 2462, 401, -1845, 917504 },  // Chuchu_Fire_Junior
+    { 1106240555u, 324, 42, 9, 1803, 209, -758, 4136 },  // Bokoblin_Middle
+    { 1107864389u, 7168, 20, 11, 2518, 213, -708, 917504 },  // Chuchu_Fire_Junior
+    { 1108753825u, 9280, 14, 13, 4413, 122, 3747, 1179680 },  // Octarock_Stone
+    { 1108890422u, 6688, 261, 6, -743, 185, 1752, 851968 },  // Chuchu_Junior
+    { 1109555399u, 260, 262, 7, 726, 115, 1756, 4104 },  // Bokoblin_Junior
+    { 1112852429u, 4, 113, 13, 4647, 163, 3739, 8 },  // Bokoblin_Junior
+    { 1113240581u, 11328, 119, 0, -2863, 496, -2307, 1441824 },  // Golem_Little_Ice
+    { 1113357472u, 357, 61, 2, -3411, 646, 1131, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1114647758u, 1348, 110, 3, -4550, 142, 3056, 135208 },  // Lizalfos_Middle
+    { 1115881052u, 900, 202, 0, -4454, 398, -2971, 69704 },  // Moriblin_Senior
+    { 1116405699u, 7680, 129, 12, 3693, 377, 1461, 983040 },  // Chuchu_Ice_Junior
+    { 1117638600u, 8768, 156, 5, -149, 137, 1284, 1114144 },  // Octarock_Forest
+    { 1122249556u, 11328, 61, 2, -2783, 668, 1294, 1441824 },  // Golem_Little_Ice
+    { 1125174225u, 260, 267, 12, 3032, 140, 1970, 4104 },  // Bokoblin_Junior
+    { 1127407760u, 357, 254, 14, -1262, 141, -514, 4393 },  // Bokoblin_Guard_Middle_Ambush
+    { 1127667894u, 293, 21, 3, -1612, 155, 2427, 4361 },  // Bokoblin_Guard_Junior_Ambush
+    { 1128785280u, 836, 94, 14, -3031, 164, 395, 69672 },  // Moriblin_Middle
+    { 1131927046u, 900, 15, 5, -1200, 200, 1241, 69704 },  // Moriblin_Senior
+    { 1133377874u, 292, 252, 6, -880, 210, 1805, 4104 },  // Bokoblin_Junior
+    { 1134039637u, 772, 267, 12, 2940, 122, 2041, 69640 },  // Moriblin_Junior
+    { 1137173288u, 1156, 101, 2, -4185, 598, 1167, 131144 },  // Lizalfos_Senior
+    { 1142211222u, 357, 155, 10, 3474, 217, -2242, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1145671807u, 9280, 107, 9, 2348, 461, -3520, 1179680 },  // Octarock_Stone
+    { 1148523592u, 388, 110, 3, -4621, 143, 3201, 4168 },  // Bokoblin_Senior
+    { 1151292624u, 1156, 101, 2, -4695, 625, 1210, 131144 },  // Lizalfos_Senior
+    { 1154439433u, 1284, 170, 8, -29, 145, 2543, 135176 },  // Lizalfos_Junior
+    { 1157157745u, 12354, 22, 9, 2706, 362, -1892, 1572898 },  // Keese_Fire_AllDay
+    { 1157166271u, 1092, 269, 14, -1623, 255, -847, 131112 },  // Lizalfos_Middle
+    { 1162979475u, 4, 165, 5, 237, 116, 1299, 8 },  // Bokoblin_Junior
+    { 1163222318u, 324, 195, 3, -3874, 150, 2283, 4136 },  // Bokoblin_Middle
+    { 1164501735u, 324, 26, 13, 2822, 192, 3199, 4136 },  // Bokoblin_Middle
+    { 1171106319u, 2884, 8, 8, 919, 139, 2640, 331816 },  // Lizalfos_Electric
+    { 1176469628u, 1412, 103, 0, -3520, 368, -3054, 135240 },  // Lizalfos_Senior
+    { 1179191329u, 4164, 263, 8, -121, 185, 3021, 524328 },  // Wizzrobe_Fire
+    { 1180433958u, 8192, 128, 0, -788, 340, -3526, 1048576 },  // Chuchu_Electric_Junior
+    { 1182353191u, 9280, 219, 9, 2039, 456, -3432, 1179680 },  // Octarock_Stone
+    { 1182612283u, 36, 81, 6, -1390, 317, 1994, 8 },  // Bokoblin_Junior
+    { 1182860777u, 900, 93, 10, 4440, 365, -574, 69704 },  // Moriblin_Senior
+    { 1183512225u, 293, 47, 5, 557, 185, 586, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1184145202u, 8256, 8, 13, 1108, 229, 2544, 1048608 },  // Chuchu_Electric_Middle
+    { 1184931262u, 6656, 267, 12, 2668, 229, 2337, 851968 },  // Chuchu_Junior
+    { 1186162709u, 68, 124, 13, 2493, 257, 2559, 40 },  // Bokoblin_Middle
+    { 1186790006u, 388, 101, 2, -4498, 622, 846, 4168 },  // Bokoblin_Senior
+    { 1187073520u, 324, 86, 9, 2098, 102, -615, 4136 },  // Bokoblin_Middle
+    { 1188076662u, 7168, 22, 9, 2634, 354, -1878, 917504 },  // Chuchu_Fire_Junior
+    { 1194055498u, 7168, 264, 9, 2183, 321, -1470, 917504 },  // Chuchu_Fire_Junior
+    { 1194419267u, 10304, 236, 5, 822, 119, -1089, 1310752 },  // Golem_Little
+    { 1198917678u, 3476, 43, 9, 1873, 493, -1989, 397896 },  // Moriblin_Senior_Volcano
+    { 1199203567u, 357, 266, 11, 2181, 156, -70, 4393 },  // Bokoblin_Guard_Middle
+    { 1201480251u, 1876, 80, 9, 1940, 593, -2256, 201256 },  // Lizalfos_Fire
+    { 1201681337u, 293, 21, 3, -1691, 95, 2374, 4361 },  // Bokoblin_Guard_Junior
+    { 1204321088u, 1317, 19, 1, -4399, 221, -1913, 135433 },  // Lizalfos_Guard_Junior
+    { 1207575313u, 11328, 119, 0, -2636, 469, -2066, 1441824 },  // Golem_Little_Ice
+    { 1208096369u, 580, 34, 13, 1801, 375, 2658, 65576 },  // Moriblin_Middle
+    { 1208987959u, 6656, 221, 5, -198, 136, 1555, 851968 },  // Chuchu_Junior
+    { 1209055136u, 1412, 19, 1, -4398, 217, -1936, 135240 },  // Lizalfos_Senior
+    { 1209930187u, 10816, 150, 9, 2135, 319, -3611, 1376288 },  // Golem_Little_Fire
+    { 1215521404u, 357, 22, 9, 2637, 304, -1619, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1220121743u, 357, 160, 3, -4845, 151, 3548, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1221520444u, 9296, 107, 9, 2285, 506, -3291, 1180192 },  // Octarock_Stone
+    { 1222964551u, 1317, 75, 1, -4079, 211, -557, 135433 },  // Lizalfos_Guard_Junior
+    { 1223335056u, 8256, 279, 8, 788, 116, 2877, 1048608 },  // Chuchu_Electric_Middle
+    { 1226875913u, 836, 161, 3, -2559, 306, 2276, 69672 },  // Moriblin_Middle
+    { 1229857743u, 260, 267, 12, 2714, 181, 2039, 4104 },  // Bokoblin_Junior
+    { 1230138479u, 8768, 206, 14, -2085, 207, -998, 1114144 },  // Octarock_Forest
+    { 1230299319u, 260, 166, 7, 2104, 121, 1799, 4104 },  // Bokoblin_Junior
+    { 1230577713u, 10304, 250, 5, 1058, 145, -799, 1310752 },  // Golem_Little
+    { 1232243279u, 2116, 61, 2, -2728, 624, 1418, 262184 },  // Lizalfos_Ice
+    { 1232648292u, 1876, 107, 9, 2240, 563, -3075, 201256 },  // Lizalfos_Fire
+    { 1234828109u, 293, 153, 8, -374, 130, 3525, 4361 },  // Bokoblin_Guard_Junior
+    { 1235901510u, 2884, 21, 3, -1788, 224, 2811, 331816 },  // Lizalfos_Electric
+    { 1237190956u, 12354, 22, 9, 2730, 360, -1866, 1572898 },  // Keese_Fire_AllDay
+    { 1243860133u, 8768, 40, 14, -2356, 207, -785, 1114144 },  // Octarock_Forest
+    { 1243926187u, 1860, 46, 4, 1140, 390, -3392, 200744 },  // Lizalfos_Fire
+    { 1246540315u, 1092, 135, 3, -2794, 120, 3241, 131112 },  // Lizalfos_Middle
+    { 1251611130u, 11328, 101, 2, -4188, 598, 1177, 1441824 },  // Golem_Little_Ice
+    { 1252751945u, 7680, 237, 2, -4489, 619, 695, 983040 },  // Chuchu_Ice_Junior
+    { 1253011801u, 357, 127, 0, -1310, 527, -3128, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1253931799u, 324, 266, 11, 2288, 191, -41, 4136 },  // Bokoblin_Middle
+    { 1263250574u, 1860, 72, 9, 1456, 321, -1380, 200744 },  // Lizalfos_Fire
+    { 1263751526u, 293, 47, 5, 615, 177, 599, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1264339967u, 1092, 123, 10, 4433, 103, -2135, 131112 },  // Lizalfos_Middle
+    { 1264579188u, 260, 62, 7, 1491, 115, 1946, 4104 },  // Bokoblin_Junior
+    { 1265885326u, 7808, 61, 2, -3038, 666, 1576, 983104 },  // Chuchu_Ice_Senior
+    { 1266282060u, 22600, 235, 5, 626, 123, -306, 786480 },  // Giant_Middle
+    { 1266480133u, 6656, 221, 5, -330, 143, 1519, 851968 },  // Chuchu_Junior
+    { 1267651868u, 324, 195, 3, -3957, 159, 2434, 4136 },  // Bokoblin_Middle
+    { 1268635018u, 1348, 7, 5, -1135, 142, 420, 135208 },  // Lizalfos_Middle
+    { 1268927125u, 2116, 37, 0, -2681, 347, -3348, 262184 },  // Lizalfos_Ice
+    { 1269998159u, 7184, 43, 9, 1951, 510, -2013, 918016 },  // Chuchu_Fire_Junior
+    { 1270139133u, 900, 126, 10, 4216, 381, -153, 69704 },  // Moriblin_Senior
+    { 1271789750u, 7168, 17, 9, 2330, 248, -1448, 917504 },  // Chuchu_Fire_Junior
+    { 1273148419u, 388, 23, 3, -4643, 132, 3863, 4168 },  // Bokoblin_Senior
+    { 1279604155u, 388, 52, 13, 3371, 279, 3240, 4168 },  // Bokoblin_Senior
+    { 1279875675u, 7248, 43, 9, 1932, 504, -2013, 918048 },  // Chuchu_Fire_Middle
+    { 1280311224u, 324, 47, 5, 555, 179, 597, 4136 },  // Bokoblin_Middle
+    { 1282806159u, 7168, 46, 9, 1344, 452, -3408, 917504 },  // Chuchu_Fire_Junior
+    { 1284012326u, 293, 75, 14, -3938, 163, -78, 4361 },  // Bokoblin_Guard_Junior
+    { 1284218478u, 4, 34, 7, 1922, 115, 2295, 8 },  // Bokoblin_Junior
+    { 1284892793u, 1412, 79, 3, -4518, 167, 2098, 135240 },  // Lizalfos_Senior
+    { 1285845600u, 388, 115, 2, -3605, 596, 1114, 4168 },  // Bokoblin_Senior
+    { 1288722797u, 6656, 267, 12, 2680, 213, 2284, 851968 },  // Chuchu_Junior
+    { 1294518733u, 8192, 14, 13, 4589, 137, 3697, 1048576 },  // Chuchu_Electric_Junior
+    { 1294581284u, 132, 256, 1, -3623, 291, -868, 72 },  // Bokoblin_Senior
+    { 1296276071u, 260, 267, 12, 2916, 121, 2043, 4104 },  // Bokoblin_Junior
+    { 1299683038u, 7680, 169, 0, -3240, 486, -2394, 983040 },  // Chuchu_Ice_Junior
+    { 1299978509u, 388, 159, 3, -3037, 128, 2443, 4168 },  // Bokoblin_Senior
+    { 1300286746u, 11328, 237, 2, -4424, 615, 561, 1441824 },  // Golem_Little_Ice
+    { 1300451783u, 2628, 76, 3, -3893, 147, 2554, 327720 },  // Lizalfos_Electric
+    { 1301759138u, 1348, 256, 1, -3679, 355, -991, 135208 },  // Lizalfos_Middle
+    { 1303923814u, 10304, 219, 9, 1565, 379, -3479, 1310752 },  // Golem_Little
+    { 1304399697u, 7184, 46, 9, 1636, 502, -3299, 918016 },  // Chuchu_Fire_Junior
+    { 1305153543u, 388, 107, 9, 2707, 345, -3300, 4168 },  // Bokoblin_Senior
+    { 1305543746u, 1317, 8, 8, 957, 125, 2474, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 1306387652u, 836, 30, 3, -2780, 265, 2384, 69672 },  // Moriblin_Middle
+    { 1308178254u, 388, 265, 10, 3295, 526, -1492, 4168 },  // Bokoblin_Senior
+    { 1309263371u, 5768, 115, 2, -4038, 796, 879, 720976 },  // Lynel_Senior
+    { 1311778640u, 10832, 46, 9, 1407, 507, -3167, 1376800 },  // Golem_Little_Fire
+    { 1311851669u, 8768, 82, 11, 4673, 260, -1281, 1114144 },  // Octarock_Forest
+    { 1314806381u, 11328, 237, 2, -4212, 783, 741, 1441824 },  // Golem_Little_Ice
+    { 1316072865u, 1412, 169, 0, -3241, 486, -2402, 135240 },  // Lizalfos_Senior
+    { 1317079596u, 1412, 37, 0, -2343, 482, -3228, 135240 },  // Lizalfos_Senior
+    { 1318239363u, 1412, 79, 3, -4498, 173, 2141, 135240 },  // Lizalfos_Senior
+    { 1321039613u, 10304, 267, 12, 2608, 209, 2267, 1310752 },  // Golem_Little
+    { 1326615689u, 11328, 102, 0, -2944, 522, -2694, 1441824 },  // Golem_Little_Ice
+    { 1327176595u, 900, 19, 1, -4201, 318, -1938, 69704 },  // Moriblin_Senior
+    { 1333480951u, 388, 159, 3, -3046, 128, 2443, 4168 },  // Bokoblin_Senior
+    { 1334139335u, 1348, 72, 4, 1192, 182, -1266, 135208 },  // Lizalfos_Middle
+    { 1334736366u, 836, 58, 5, -1077, 180, 618, 69672 },  // Moriblin_Middle
+    { 1336315344u, 2372, 102, 0, -2981, 613, -2888, 266280 },  // Lizalfos_Ice
+    { 1337787928u, 1317, 8, 8, 891, 117, 2519, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 1338138619u, 1412, 67, 0, -4056, 193, -2629, 135240 },  // Lizalfos_Senior
+    { 1338188329u, 260, 147, 5, -534, 126, 1461, 4104 },  // Bokoblin_Junior
+    { 1338552694u, 388, 117, 10, 3367, 329, -3668, 4168 },  // Bokoblin_Senior
+    { 1341359998u, 4676, 95, 5, 516, 141, -879, 589864 },  // Wizzrobe_Ice
+    { 1344671327u, 388, 76, 3, -3772, 138, 2637, 4168 },  // Bokoblin_Senior
+    { 1347835625u, 1412, 103, 0, -3518, 422, -3112, 135240 },  // Lizalfos_Senior
+    { 1350975983u, 900, 102, 0, -3002, 608, -2852, 69704 },  // Moriblin_Senior
+    { 1351366914u, 260, 147, 5, -541, 126, 1465, 4104 },  // Bokoblin_Junior
+    { 1352228075u, 1348, 195, 3, -3589, 127, 2555, 135208 },  // Lizalfos_Middle
+    { 1358568910u, 11328, 200, 0, -4329, 481, -3639, 1441824 },  // Golem_Little_Ice
+    { 1362709057u, 292, 81, 6, -1454, 258, 1784, 4104 },  // Bokoblin_Junior
+    { 1362815106u, 8768, 228, 1, -3316, 225, -1644, 1114144 },  // Octarock_Forest
+    { 1364609745u, 7232, 120, 10, 4572, 195, -3742, 917536 },  // Chuchu_Fire_Middle
+    { 1364851877u, 1381, 195, 2, -3792, 256, 2154, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 1371283539u, 900, 109, 3, -4206, 140, 3083, 69704 },  // Moriblin_Senior
+    { 1372040185u, 900, 72, 9, 1446, 312, -1362, 69704 },  // Moriblin_Senior
+    { 1373499562u, 388, 127, 0, -1278, 507, -3128, 4168 },  // Bokoblin_Senior
+    { 1375228778u, 10304, 99, 14, -3341, 2, -297, 1310752 },  // Golem_Little
+    { 1375707729u, 4676, 242, 11, 2470, 233, -481, 589864 },  // Wizzrobe_Ice
+    { 1376124619u, 9296, 162, 9, 1578, 543, -2612, 1180192 },  // Octarock_Stone
+    { 1376697048u, 8768, 117, 10, 3278, 166, -3070, 1114144 },  // Octarock_Forest
+    { 1377557812u, 7168, 72, 9, 1449, 312, -1360, 917504 },  // Chuchu_Fire_Junior
+    { 1377791512u, 900, 102, 0, -2940, 526, -2620, 69704 },  // Moriblin_Senior
+    { 1380206631u, 7232, 264, 9, 2106, 311, -1341, 917536 },  // Chuchu_Fire_Middle
+    { 1383055314u, 8768, 206, 14, -2068, 207, -874, 1114144 },  // Octarock_Forest
+    { 1384488657u, 36, 81, 6, -1143, 257, 1772, 8 },  // Bokoblin_Junior
+    { 1384742674u, 22600, 2, 10, 3289, 323, -1256, 786480 },  // Giant_Middle
+    { 1385555037u, 324, 195, 3, -3870, 147, 2297, 4136 },  // Bokoblin_Middle
+    { 1386088465u, 1317, 195, 3, -3579, 140, 2552, 135433 },  // Lizalfos_Guard_Junior
+    { 1386712420u, 11328, 237, 2, -4247, 781, 730, 1441824 },  // Golem_Little_Ice
+    { 1386921869u, 3844, 121, 4, 686, 280, -2276, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 1390136277u, 388, 127, 0, -1281, 507, -3131, 4168 },  // Bokoblin_Senior
+    { 1391151182u, 1284, 274, 11, 1871, 117, -110, 135176 },  // Lizalfos_Junior
+    { 1393303184u, 388, 167, 12, 4094, 112, 2371, 4168 },  // Bokoblin_Senior
+    { 1394329252u, 1284, 263, 8, -11, 183, 2898, 135176 },  // Lizalfos_Junior
+    { 1394534404u, 7312, 163, 9, 1714, 575, -2322, 918080 },  // Chuchu_Fire_Senior
+    { 1397860426u, 11874, 178, 5, -476, 131, -810, 1507490 },  // Keese_AllDay
+    { 1398555197u, 10304, 235, 5, 540, 160, -693, 1310752 },  // Golem_Little
+    { 1400316398u, 132, 259, 4, 867, 257, -1684, 72 },  // Bokoblin_Senior
+    { 1401054036u, 1284, 234, 12, 2682, 195, 1116, 135176 },  // Lizalfos_Junior
+    { 1402318242u, 324, 124, 13, 2346, 319, 2763, 4136 },  // Bokoblin_Middle
+    { 1403735714u, 388, 115, 2, -3628, 595, 955, 4168 },  // Bokoblin_Senior
+    { 1406500822u, 8768, 206, 14, -2094, 208, -860, 1114144 },  // Octarock_Forest
+    { 1406526805u, 1348, 68, 0, -2663, 484, -2402, 135208 },  // Lizalfos_Middle
+    { 1406575917u, 357, 155, 10, 3468, 202, -2252, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1412727752u, 900, 258, 3, -2337, 377, 2217, 69704 },  // Moriblin_Senior
+    { 1413195769u, 11328, 246, 0, -1498, 384, -3148, 1441824 },  // Golem_Little_Ice
+    { 1415205181u, 324, 267, 12, 2672, 245, 2166, 4136 },  // Bokoblin_Middle
+    { 1421307765u, 900, 15, 5, -1100, 200, 1268, 69704 },  // Moriblin_Senior
+    { 1421627127u, 7184, 46, 9, 1455, 507, -3224, 918016 },  // Chuchu_Fire_Junior
+    { 1423341458u, 5704, 67, 0, -4493, 219, -2456, 720944 },  // Lynel_Middle
+    { 1424822607u, 388, 19, 1, -4133, 324, -1983, 4168 },  // Bokoblin_Senior
+    { 1424992077u, 293, 234, 12, 2845, 210, 1121, 4361 },  // Bokoblin_Guard_Junior_Ambush
+    { 1429510255u, 292, 56, 6, -987, 188, 1575, 4104 },  // Bokoblin_Junior
+    { 1432065199u, 7232, 264, 9, 2153, 345, -1472, 917536 },  // Chuchu_Fire_Middle
+    { 1432429363u, 7744, 276, 12, 4028, 504, 1433, 983072 },  // Chuchu_Ice_Middle
+    { 1432433364u, 772, 267, 12, 2833, 212, 2267, 69640 },  // Moriblin_Junior
+    { 1435838669u, 7168, 107, 9, 2263, 443, -3538, 917504 },  // Chuchu_Fire_Junior
+    { 1437835106u, 772, 147, 5, -397, 126, 1511, 69640 },  // Moriblin_Junior
+    { 1438315280u, 260, 267, 12, 2795, 145, 1914, 4104 },  // Bokoblin_Junior
+    { 1438426167u, 357, 160, 3, -4851, 151, 3567, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1439289790u, 10304, 122, 4, 871, 306, -3317, 1310752 },  // Golem_Little
+    { 1442779785u, 357, 144, 0, -3652, 346, -3840, 4393 },  // Bokoblin_Guard_Middle
+    { 1443097011u, 324, 48, 3, -2098, 209, 1711, 4136 },  // Bokoblin_Middle
+    { 1443478984u, 4740, 102, 0, -2898, 684, -2962, 589896 },  // Wizzrobe_Ice_Senior
+    { 1444673880u, 10304, 236, 5, 818, 116, -1101, 1310752 },  // Golem_Little
+    { 1446498816u, 1348, 149, 1, -3114, 262, -1284, 135208 },  // Lizalfos_Middle
+    { 1446798873u, 7296, 16, 9, 2606, 255, -1319, 917568 },  // Chuchu_Fire_Senior
+    { 1447677074u, 9280, 107, 9, 2195, 459, -3460, 1179680 },  // Octarock_Stone
+    { 1449276613u, 7168, 46, 9, 1339, 450, -3407, 917504 },  // Chuchu_Fire_Junior
+    { 1449598780u, 293, 20, 9, 2480, 178, -889, 4361 },  // Bokoblin_Guard_Junior
+    { 1450707008u, 357, 101, 2, -4735, 617, 1378, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1451907795u, 1348, 276, 12, 4036, 506, 1406, 135208 },  // Lizalfos_Middle
+    { 1452337358u, 6656, 250, 11, 1103, 212, -448, 851968 },  // Chuchu_Junior
+    { 1456128483u, 1876, 43, 9, 2296, 513, -2098, 201256 },  // Lizalfos_Fire
+    { 1456360765u, 388, 20, 9, 2500, 172, -929, 4168 },  // Bokoblin_Senior
+    { 1458375279u, 1444, 180, 5, -194, 195, -996, 135368 },  // Lizalfos_Senior
+    { 1459471412u, 900, 15, 5, -1200, 200, 1241, 69704 },  // Moriblin_Senior
+    { 1461174327u, 9280, 107, 9, 2360, 464, -3501, 1179680 },  // Octarock_Stone
+    { 1462941879u, 836, 258, 3, -2343, 377, 2223, 69672 },  // Moriblin_Middle
+    { 1464460165u, 4164, 21, 3, -2042, 248, 2269, 524328 },  // Wizzrobe_Fire
+    { 1465900130u, 293, 261, 6, -596, 173, 1702, 4361 },  // Bokoblin_Guard_Junior
+    { 1466555059u, 1860, 83, 9, 1478, 458, -1618, 200744 },  // Lizalfos_Fire
+    { 1467785709u, 4164, 263, 8, -143, 197, 2953, 524328 },  // Wizzrobe_Fire
+    { 1470825265u, 388, 21, 3, -1667, 90, 2383, 4168 },  // Bokoblin_Senior
+    { 1477840888u, 4, 14, 13, 4467, 139, 3737, 8 },  // Bokoblin_Junior
+    { 1478302003u, 260, 221, 5, -258, 124, 1500, 4104 },  // Bokoblin_Junior
+    { 1478704496u, 260, 166, 7, 2206, 119, 1840, 4104 },  // Bokoblin_Junior
+    { 1481776588u, 9296, 46, 9, 1570, 506, -3191, 1180192 },  // Octarock_Stone
+    { 1485122072u, 900, 103, 0, -3932, 426, -3158, 69704 },  // Moriblin_Senior
+    { 1488735641u, 1284, 251, 13, 3329, 108, 3911, 135176 },  // Lizalfos_Junior
+    { 1489268323u, 1348, 110, 3, -4616, 139, 3159, 135208 },  // Lizalfos_Middle
+    { 1490446566u, 6656, 267, 12, 2735, 234, 2369, 851968 },  // Chuchu_Junior
+    { 1492521341u, 5640, 204, 12, 3261, 263, 1212, 720912 },  // Lynel_Junior
+    { 1493474973u, 1348, 256, 1, -3526, 300, -1083, 135208 },  // Lizalfos_Middle
+    { 1494145493u, 1284, 209, 8, 918, 107, 3821, 135176 },  // Lizalfos_Junior
+    { 1497852493u, 1284, 234, 12, 2712, 201, 1170, 135176 },  // Lizalfos_Junior
+    { 1497909698u, 7168, 22, 9, 2634, 499, -1989, 917504 },  // Chuchu_Fire_Junior
+    { 1498877374u, 7168, 22, 9, 2633, 359, -1892, 917504 },  // Chuchu_Fire_Junior
+    { 1499207441u, 388, 23, 3, -4640, 133, 3855, 4168 },  // Bokoblin_Senior
+    { 1502448273u, 388, 9, 1, -4007, 359, -1984, 4168 },  // Bokoblin_Senior
+    { 1503282085u, 1284, 84, 8, -394, 92, 2532, 135176 },  // Lizalfos_Junior
+    { 1503816238u, 1412, 160, 3, -4627, 130, 3538, 135240 },  // Lizalfos_Senior
+    { 1504453628u, 9296, 46, 9, 1417, 506, -3201, 1180192 },  // Octarock_Stone
+    { 1505233260u, 7184, 83, 9, 1642, 428, -1883, 918016 },  // Chuchu_Fire_Junior
+    { 1506561797u, 7168, 17, 9, 2138, 243, -1286, 917504 },  // Chuchu_Fire_Junior
+    { 1507185336u, 11328, 102, 0, -3062, 552, -2703, 1441824 },  // Golem_Little_Ice
+    { 1509092923u, 7232, 264, 9, 2082, 365, -1418, 917536 },  // Chuchu_Fire_Middle
+    { 1509884430u, 388, 163, 9, 1257, 437, -2296, 4168 },  // Bokoblin_Senior
+    { 1511053427u, 11360, 174, 5, -385, 119, -771, 1441952 },  // Golem_Little_Ice
+    { 1516042294u, 6656, 143, 8, 308, 128, 2942, 851968 },  // Chuchu_Junior
+    { 1520584841u, 10304, 146, 5, 1006, 126, -972, 1310752 },  // Golem_Little
+    { 1523403768u, 1317, 19, 1, -4415, 221, -1924, 135433 },  // Lizalfos_Guard_Junior
+    { 1524766699u, 900, 103, 0, -3572, 368, -2733, 69704 },  // Moriblin_Senior
+    { 1525092060u, 11328, 67, 0, -4427, 214, -2226, 1441824 },  // Golem_Little_Ice
+    { 1528251673u, 324, 39, 14, -1864, 214, -280, 4136 },  // Bokoblin_Middle
+    { 1528644741u, 8768, 74, 14, -2469, 313, 734, 1114144 },  // Octarock_Forest
+    { 1529161689u, 516, 267, 12, 2739, 163, 1998, 65544 },  // Moriblin_Junior
+    { 1529588945u, 5704, 100, 10, 3637, 128, -2966, 720944 },  // Lynel_Middle
+    { 1532384765u, 357, 37, 0, -2654, 355, -3375, 4393 },  // Bokoblin_Guard_Middle
+    { 1533493071u, 1412, 195, 3, -3927, 157, 2311, 135240 },  // Lizalfos_Senior
+    { 1534948559u, 324, 263, 8, -376, 126, 3163, 4136 },  // Bokoblin_Middle
+    { 1537013180u, 1412, 195, 2, -3850, 245, 2122, 135240 },  // Lizalfos_Senior
+    { 1537958621u, 836, 153, 8, -350, 122, 3504, 69672 },  // Moriblin_Middle
+    { 1538394284u, 836, 5, 10, 4329, 261, -3169, 69672 },  // Moriblin_Middle
+    { 1543730610u, 772, 267, 12, 2886, 224, 2435, 69640 },  // Moriblin_Junior
+    { 1543885641u, 772, 156, 5, -358, 133, 1390, 69640 },  // Moriblin_Junior
+    { 1544805954u, 5704, 15, 5, -1146, 152, 1276, 720944 },  // Lynel_Middle
+    { 1545563978u, 388, 263, 8, -93, 195, 2976, 4168 },  // Bokoblin_Senior
+    { 1546795223u, 324, 5, 10, 4272, 255, -3102, 4136 },  // Bokoblin_Middle
+    { 1547781009u, 8768, 117, 10, 3264, 158, -3111, 1114144 },  // Octarock_Forest
+    { 1548333698u, 388, 219, 9, 1550, 202, -3698, 4168 },  // Bokoblin_Senior
+    { 1549246708u, 10304, 250, 5, 1033, 162, -711, 1310752 },  // Golem_Little
+    { 1551356620u, 324, 48, 3, -2041, 208, 1906, 4136 },  // Bokoblin_Middle
+    { 1553986020u, 68, 42, 11, 1423, 116, -510, 40 },  // Bokoblin_Middle
+    { 1559084423u, 11328, 119, 0, -2630, 468, -2083, 1441824 },  // Golem_Little_Ice
+    { 1561452682u, 357, 121, 9, 1217, 430, -2307, 4393 },  // Bokoblin_Guard_Middle
+    { 1564038146u, 1412, 101, 2, -4590, 624, 1138, 135240 },  // Lizalfos_Senior
+    { 1564418169u, 8768, 206, 14, -2309, 207, -1092, 1114144 },  // Octarock_Forest
+    { 1567040994u, 7168, 22, 9, 2634, 360, -1893, 917504 },  // Chuchu_Fire_Junior
+    { 1567215521u, 1156, 126, 11, 4327, 159, 609, 131144 },  // Lizalfos_Senior
+    { 1567743544u, 1860, 212, 10, 3685, 336, -1062, 200744 },  // Lizalfos_Fire
+    { 1568430447u, 324, 66, 13, 1794, 280, 3746, 4136 },  // Bokoblin_Middle
+    { 1570675666u, 1317, 49, 10, 2837, 234, -1259, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1571914769u, 1092, 247, 0, -2267, 400, -1907, 131112 },  // Lizalfos_Middle
+    { 1575407834u, 6784, 47, 7, 872, 115, 852, 852032 },  // Chuchu_Senior
+    { 1576638466u, 293, 12, 5, -867, 126, 988, 4361 },  // Bokoblin_Guard_Junior
+    { 1578404536u, 5832, 15, 5, -1146, 152, 1276, 721008 },  // Lynel_Dark
+    { 1579855444u, 324, 234, 12, 2830, 220, 1142, 4136 },  // Bokoblin_Middle
+    { 1581651314u, 388, 31, 14, -1642, 291, -1255, 4168 },  // Bokoblin_Senior
+    { 1583267043u, 388, 3, 10, 3375, 491, -1462, 4168 },  // Bokoblin_Senior
+    { 1586975139u, 388, 20, 9, 1864, 191, -860, 4168 },  // Bokoblin_Senior
+    { 1587467038u, 4164, 95, 5, 959, 191, -595, 524328 },  // Wizzrobe_Fire
+    { 1588365142u, 292, 29, 6, -1040, 294, 2266, 4104 },  // Bokoblin_Junior
+    { 1589504280u, 7680, 61, 2, -3021, 682, 1503, 983040 },  // Chuchu_Ice_Junior
+    { 1591834617u, 1412, 102, 0, -2761, 449, -2549, 135240 },  // Lizalfos_Senior
+    { 1592734532u, 324, 197, 5, 186, 115, 1517, 4136 },  // Bokoblin_Middle
+    { 1593546409u, 324, 52, 13, 3365, 279, 3246, 4136 },  // Bokoblin_Middle
+    { 1593838394u, 900, 75, 1, -4122, 200, -570, 69704 },  // Moriblin_Senior
+    { 1597399660u, 2916, 181, 5, -432, 127, -1060, 331944 },  // Lizalfos_Electric
+    { 1602354287u, 388, 9, 1, -4002, 359, -1982, 4168 },  // Bokoblin_Senior
+    { 1602515170u, 22536, 266, 11, 1969, 115, 97, 786448 },  // Giant_Junior
+    { 1605436871u, 388, 22, 9, 2665, 300, -1620, 4168 },  // Bokoblin_Senior
+    { 1607020727u, 324, 263, 8, 80, 144, 2856, 4136 },  // Bokoblin_Middle
+    { 1609063018u, 357, 103, 0, -3600, 379, -2740, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1609857055u, 2372, 61, 2, -3208, 645, 1582, 266280 },  // Lizalfos_Ice
+    { 1609920676u, 1092, 123, 10, 4499, 104, -2221, 131112 },  // Lizalfos_Middle
+    { 1610447096u, 9296, 44, 9, 1700, 532, -2624, 1180192 },  // Octarock_Stone
+    { 1616574850u, 1348, 119, 0, -2611, 442, -1924, 135208 },  // Lizalfos_Middle
+    { 1617670493u, 4, 14, 13, 4506, 106, 3542, 8 },  // Bokoblin_Junior
+    { 1618234161u, 388, 231, 0, -1269, 487, -3337, 4168 },  // Bokoblin_Senior
+    { 1622902906u, 1317, 126, 11, 4340, 165, 616, 135433 },  // Lizalfos_Guard_Junior
+    { 1623879299u, 260, 47, 5, 704, 139, 616, 4104 },  // Bokoblin_Junior
+    { 1624090318u, 324, 12, 5, -861, 131, 968, 4136 },  // Bokoblin_Middle
+    { 1626688977u, 293, 125, 8, 604, 157, 2248, 4361 },  // Bokoblin_Guard_Junior
+    { 1629898198u, 10304, 245, 1, -3875, 204, -1001, 1310752 },  // Golem_Little
+    { 1630092713u, 7168, 264, 9, 2315, 254, -1516, 917504 },  // Chuchu_Fire_Junior
+    { 1632290851u, 10304, 122, 4, 829, 307, -3305, 1310752 },  // Golem_Little
+    { 1633375806u, 293, 167, 12, 4100, 108, 2347, 4361 },  // Bokoblin_Guard_Junior
+    { 1634758481u, 6656, 250, 11, 1074, 207, -341, 851968 },  // Chuchu_Junior
+    { 1635694359u, 293, 145, 13, 2074, 115, 3870, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1636274683u, 388, 115, 2, -3623, 595, 946, 4168 },  // Bokoblin_Senior
+    { 1636747782u, 8192, 48, 3, -2039, 154, 1965, 1048576 },  // Chuchu_Electric_Junior
+    { 1637323296u, 4, 139, 7, 2034, 122, 1927, 8 },  // Bokoblin_Junior
+    { 1637592175u, 388, 16, 9, 2696, 268, -924, 4168 },  // Bokoblin_Senior
+    { 1637904977u, 1092, 76, 3, -3537, 142, 2754, 131112 },  // Lizalfos_Middle
+    { 1640385842u, 7680, 115, 2, -3652, 719, 830, 983040 },  // Chuchu_Ice_Junior
+    { 1642070805u, 8768, 121, 4, 762, 286, -2339, 1114144 },  // Octarock_Forest
+    { 1642113969u, 324, 274, 11, 1534, 121, -156, 4136 },  // Bokoblin_Middle
+    { 1648230344u, 1317, 68, 0, -2682, 492, -2416, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1649516069u, 7168, 14, 13, 4484, 108, 3656, 917504 },  // Chuchu_Fire_Junior
+    { 1649574144u, 900, 1, 10, 3050, 382, -1132, 69704 },  // Moriblin_Senior
+    { 1650231658u, 1348, 190, 4, 714, 240, -1547, 135208 },  // Lizalfos_Middle
+    { 1650780151u, 260, 62, 7, 1502, 115, 1940, 4104 },  // Bokoblin_Junior
+    { 1652294535u, 8192, 258, 3, -2282, 429, 2340, 1048576 },  // Chuchu_Electric_Junior
+    { 1656844317u, 580, 115, 2, -3585, 313, 460, 65576 },  // Moriblin_Middle
+    { 1658616657u, 1412, 241, 1, -3814, 344, -376, 135240 },  // Lizalfos_Senior
+    { 1664662538u, 7712, 81, 6, -1189, 250, 1907, 983040 },  // Chuchu_Ice_Junior
+    { 1668121676u, 36, 81, 6, -1148, 257, 1772, 8 },  // Bokoblin_Junior
+    { 1671149722u, 900, 210, 4, -1831, 212, -1653, 69704 },  // Moriblin_Senior
+    { 1672988259u, 11328, 237, 2, -4346, 714, 694, 1441824 },  // Golem_Little_Ice
+    { 1673255800u, 1412, 66, 13, 1692, 281, 3662, 135240 },  // Lizalfos_Senior
+    { 1674508860u, 293, 14, 13, 4660, 168, 3708, 4361 },  // Bokoblin_Guard_Junior
+    { 1675407094u, 324, 125, 8, 622, 157, 2235, 4136 },  // Bokoblin_Middle
+    { 1677063024u, 8256, 95, 5, 909, 162, -913, 1048608 },  // Chuchu_Electric_Middle
+    { 1677738069u, 388, 15, 5, -1190, 168, 1230, 4168 },  // Bokoblin_Senior
+    { 1683018729u, 1412, 222, 10, 3510, 255, -2771, 135240 },  // Lizalfos_Senior
+    { 1685231741u, 11328, 237, 2, -4433, 615, 566, 1441824 },  // Golem_Little_Ice
+    { 1685481802u, 10304, 46, 9, 1461, 488, -3381, 1310752 },  // Golem_Little
+    { 1685682583u, 1412, 101, 2, -4756, 613, 1365, 135240 },  // Lizalfos_Senior
+    { 1688509045u, 7184, 46, 9, 1581, 506, -3193, 918016 },  // Chuchu_Fire_Junior
+    { 1691903847u, 4740, 119, 0, -2844, 454, -2226, 589896 },  // Wizzrobe_Ice_Senior
+    { 1692306815u, 900, 169, 0, -3423, 371, -2374, 69704 },  // Moriblin_Senior
+    { 1694236558u, 7248, 107, 9, 2354, 545, -3085, 918048 },  // Chuchu_Fire_Middle
+    { 1697632751u, 900, 130, 0, -3704, 349, -3833, 69704 },  // Moriblin_Senior
+    { 1698454076u, 7168, 14, 13, 4556, 120, 3556, 917504 },  // Chuchu_Fire_Junior
+    { 1698577073u, 324, 86, 9, 2097, 102, -609, 4136 },  // Bokoblin_Middle
+    { 1699233519u, 12354, 22, 9, 2667, 338, -1825, 1572898 },  // Keese_Fire_AllDay
+    { 1699735992u, 10832, 44, 9, 1912, 508, -2856, 1376800 },  // Golem_Little_Fire
+    { 1704609113u, 900, 34, 13, 1764, 376, 2632, 69704 },  // Moriblin_Senior
+    { 1704933624u, 357, 237, 2, -4385, 636, 722, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1706018959u, 3220, 43, 9, 1941, 506, -2009, 393800 },  // Moriblin_Senior_Volcano
+    { 1706910284u, 68, 146, 4, 904, 122, -1209, 40 },  // Bokoblin_Middle
+    { 1707676224u, 1348, 135, 3, -2702, 111, 3203, 135208 },  // Lizalfos_Middle
+    { 1710903830u, 324, 235, 5, 663, 162, -598, 4136 },  // Bokoblin_Middle
+    { 1714739403u, 6720, 114, 4, -276, 247, -2190, 852000 },  // Chuchu_Middle
+    { 1714941956u, 1028, 57, 12, 3332, 107, 2754, 131080 },  // Lizalfos_Junior
+    { 1714942535u, 900, 150, 9, 2428, 379, -3786, 69704 },  // Moriblin_Senior
+    { 1718192783u, 8192, 66, 13, 1597, 196, 3804, 1048576 },  // Chuchu_Electric_Junior
+    { 1721531942u, 324, 34, 13, 1756, 375, 2630, 4136 },  // Bokoblin_Middle
+    { 1721654732u, 324, 33, 7, 2167, 214, 1383, 4136 },  // Bokoblin_Middle
+    { 1722227595u, 324, 266, 11, 2264, 182, -36, 4136 },  // Bokoblin_Middle
+    { 1722574269u, 1348, 93, 10, 4353, 378, -635, 135208 },  // Lizalfos_Middle
+    { 1723124751u, 324, 21, 3, -1914, 248, 2365, 4136 },  // Bokoblin_Middle
+    { 1723125362u, 6656, 267, 12, 2923, 163, 1771, 851968 },  // Chuchu_Junior
+    { 1723808082u, 8192, 258, 3, -2505, 330, 2295, 1048576 },  // Chuchu_Electric_Junior
+    { 1726561686u, 4164, 21, 3, -1901, 259, 2488, 524328 },  // Wizzrobe_Fire
+    { 1727237127u, 260, 0, 8, 351, 133, 2085, 4104 },  // Bokoblin_Junior
+    { 1729262244u, 388, 194, 4, -1245, 209, -1855, 4168 },  // Bokoblin_Senior
+    { 1729715850u, 2372, 61, 2, -3214, 523, 1350, 266280 },  // Lizalfos_Ice
+    { 1730566048u, 324, 20, 9, 2498, 171, -924, 4136 },  // Bokoblin_Middle
+    { 1731442010u, 6656, 121, 4, 713, 287, -2328, 851968 },  // Chuchu_Junior
+    { 1734137296u, 388, 61, 2, -3069, 668, 1613, 4168 },  // Bokoblin_Senior
+    { 1736834528u, 772, 56, 5, -731, 131, 1367, 69640 },  // Moriblin_Junior
+    { 1738822478u, 8768, 40, 14, -2193, 207, -777, 1114144 },  // Octarock_Forest
+    { 1739062525u, 260, 170, 7, -185, 135, 2208, 4104 },  // Bokoblin_Junior
+    { 1741799751u, 388, 119, 0, -3042, 219, -2349, 4168 },  // Bokoblin_Senior
+    { 1742091984u, 1348, 241, 1, -3798, 340, -384, 135208 },  // Lizalfos_Middle
+    { 1743508121u, 900, 247, 0, -2312, 401, -1937, 69704 },  // Moriblin_Senior
+    { 1744713586u, 293, 81, 6, -1293, 297, 1701, 4361 },  // Bokoblin_Guard_Junior
+    { 1748104237u, 260, 233, 7, 702, 118, 990, 4104 },  // Bokoblin_Junior
+    { 1750285401u, 1412, 200, 0, -4433, 392, -3382, 135240 },  // Lizalfos_Senior
+    { 1751797819u, 7168, 264, 9, 2147, 358, -1509, 917504 },  // Chuchu_Fire_Junior
+    { 1751837898u, 324, 124, 13, 2369, 321, 2863, 4136 },  // Bokoblin_Middle
+    { 1753402347u, 1412, 19, 1, -4391, 217, -1941, 135240 },  // Lizalfos_Senior
+    { 1753774584u, 357, 122, 4, 663, 333, -3268, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1754928886u, 9280, 150, 9, 2347, 410, -3608, 1179680 },  // Octarock_Stone
+    { 1755966861u, 900, 61, 2, -3398, 635, 1156, 69704 },  // Moriblin_Senior
+    { 1757191111u, 7248, 43, 9, 1930, 503, -2015, 918048 },  // Chuchu_Fire_Middle
+    { 1761364823u, 324, 14, 13, 4642, 120, 3637, 4136 },  // Bokoblin_Middle
+    { 1763375814u, 900, 15, 5, -1167, 200, 1312, 69704 },  // Moriblin_Senior
+    { 1764548575u, 7296, 120, 10, 4565, 195, -3742, 917568 },  // Chuchu_Fire_Senior
+    { 1767798226u, 772, 136, 5, -69, 118, 1549, 69640 },  // Moriblin_Junior
+    { 1768310153u, 6656, 116, 11, 2827, 481, -604, 851968 },  // Chuchu_Junior
+    { 1768713804u, 388, 54, 2, -4028, 591, 1179, 4168 },  // Bokoblin_Senior
+    { 1768747783u, 11328, 115, 2, -3515, 683, 1007, 1441824 },  // Golem_Little_Ice
+    { 1769183353u, 1284, 13, 11, 1859, 119, 214, 135176 },  // Lizalfos_Junior
+    { 1770967508u, 772, 166, 12, 2449, 186, 1866, 69640 },  // Moriblin_Junior
+    { 1773155185u, 11328, 119, 0, -2629, 469, -2075, 1441824 },  // Golem_Little_Ice
+    { 1774886065u, 7680, 102, 0, -3175, 644, -2706, 983040 },  // Chuchu_Ice_Junior
+    { 1777496793u, 324, 76, 3, -3602, 143, 2777, 4136 },  // Bokoblin_Middle
+    { 1778017108u, 7680, 253, 5, 487, 127, -899, 983040 },  // Chuchu_Ice_Junior
+    { 1782901588u, 10304, 72, 9, 1423, 277, -1271, 1310752 },  // Golem_Little
+    { 1786502784u, 132, 256, 1, -3765, 246, -889, 72 },  // Bokoblin_Senior
+    { 1786691856u, 8768, 165, 7, 564, 127, 1406, 1114144 },  // Octarock_Forest
+    { 1787004489u, 10304, 250, 5, 1203, 133, -668, 1310752 },  // Golem_Little
+    { 1793300653u, 1876, 44, 9, 1634, 512, -2722, 201256 },  // Lizalfos_Fire
+    { 1793684102u, 9280, 46, 9, 1876, 435, -3340, 1179680 },  // Octarock_Stone
+    { 1793810292u, 68, 196, 11, 904, 140, -201, 40 },  // Bokoblin_Middle
+    { 1794206549u, 11842, 95, 5, 699, 202, -818, 1507362 },  // Keese_AllDay
+    { 1796188467u, 324, 248, 10, 4187, 282, -2964, 4136 },  // Bokoblin_Middle
+    { 1798092276u, 1876, 43, 9, 1755, 529, -1976, 201256 },  // Lizalfos_Fire
+    { 1799378514u, 4164, 259, 4, 876, 260, -1579, 524328 },  // Wizzrobe_Fire
+    { 1800631469u, 324, 76, 3, -3608, 143, 2657, 4136 },  // Bokoblin_Middle
+    { 1800722966u, 8192, 66, 13, 1628, 194, 3804, 1048576 },  // Chuchu_Electric_Junior
+    { 1803827115u, 1348, 71, 1, -3053, 336, -1447, 135208 },  // Lizalfos_Middle
+    { 1806214137u, 10304, 46, 9, 1207, 407, -3406, 1310752 },  // Golem_Little
+    { 1807050312u, 6656, 250, 11, 1073, 206, -333, 851968 },  // Chuchu_Junior
+    { 1808034356u, 292, 81, 6, -1280, 290, 1677, 4104 },  // Bokoblin_Junior
+    { 1808084475u, 68, 242, 11, 2637, 317, -551, 40 },  // Bokoblin_Middle
+    { 1808363407u, 10816, 150, 9, 2427, 378, -3779, 1376288 },  // Golem_Little_Fire
+    { 1809256376u, 260, 33, 12, 2641, 210, 1784, 4104 },  // Bokoblin_Junior
+    { 1809772442u, 8256, 14, 13, 4461, 139, 3732, 1048608 },  // Chuchu_Electric_Middle
+    { 1814761004u, 10832, 44, 9, 1986, 528, -2887, 1376800 },  // Golem_Little_Fire
+    { 1815268906u, 1412, 61, 2, -3101, 546, 1318, 135240 },  // Lizalfos_Senior
+    { 1815483415u, 1028, 266, 11, 2107, 138, -103, 131080 },  // Lizalfos_Junior
+    { 1817816749u, 1348, 195, 3, -3874, 148, 2540, 135208 },  // Lizalfos_Middle
+    { 1818206981u, 10816, 150, 9, 2446, 377, -3792, 1376288 },  // Golem_Little_Fire
+    { 1819222204u, 5640, 85, 8, -865, 192, 3182, 720912 },  // Lynel_Junior
+    { 1819395947u, 6656, 267, 12, 2923, 166, 1769, 851968 },  // Chuchu_Junior
+    { 1820735438u, 580, 5, 10, 4375, 300, -3088, 65576 },  // Moriblin_Middle
+    { 1822233271u, 388, 279, 8, 789, 117, 2676, 4168 },  // Bokoblin_Senior
+    { 1823487044u, 11328, 237, 2, -4415, 614, 565, 1441824 },  // Golem_Little_Ice
+    { 1824306896u, 293, 125, 7, 733, 220, 2218, 4361 },  // Bokoblin_Guard_Junior
+    { 1825124442u, 900, 210, 4, -1748, 212, -1688, 69704 },  // Moriblin_Senior
+    { 1826871487u, 2372, 67, 0, -4052, 193, -2621, 266280 },  // Lizalfos_Ice
+    { 1826879576u, 10304, 258, 3, -2502, 337, 2322, 1310752 },  // Golem_Little
+    { 1828321815u, 357, 121, 9, 1226, 430, -2264, 4393 },  // Bokoblin_Guard_Middle
+    { 1828639238u, 1412, 100, 10, 3689, 178, -2792, 135240 },  // Lizalfos_Senior
+    { 1830839689u, 1412, 101, 2, -4438, 634, 1092, 135240 },  // Lizalfos_Senior
+    { 1833514674u, 22536, 234, 12, 2415, 305, 1178, 786448 },  // Giant_Junior
+    { 1835399856u, 10304, 122, 4, 844, 309, -3287, 1310752 },  // Golem_Little
+    { 1839674645u, 11328, 168, 0, -4154, 510, -3589, 1441824 },  // Golem_Little_Ice
+    { 1840647294u, 1412, 15, 5, -1199, 184, 1273, 135240 },  // Lizalfos_Senior
+    { 1840653997u, 7184, 83, 9, 1630, 428, -1860, 918016 },  // Chuchu_Fire_Junior
+    { 1841131066u, 324, 59, 7, -186, 139, 2190, 4136 },  // Bokoblin_Middle
+    { 1842002486u, 293, 52, 13, 3363, 285, 3217, 4361 },  // Bokoblin_Guard_Junior
+    { 1842154516u, 388, 145, 13, 1849, 138, 3493, 4168 },  // Bokoblin_Senior
+    { 1842698976u, 356, 29, 6, -1074, 327, 2233, 4136 },  // Bokoblin_Middle
+    { 1844671840u, 8192, 21, 3, -1706, 174, 2618, 1048576 },  // Chuchu_Electric_Junior
+    { 1845244796u, 388, 237, 2, -4396, 625, 719, 4168 },  // Bokoblin_Senior
+    { 1845356714u, 1156, 241, 14, -3501, 4, -106, 131144 },  // Lizalfos_Senior
+    { 1845649274u, 2116, 61, 2, -2737, 624, 1423, 262184 },  // Lizalfos_Ice
+    { 1847162151u, 1348, 48, 3, -2172, 255, 1826, 135208 },  // Lizalfos_Middle
+    { 1847314475u, 900, 144, 0, -3179, 442, -3493, 69704 },  // Moriblin_Senior
+    { 1847483488u, 1284, 13, 11, 1814, 117, 20, 135176 },  // Lizalfos_Junior
+    { 1849283355u, 36, 261, 6, -567, 173, 1597, 8 },  // Bokoblin_Junior
+    { 1849304801u, 388, 210, 4, -1755, 212, -1648, 4168 },  // Bokoblin_Senior
+    { 1849620119u, 7184, 107, 9, 2351, 543, -3094, 918016 },  // Chuchu_Fire_Junior
+    { 1849900848u, 388, 110, 3, -4496, 147, 2709, 4168 },  // Bokoblin_Senior
+    { 1851015492u, 10304, 267, 12, 3042, 113, 1782, 1310752 },  // Golem_Little
+    { 1852340499u, 1317, 143, 8, 230, 169, 3217, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1853862108u, 388, 110, 3, -4614, 143, 3204, 4168 },  // Bokoblin_Senior
+    { 1855094598u, 932, 175, 5, -254, 203, -773, 69832 },  // Moriblin_Senior
+    { 1857170048u, 1860, 263, 8, 23, 175, 2933, 200744 },  // Lizalfos_Fire
+    { 1859078884u, 6656, 166, 7, 2181, 130, 2007, 851968 },  // Chuchu_Junior
+    { 1860336463u, 1876, 44, 9, 2087, 540, -2997, 201256 },  // Lizalfos_Fire
+    { 1860486206u, 8768, 229, 7, 458, 116, 1188, 1114144 },  // Octarock_Forest
+    { 1861487334u, 7808, 247, 0, -2348, 399, -1934, 983104 },  // Chuchu_Ice_Senior
+    { 1862145222u, 10304, 46, 9, 1843, 433, -3349, 1310752 },  // Golem_Little
+    { 1862793938u, 836, 7, 5, -1115, 170, 433, 69672 },  // Moriblin_Middle
+    { 1868231484u, 324, 48, 3, -2167, 249, 1724, 4136 },  // Bokoblin_Middle
+    { 1873456622u, 8192, 258, 3, -2497, 334, 2292, 1048576 },  // Chuchu_Electric_Junior
+    { 1874054854u, 10304, 95, 5, 958, 147, -937, 1310752 },  // Golem_Little
+    { 1875926029u, 11842, 41, 4, 626, 281, -2266, 1507362 },  // Keese_AllDay
+    { 1876641359u, 6656, 262, 7, 922, 141, 1948, 851968 },  // Chuchu_Junior
+    { 1880999369u, 1317, 8, 8, 858, 125, 2538, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 1883104002u, 68, 262, 7, 968, 144, 1646, 40 },  // Bokoblin_Middle
+    { 1883353556u, 388, 188, 14, -1623, 287, -1126, 4168 },  // Bokoblin_Senior
+    { 1885307869u, 260, 262, 7, 862, 118, 1679, 4104 },  // Bokoblin_Junior
+    { 1885623856u, 8768, 74, 14, -2428, 310, 745, 1114144 },  // Octarock_Forest
+    { 1886488924u, 357, 28, 1, -3556, 252, -1494, 4393 },  // Bokoblin_Guard_Middle
+    { 1889054055u, 7168, 22, 9, 2574, 363, -1840, 917504 },  // Chuchu_Fire_Junior
+    { 1890501329u, 772, 136, 5, 133, 116, 1398, 69640 },  // Moriblin_Junior
+    { 1892649614u, 293, 52, 13, 3347, 284, 3227, 4361 },  // Bokoblin_Guard_Junior
+    { 1895632717u, 11328, 200, 0, -4163, 511, -3585, 1441824 },  // Golem_Little_Ice
+    { 1897657612u, 324, 263, 8, -132, 191, 2964, 4136 },  // Bokoblin_Middle
+    { 1898781307u, 68, 14, 13, 4472, 139, 3740, 40 },  // Bokoblin_Middle
+    { 1899279996u, 388, 126, 11, 4513, 157, 224, 4168 },  // Bokoblin_Senior
+    { 1899609755u, 6656, 41, 4, 656, 280, -2258, 851968 },  // Chuchu_Junior
+    { 1902333944u, 900, 169, 1, -3474, 293, -2075, 69704 },  // Moriblin_Senior
+    { 1902626328u, 7168, 95, 5, 651, 191, -870, 917504 },  // Chuchu_Fire_Junior
+    { 1903632265u, 22536, 8, 13, 1331, 180, 2624, 786448 },  // Giant_Junior
+    { 1904605396u, 1348, 110, 3, -4560, 142, 3052, 135208 },  // Lizalfos_Middle
+    { 1906649873u, 357, 244, 14, -2801, 356, -701, 4393 },  // Bokoblin_Guard_Middle
+    { 1908293531u, 900, 103, 0, -3929, 426, -3171, 69704 },  // Moriblin_Senior
+    { 1908735941u, 132, 108, 4, -1938, 212, -1531, 72 },  // Bokoblin_Senior
+    { 1912782624u, 388, 5, 10, 4178, 304, -3290, 4168 },  // Bokoblin_Senior
+    { 1913314230u, 324, 263, 8, -58, 172, 2867, 4136 },  // Bokoblin_Middle
+    { 1913317851u, 7232, 95, 5, 660, 193, -870, 917536 },  // Chuchu_Fire_Middle
+    { 1915475430u, 357, 263, 8, 27, 185, 2904, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1915990937u, 7168, 22, 9, 2635, 359, -1893, 917504 },  // Chuchu_Fire_Junior
+    { 1917352436u, 292, 29, 6, -1023, 287, 2164, 4104 },  // Bokoblin_Junior
+    { 1918424871u, 324, 262, 7, 867, 118, 1672, 4136 },  // Bokoblin_Middle
+    { 1919525600u, 324, 242, 11, 2631, 317, -553, 4136 },  // Bokoblin_Middle
+    { 1920337170u, 357, 23, 3, -4642, 138, 3835, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1921736093u, 7680, 101, 2, -4572, 619, 722, 983040 },  // Chuchu_Ice_Junior
+    { 1924641971u, 12866, 276, 12, 4063, 518, 1367, 1638434 },  // Keese_Ice_AllDay
+    { 1924732515u, 11842, 183, 5, -199, 141, -1204, 1507362 },  // Keese_AllDay
+    { 1925755934u, 6656, 248, 10, 4126, 291, -3033, 851968 },  // Chuchu_Junior
+    { 1927188256u, 836, 5, 10, 4115, 307, -3266, 69672 },  // Moriblin_Middle
+    { 1928348481u, 357, 144, 0, -3627, 344, -3801, 4393 },  // Bokoblin_Guard_Middle
+    { 1929989223u, 1348, 126, 11, 3949, 143, 401, 135208 },  // Lizalfos_Middle
+    { 1931888268u, 7680, 237, 2, -4486, 617, 697, 983040 },  // Chuchu_Ice_Junior
+    { 1933128425u, 388, 115, 2, -3623, 595, 955, 4168 },  // Bokoblin_Senior
+    { 1933212329u, 10304, 253, 5, 361, 115, -760, 1310752 },  // Golem_Little
+    { 1934931253u, 2372, 61, 2, -3245, 648, 1605, 266280 },  // Lizalfos_Ice
+    { 1935661589u, 10816, 72, 9, 1385, 423, -1579, 1376288 },  // Golem_Little_Fire
+    { 1935756369u, 293, 253, 5, 426, 119, -681, 4361 },  // Bokoblin_Guard_Junior
+    { 1937978475u, 11842, 54, 3, -3675, 444, 1326, 1507362 },  // Keese_AllDay
+    { 1938893969u, 324, 242, 11, 2626, 317, -556, 4136 },  // Bokoblin_Middle
+    { 1940439370u, 324, 196, 5, 795, 130, 21, 4136 },  // Bokoblin_Middle
+    { 1941089944u, 11328, 119, 0, -2874, 496, -2302, 1441824 },  // Golem_Little_Ice
+    { 1943232225u, 11874, 174, 5, -419, 132, -805, 1507490 },  // Keese_AllDay
+    { 1943384257u, 11874, 177, 5, -91, 143, -932, 1507490 },  // Keese_AllDay
+    { 1946214827u, 8768, 156, 5, -255, 133, 1350, 1114144 },  // Octarock_Forest
+    { 1946959066u, 36, 252, 6, -652, 190, 2192, 8 },  // Bokoblin_Junior
+    { 1949698080u, 22600, 88, 5, -1704, 112, 1777, 786480 },  // Giant_Middle
+    { 1951412392u, 388, 219, 9, 1545, 202, -3697, 4168 },  // Bokoblin_Senior
+    { 1951747422u, 1156, 241, 14, -3491, 1, -151, 131144 },  // Lizalfos_Senior
+    { 1953264438u, 1412, 8, 8, 900, 117, 2460, 135240 },  // Lizalfos_Senior
+    { 1953745303u, 6656, 34, 7, 1949, 152, 2360, 851968 },  // Chuchu_Junior
+    { 1954700713u, 7232, 222, 10, 3369, 299, -2796, 917536 },  // Chuchu_Fire_Middle
+    { 1956979855u, 2628, 30, 3, -2829, 241, 2371, 327720 },  // Lizalfos_Electric
+    { 1957278813u, 900, 266, 11, 2166, 144, 38, 69704 },  // Moriblin_Senior
+    { 1959511061u, 11842, 268, 13, 1348, 195, 3289, 1507362 },  // Keese_AllDay
+    { 1962291562u, 388, 20, 9, 2492, 171, -932, 4168 },  // Bokoblin_Senior
+    { 1967190464u, 1348, 276, 12, 3903, 482, 1470, 135208 },  // Lizalfos_Middle
+    { 1970436090u, 7232, 150, 9, 2122, 317, -3614, 917536 },  // Chuchu_Fire_Middle
+    { 1972193600u, 357, 122, 4, 630, 340, -3256, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1972256926u, 9280, 150, 9, 2391, 399, -3661, 1179680 },  // Octarock_Stone
+    { 1974948969u, 11842, 268, 13, 1349, 194, 3288, 1507362 },  // Keese_AllDay
+    { 1977324499u, 357, 169, 1, -3457, 284, -2068, 4393 },  // Bokoblin_Guard_Middle
+    { 1980816649u, 7680, 61, 2, -3045, 675, 1535, 983040 },  // Chuchu_Ice_Junior
+    { 1981696162u, 9792, 61, 2, -3319, 605, 1150, 1245216 },  // Octarock_Snow
+    { 1982843887u, 1284, 209, 8, 944, 108, 3852, 135176 },  // Lizalfos_Junior
+    { 1983007691u, 1284, 143, 8, 279, 147, 3148, 135176 },  // Lizalfos_Junior
+    { 1983688223u, 4740, 95, 5, 766, 186, -751, 589896 },  // Wizzrobe_Ice_Senior
+    { 1985877316u, 580, 5, 10, 4341, 297, -3116, 65576 },  // Moriblin_Middle
+    { 1986366784u, 580, 123, 10, 4465, 106, -2038, 65576 },  // Moriblin_Middle
+    { 1986857509u, 7168, 222, 10, 3602, 224, -2786, 917504 },  // Chuchu_Fire_Junior
+    { 1988051576u, 11328, 67, 0, -4434, 215, -2227, 1441824 },  // Golem_Little_Ice
+    { 1992271001u, 357, 115, 2, -3649, 599, 953, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 1992809093u, 1412, 101, 2, -4756, 613, 1357, 135240 },  // Lizalfos_Senior
+    { 1996412574u, 1444, 181, 5, -462, 127, -1052, 135368 },  // Lizalfos_Senior
+    { 1996844321u, 1028, 13, 11, 1416, 115, 131, 131080 },  // Lizalfos_Junior
+    { 1998405018u, 1444, 183, 5, -238, 116, -1183, 135368 },  // Lizalfos_Senior
+    { 1998519510u, 8192, 66, 13, 1623, 195, 3814, 1048576 },  // Chuchu_Electric_Junior
+    { 1999133889u, 11842, 95, 5, 696, 198, -815, 1507362 },  // Keese_AllDay
+    { 1999779604u, 324, 146, 4, 1193, 130, -976, 4136 },  // Bokoblin_Middle
+    { 2000020259u, 1348, 50, 3, -3239, 126, 2238, 135208 },  // Lizalfos_Middle
+    { 2000256890u, 388, 21, 3, -1663, 90, 2375, 4168 },  // Bokoblin_Senior
+    { 2000417074u, 1876, 44, 9, 2036, 582, -2847, 201256 },  // Lizalfos_Fire
+    { 2003312832u, 388, 160, 3, -4625, 130, 3529, 4168 },  // Bokoblin_Senior
+    { 2009832062u, 22664, 202, 0, -4531, 333, -2679, 786512 },  // Giant_Senior
+    { 2010375149u, 4, 165, 7, 511, 121, 1271, 8 },  // Bokoblin_Junior
+    { 2010392263u, 260, 197, 5, 197, 115, 1522, 4104 },  // Bokoblin_Junior
+    { 2012355687u, 10304, 258, 3, -2534, 320, 2316, 1310752 },  // Golem_Little
+    { 2013579223u, 132, 93, 10, 4349, 398, -884, 72 },  // Bokoblin_Senior
+    { 2014166279u, 6720, 248, 10, 4135, 291, -3033, 852000 },  // Chuchu_Middle
+    { 2014415266u, 68, 86, 9, 2099, 101, -600, 40 },  // Bokoblin_Middle
+    { 2014895848u, 388, 93, 10, 4347, 398, -879, 4168 },  // Bokoblin_Senior
+    { 2017199432u, 1348, 71, 1, -2951, 313, -1691, 135208 },  // Lizalfos_Middle
+    { 2017283488u, 6656, 121, 4, 728, 287, -2331, 851968 },  // Chuchu_Junior
+    { 2017745119u, 10832, 46, 9, 1394, 508, -3170, 1376800 },  // Golem_Little_Fire
+    { 2018115166u, 836, 39, 14, -1994, 262, -67, 69672 },  // Moriblin_Middle
+    { 2020294572u, 324, 145, 13, 2102, 124, 3927, 4136 },  // Bokoblin_Middle
+    { 2020369701u, 7168, 264, 9, 2102, 344, -1398, 917504 },  // Chuchu_Fire_Junior
+    { 2022306038u, 3220, 218, 9, 2167, 634, -2295, 16896 },  // Moriblin_Senior_Volcano
+    { 2028075378u, 6784, 151, 14, -2674, 324, -1028, 852032 },  // Chuchu_Senior
+    { 2034362192u, 3844, 121, 4, 828, 284, -2351, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 2034851750u, 1348, 50, 3, -3235, 126, 2230, 135208 },  // Lizalfos_Middle
+    { 2036022840u, 11328, 37, 0, -2143, 491, -3075, 1441824 },  // Golem_Little_Ice
+    { 2036150519u, 1092, 110, 3, -4572, 140, 2641, 131112 },  // Lizalfos_Middle
+    { 2043571034u, 388, 23, 3, -4635, 133, 3857, 4168 },  // Bokoblin_Senior
+    { 2044643248u, 260, 166, 7, 2311, 211, 2224, 4104 },  // Bokoblin_Junior
+    { 2046826710u, 6720, 116, 11, 2766, 446, -571, 852000 },  // Chuchu_Middle
+    { 2050629132u, 772, 267, 12, 2640, 205, 2092, 69640 },  // Moriblin_Junior
+    { 2051771833u, 1348, 35, 11, 3288, 119, 341, 135208 },  // Lizalfos_Middle
+    { 2053061311u, 644, 256, 1, -3544, 328, -1034, 65608 },  // Moriblin_Senior
+    { 2054541079u, 1092, 7, 5, -1140, 142, 436, 131112 },  // Lizalfos_Middle
+    { 2054599949u, 388, 15, 5, -1114, 168, 1253, 4168 },  // Bokoblin_Senior
+    { 2055079404u, 324, 57, 12, 3090, 164, 2164, 4136 },  // Bokoblin_Middle
+    { 2055094118u, 260, 76, 3, -3671, 149, 2676, 4104 },  // Bokoblin_Junior
+    { 2056815794u, 292, 261, 6, -742, 172, 1712, 4104 },  // Bokoblin_Junior
+    { 2057042451u, 7744, 61, 2, -3035, 667, 1584, 983072 },  // Chuchu_Ice_Middle
+    { 2057302680u, 10336, 177, 5, -135, 128, -968, 1310880 },  // Golem_Little
+    { 2057560765u, 1444, 179, 5, -365, 172, -853, 135368 },  // Lizalfos_Senior
+    { 2059498382u, 324, 248, 10, 4195, 299, -3038, 4136 },  // Bokoblin_Middle
+    { 2062111936u, 357, 115, 2, -3535, 249, 370, 4393 },  // Bokoblin_Guard_Middle
+    { 2063793320u, 388, 93, 10, 4343, 398, -881, 4168 },  // Bokoblin_Senior
+    { 2064943255u, 7712, 29, 6, -1152, 251, 2114, 983040 },  // Chuchu_Ice_Junior
+    { 2065018018u, 8768, 95, 5, 567, 143, -947, 1114144 },  // Octarock_Forest
+    { 2065188053u, 11328, 115, 2, -4079, 783, 810, 1441824 },  // Golem_Little_Ice
+    { 2066871400u, 11328, 237, 2, -4419, 614, 575, 1441824 },  // Golem_Little_Ice
+    { 2066923708u, 10304, 57, 12, 3326, 108, 2757, 1310752 },  // Golem_Little
+    { 2068825377u, 836, 39, 14, -1992, 262, -79, 69672 },  // Moriblin_Middle
+    { 2069877256u, 10304, 95, 5, 557, 169, -728, 1310752 },  // Golem_Little
+    { 2071071591u, 11328, 54, 2, -4177, 598, 1174, 1441824 },  // Golem_Little_Ice
+    { 2074604875u, 1317, 50, 3, -3234, 134, 2256, 135433 },  // Lizalfos_Guard_Junior
+    { 2075408184u, 11328, 68, 0, -2250, 419, -2367, 1441824 },  // Golem_Little_Ice
+    { 2078192644u, 772, 267, 12, 2937, 117, 2136, 69640 },  // Moriblin_Junior
+    { 2078958192u, 836, 5, 10, 4190, 325, -3225, 69672 },  // Moriblin_Middle
+    { 2083136285u, 22600, 116, 11, 2931, 313, -298, 786480 },  // Giant_Middle
+    { 2083791362u, 68, 273, 1, -3656, 233, -761, 40 },  // Bokoblin_Middle
+    { 2084113427u, 10816, 46, 9, 1787, 551, -3203, 1376288 },  // Golem_Little_Fire
+    { 2085217934u, 7248, 43, 9, 2041, 555, -2176, 918048 },  // Chuchu_Fire_Middle
+    { 2086079447u, 324, 112, 13, 1946, 153, 3427, 4136 },  // Bokoblin_Middle
+    { 2087614592u, 4, 64, 7, 1339, 303, 1549, 8 },  // Bokoblin_Junior
+    { 2087762100u, 2884, 258, 3, -2210, 357, 2204, 331816 },  // Lizalfos_Electric
+    { 2087827184u, 11842, 120, 10, 4649, 200, -3700, 1507362 },  // Keese_AllDay
+    { 2087991483u, 772, 277, 5, -1621, 143, 1435, 69640 },  // Moriblin_Junior
+    { 2089548478u, 8256, 48, 3, -2034, 154, 1966, 1048608 },  // Chuchu_Electric_Middle
+    { 2090677285u, 1412, 50, 3, -3240, 126, 2228, 135240 },  // Lizalfos_Senior
+    { 2091926928u, 8768, 40, 14, -2410, 207, -880, 1114144 },  // Octarock_Forest
+    { 2092134429u, 324, 267, 12, 2750, 229, 2419, 4136 },  // Bokoblin_Middle
+    { 2093758563u, 357, 92, 2, -3568, 211, 2070, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2096714846u, 836, 248, 10, 4157, 287, -3003, 69672 },  // Moriblin_Middle
+    { 2097580945u, 1860, 219, 9, 1716, 429, -3413, 200744 },  // Lizalfos_Fire
+    { 2099885743u, 293, 254, 14, -1225, 121, -197, 4361 },  // Bokoblin_Guard_Junior
+    { 2100512444u, 260, 166, 7, 2164, 118, 2033, 4104 },  // Bokoblin_Junior
+    { 2100709577u, 1412, 71, 1, -2968, 317, -1698, 135240 },  // Lizalfos_Senior
+    { 2103695235u, 10816, 150, 9, 2122, 318, -3599, 1376288 },  // Golem_Little_Fire
+    { 2103883670u, 11328, 102, 0, -3071, 559, -2730, 1441824 },  // Golem_Little_Ice
+    { 2104316432u, 10304, 95, 5, 961, 150, -928, 1310752 },  // Golem_Little
+    { 2104648910u, 8768, 206, 14, -2324, 208, -1090, 1114144 },  // Octarock_Forest
+    { 2104838801u, 1348, 119, 0, -2610, 442, -1934, 135208 },  // Lizalfos_Middle
+    { 2105510824u, 388, 195, 3, -3752, 138, 2510, 4168 },  // Bokoblin_Senior
+    { 2108589222u, 388, 19, 1, -4179, 297, -1854, 4168 },  // Bokoblin_Senior
+    { 2113170019u, 7312, 83, 9, 1826, 391, -1668, 918080 },  // Chuchu_Fire_Senior
+    { 2119228628u, 11842, 120, 10, 4663, 200, -3717, 1507362 },  // Keese_AllDay
+    { 2120870626u, 324, 52, 13, 3361, 279, 3243, 4136 },  // Bokoblin_Middle
+    { 2125177745u, 293, 262, 7, 989, 154, 1617, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2127113634u, 324, 236, 4, 649, 143, -1236, 4136 },  // Bokoblin_Middle
+    { 2128233397u, 1412, 15, 5, -1101, 184, 1258, 135240 },  // Lizalfos_Senior
+    { 2129017839u, 6656, 267, 12, 2641, 195, 2020, 851968 },  // Chuchu_Junior
+    { 2129681076u, 6656, 72, 4, 1209, 139, -1067, 851968 },  // Chuchu_Junior
+    { 2130351636u, 11328, 102, 0, -2952, 523, -2686, 1441824 },  // Golem_Little_Ice
+    { 2131165841u, 1876, 83, 9, 1842, 389, -1606, 201256 },  // Lizalfos_Fire
+    { 2131371552u, 260, 203, 5, -907, 123, 1130, 4104 },  // Bokoblin_Junior
+    { 2133989757u, 388, 273, 1, -3655, 233, -768, 4168 },  // Bokoblin_Senior
+    { 2134643683u, 1092, 123, 10, 4399, 106, -1793, 131112 },  // Lizalfos_Middle
+    { 2136845834u, 293, 279, 8, 729, 126, 2781, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2137535942u, 900, 219, 9, 1556, 202, -3685, 69704 },  // Moriblin_Senior
+    { 2138612159u, 68, 266, 11, 2167, 118, -3, 40 },  // Bokoblin_Middle
+    { 2141826487u, 836, 30, 3, -2676, 276, 2322, 69672 },  // Moriblin_Middle
+    { 2144238695u, 836, 254, 14, -1219, 169, -236, 69672 },  // Moriblin_Middle
+    { 2145478520u, 260, 166, 7, 2151, 118, 1916, 4104 },  // Bokoblin_Junior
+    { 2146143232u, 3844, 111, 4, 103, 283, -1826, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 2146942138u, 1317, 126, 11, 3928, 148, 396, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2148547916u, 1028, 51, 11, 1634, 115, 487, 131080 },  // Lizalfos_Junior
+    { 2151389425u, 292, 56, 6, -808, 184, 1700, 4104 },  // Bokoblin_Junior
+    { 2151832912u, 388, 265, 10, 3274, 436, -1615, 4168 },  // Bokoblin_Senior
+    { 2152361388u, 644, 256, 1, -3553, 329, -1029, 65608 },  // Moriblin_Senior
+    { 2153855979u, 324, 42, 9, 1795, 205, -746, 4136 },  // Bokoblin_Middle
+    { 2155229726u, 2372, 144, 0, -3397, 506, -3540, 266280 },  // Lizalfos_Ice
+    { 2156231849u, 6656, 14, 13, 4516, 122, 3651, 851968 },  // Chuchu_Junior
+    { 2159613305u, 324, 20, 9, 2490, 171, -927, 4136 },  // Bokoblin_Middle
+    { 2162445582u, 1092, 269, 14, -1621, 255, -858, 131112 },  // Lizalfos_Middle
+    { 2162556710u, 293, 47, 5, 581, 177, 596, 4361 },  // Bokoblin_Guard_Junior
+    { 2166779339u, 1412, 144, 0, -3170, 442, -3493, 135240 },  // Lizalfos_Senior
+    { 2168617790u, 324, 267, 12, 2823, 146, 1842, 4136 },  // Bokoblin_Middle
+    { 2173448671u, 10304, 107, 9, 2400, 501, -3377, 1310752 },  // Golem_Little
+    { 2175633390u, 7184, 44, 9, 1956, 517, -2865, 918016 },  // Chuchu_Fire_Junior
+    { 2176664501u, 132, 107, 9, 2721, 345, -3340, 72 },  // Bokoblin_Senior
+    { 2176922513u, 8192, 251, 13, 2541, 106, 3922, 1048576 },  // Chuchu_Electric_Junior
+    { 2177563943u, 8768, 74, 14, -2480, 312, 740, 1114144 },  // Octarock_Forest
+    { 2178230115u, 6656, 262, 7, 854, 126, 1874, 851968 },  // Chuchu_Junior
+    { 2180713761u, 1412, 200, 0, -4049, 298, -3198, 135240 },  // Lizalfos_Senior
+    { 2181188996u, 36, 261, 6, -559, 173, 1591, 8 },  // Bokoblin_Junior
+    { 2181367355u, 6656, 2, 11, 3205, 544, -1054, 851968 },  // Chuchu_Junior
+    { 2182987881u, 2372, 101, 2, -4439, 634, 1083, 266280 },  // Lizalfos_Ice
+    { 2185518803u, 7232, 107, 9, 2260, 444, -3542, 917536 },  // Chuchu_Fire_Middle
+    { 2188536129u, 8768, 95, 5, 781, 154, -1037, 1114144 },  // Octarock_Forest
+    { 2188598154u, 6656, 248, 10, 4085, 287, -3056, 851968 },  // Chuchu_Junior
+    { 2190545148u, 7232, 120, 10, 4687, 195, -3708, 917536 },  // Chuchu_Fire_Middle
+    { 2192906181u, 2372, 61, 2, -3199, 650, 1612, 266280 },  // Lizalfos_Ice
+    { 2197224257u, 1381, 263, 8, 32, 173, 2979, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 2201199036u, 8192, 8, 13, 1102, 229, 2546, 1048576 },  // Chuchu_Electric_Junior
+    { 2202720944u, 1860, 117, 10, 3397, 125, -3233, 200744 },  // Lizalfos_Fire
+    { 2203005248u, 132, 256, 1, -3602, 328, -909, 72 },  // Bokoblin_Senior
+    { 2203036677u, 1444, 180, 5, -162, 170, -1081, 135368 },  // Lizalfos_Senior
+    { 2207405265u, 1284, 0, 8, 467, 114, 2015, 135176 },  // Lizalfos_Junior
+    { 2207458819u, 2628, 76, 3, -4127, 159, 2596, 327720 },  // Lizalfos_Electric
+    { 2207749110u, 324, 21, 3, -1671, 90, 2381, 4136 },  // Bokoblin_Middle
+    { 2212108301u, 836, 14, 13, 4648, 163, 3718, 69672 },  // Moriblin_Middle
+    { 2212841258u, 357, 160, 3, -4862, 151, 3525, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2217310679u, 8320, 121, 4, 766, 280, -2290, 1048640 },  // Chuchu_Electric_Senior
+    { 2217612944u, 7248, 107, 9, 2226, 555, -3025, 918048 },  // Chuchu_Fire_Middle
+    { 2218804952u, 11328, 119, 0, -2775, 417, -2038, 1441824 },  // Golem_Little_Ice
+    { 2219312382u, 7232, 22, 9, 2456, 401, -1852, 917536 },  // Chuchu_Fire_Middle
+    { 2220233468u, 1412, 67, 0, -4047, 193, -2629, 135240 },  // Lizalfos_Senior
+    { 2222086775u, 7744, 95, 5, 770, 180, -751, 983072 },  // Chuchu_Ice_Middle
+    { 2227823524u, 11328, 67, 0, -4430, 214, -2222, 1441824 },  // Golem_Little_Ice
+    { 2228793224u, 357, 279, 8, 762, 124, 3083, 4393 },  // Bokoblin_Guard_Middle_Ambush
+    { 2229237587u, 4, 165, 5, 231, 116, 1301, 8 },  // Bokoblin_Junior
+    { 2237470081u, 324, 76, 3, -3612, 144, 2643, 4136 },  // Bokoblin_Middle
+    { 2239269747u, 292, 277, 6, -1433, 194, 1602, 4104 },  // Bokoblin_Junior
+    { 2239721882u, 6720, 114, 4, -241, 247, -2206, 852000 },  // Chuchu_Middle
+    { 2241228943u, 1284, 266, 11, 2066, 115, 43, 135176 },  // Lizalfos_Junior
+    { 2241546783u, 293, 125, 8, 600, 157, 2230, 4361 },  // Bokoblin_Guard_Junior
+    { 2241591825u, 1317, 71, 1, -2947, 305, -1710, 135433 },  // Lizalfos_Guard_Junior
+    { 2241838199u, 10304, 95, 5, 896, 152, -949, 1310752 },  // Golem_Little
+    { 2243607292u, 7168, 150, 9, 2293, 433, -3563, 917504 },  // Chuchu_Fire_Junior
+    { 2247680276u, 324, 263, 8, -74, 181, 2904, 4136 },  // Bokoblin_Middle
+    { 2249931094u, 1348, 96, 8, -80, 108, 3890, 135208 },  // Lizalfos_Middle
+    { 2250828964u, 8768, 164, 8, 933, 132, 3376, 1114144 },  // Octarock_Forest
+    { 2252804642u, 11328, 119, 0, -2782, 417, -2040, 1441824 },  // Golem_Little_Ice
+    { 2254514028u, 6656, 267, 12, 2774, 157, 1870, 851968 },  // Chuchu_Junior
+    { 2256856602u, 7168, 219, 4, 1365, 295, -3582, 917504 },  // Chuchu_Fire_Junior
+    { 2259632802u, 324, 48, 3, -2129, 228, 1740, 4136 },  // Bokoblin_Middle
+    { 2262787775u, 7232, 122, 4, 216, 280, -3202, 917536 },  // Chuchu_Fire_Middle
+    { 2265198937u, 68, 48, 3, -2061, 208, 1988, 40 },  // Bokoblin_Middle
+    { 2266037766u, 10816, 72, 9, 1383, 420, -1567, 1376288 },  // Golem_Little_Fire
+    { 2266274072u, 1317, 109, 3, -4151, 148, 3095, 135433 },  // Lizalfos_Guard_Junior
+    { 2269320666u, 11328, 61, 2, -2773, 663, 1308, 1441824 },  // Golem_Little_Ice
+    { 2271554321u, 260, 267, 12, 2618, 227, 2179, 4104 },  // Bokoblin_Junior
+    { 2272172473u, 836, 200, 0, -4434, 392, -3390, 69672 },  // Moriblin_Middle
+    { 2273179989u, 1284, 13, 11, 1887, 116, 208, 135176 },  // Lizalfos_Junior
+    { 2273913775u, 7184, 163, 9, 1707, 575, -2326, 918016 },  // Chuchu_Fire_Junior
+    { 2274298077u, 1860, 214, 10, 3625, 334, -1148, 200744 },  // Lizalfos_Fire
+    { 2274877029u, 388, 115, 2, -3628, 595, 946, 4168 },  // Bokoblin_Senior
+    { 2277834141u, 7680, 102, 0, -3127, 575, -2782, 983040 },  // Chuchu_Ice_Junior
+    { 2279879894u, 10832, 43, 9, 2147, 559, -2054, 1376800 },  // Golem_Little_Fire
+    { 2283319775u, 7232, 46, 9, 1643, 503, -3301, 917536 },  // Chuchu_Fire_Middle
+    { 2284309825u, 836, 153, 8, -314, 121, 3525, 69672 },  // Moriblin_Middle
+    { 2284947922u, 5736, 174, 5, -346, 223, -826, 721072 },  // Lynel_Middle
+    { 2285138637u, 1284, 234, 12, 2743, 224, 1198, 135176 },  // Lizalfos_Junior
+    { 2288117225u, 324, 26, 13, 2486, 154, 3319, 4136 },  // Bokoblin_Middle
+    { 2291136323u, 8256, 14, 13, 4587, 139, 3702, 1048608 },  // Chuchu_Electric_Middle
+    { 2294288162u, 6720, 2, 11, 3214, 545, -1047, 852000 },  // Chuchu_Middle
+    { 2296281886u, 4, 14, 13, 4502, 106, 3537, 8 },  // Bokoblin_Junior
+    { 2297187145u, 8768, 117, 10, 3329, 175, -3011, 1114144 },  // Octarock_Forest
+    { 2299809648u, 900, 130, 0, -3695, 345, -3812, 69704 },  // Moriblin_Senior
+    { 2301577128u, 293, 75, 14, -3929, 164, -64, 4361 },  // Bokoblin_Guard_Junior
+    { 2302768252u, 1876, 44, 9, 1941, 548, -2538, 201256 },  // Lizalfos_Fire
+    { 2304287741u, 7248, 46, 9, 1524, 506, -3335, 918048 },  // Chuchu_Fire_Middle
+    { 2304593766u, 324, 48, 3, -2192, 198, 1742, 4136 },  // Bokoblin_Middle
+    { 2305790095u, 388, 160, 3, -4864, 145, 3550, 4168 },  // Bokoblin_Senior
+    { 2306303971u, 6656, 267, 12, 2679, 216, 2282, 851968 },  // Chuchu_Junior
+    { 2306510577u, 8768, 40, 14, -2401, 209, -1030, 1114144 },  // Octarock_Forest
+    { 2307325139u, 68, 146, 4, 913, 122, -1207, 40 },  // Bokoblin_Middle
+    { 2309224492u, 324, 33, 7, 2159, 215, 1383, 4136 },  // Bokoblin_Middle
+    { 2311097034u, 324, 14, 13, 4652, 163, 3728, 4136 },  // Bokoblin_Middle
+    { 2311411558u, 3476, 155, 9, 2696, 727, -2372, 397896 },  // Moriblin_Senior_Volcano
+    { 2311530784u, 900, 61, 2, -3421, 639, 1159, 69704 },  // Moriblin_Senior
+    { 2313742864u, 9280, 257, 2, -3699, 244, 1963, 1179680 },  // Octarock_Stone
+    { 2315555316u, 8768, 165, 7, 386, 120, 1318, 1114144 },  // Octarock_Forest
+    { 2317363278u, 1348, 190, 4, 722, 241, -1562, 135208 },  // Lizalfos_Middle
+    { 2317415999u, 772, 47, 5, 581, 192, 578, 69640 },  // Moriblin_Junior
+    { 2322393558u, 324, 66, 13, 1718, 269, 3665, 4136 },  // Bokoblin_Middle
+    { 2324086192u, 8192, 258, 3, -2512, 325, 2282, 1048576 },  // Chuchu_Electric_Junior
+    { 2326362082u, 644, 102, 0, -2807, 669, -2873, 65608 },  // Moriblin_Senior
+    { 2328299118u, 388, 52, 13, 3370, 279, 3245, 4168 },  // Bokoblin_Senior
+    { 2328776473u, 5188, 77, 13, 1689, 275, 3099, 655400 },  // Wizzrobe_Electric
+    { 2329894876u, 260, 221, 7, -340, 125, 1576, 4104 },  // Bokoblin_Junior
+    { 2330103885u, 1412, 50, 3, -3244, 126, 2231, 135240 },  // Lizalfos_Senior
+    { 2331614943u, 1284, 266, 11, 2236, 148, -174, 135176 },  // Lizalfos_Junior
+    { 2332108134u, 2116, 276, 12, 3965, 493, 1452, 262184 },  // Lizalfos_Ice
+    { 2337498919u, 324, 242, 11, 2636, 317, -556, 4136 },  // Bokoblin_Middle
+    { 2342281826u, 260, 59, 7, -183, 125, 2194, 4104 },  // Bokoblin_Junior
+    { 2344143522u, 8768, 117, 10, 3446, 159, -3169, 1114144 },  // Octarock_Forest
+    { 2344769805u, 7184, 46, 9, 1387, 508, -3122, 918016 },  // Chuchu_Fire_Junior
+    { 2346821368u, 324, 274, 11, 1728, 118, -89, 4136 },  // Bokoblin_Middle
+    { 2347608143u, 1348, 241, 1, -3799, 340, -375, 135208 },  // Lizalfos_Middle
+    { 2349472725u, 292, 252, 6, -792, 193, 1834, 4104 },  // Bokoblin_Junior
+    { 2350777073u, 357, 144, 0, -3675, 356, -3831, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2355101449u, 7168, 14, 13, 4615, 126, 3552, 917504 },  // Chuchu_Fire_Junior
+    { 2357034192u, 4, 263, 8, -182, 176, 2972, 8 },  // Bokoblin_Junior
+    { 2358441937u, 388, 237, 2, -4397, 625, 709, 4168 },  // Bokoblin_Senior
+    { 2358552805u, 1317, 19, 1, -4375, 222, -1921, 135433 },  // Lizalfos_Guard_Junior
+    { 2360589281u, 8768, 141, 8, 720, 134, 3276, 1114144 },  // Octarock_Forest
+    { 2364792377u, 4, 166, 7, 2076, 122, 1795, 8 },  // Bokoblin_Junior
+    { 2365382684u, 293, 21, 3, -1674, 95, 2355, 4361 },  // Bokoblin_Guard_Junior
+    { 2370675230u, 8192, 279, 8, 783, 116, 2880, 1048576 },  // Chuchu_Electric_Junior
+    { 2371913686u, 388, 23, 3, -4644, 133, 3858, 4168 },  // Bokoblin_Senior
+    { 2372391847u, 10304, 222, 10, 3341, 325, -2755, 1310752 },  // Golem_Little
+    { 2372621697u, 324, 57, 12, 3230, 187, 2085, 4136 },  // Bokoblin_Middle
+    { 2372794855u, 1092, 123, 10, 4474, 104, -2057, 131112 },  // Lizalfos_Middle
+    { 2373123040u, 1909, 44, 9, 1677, 528, -2831, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 2373280731u, 3588, 121, 4, 726, 285, -2393, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 2377497172u, 8256, 66, 13, 1636, 251, 3736, 1048608 },  // Chuchu_Electric_Middle
+    { 2378625228u, 5768, 78, 0, -1313, 323, -3567, 720976 },  // Lynel_Senior
+    { 2380115926u, 1412, 269, 14, -1692, 256, -719, 135240 },  // Lizalfos_Senior
+    { 2382087900u, 68, 97, 13, 3697, 108, 3800, 40 },  // Bokoblin_Middle
+    { 2382722075u, 388, 37, 0, -2672, 346, -3351, 4168 },  // Bokoblin_Senior
+    { 2383034335u, 324, 124, 13, 2411, 329, 2764, 4136 },  // Bokoblin_Middle
+    { 2384048126u, 1412, 93, 10, 4355, 377, -625, 135240 },  // Lizalfos_Senior
+    { 2385266868u, 11874, 180, 5, -86, 155, -1071, 1507490 },  // Keese_AllDay
+    { 2386137374u, 388, 15, 5, -1114, 168, 1253, 4168 },  // Bokoblin_Senior
+    { 2386225924u, 1092, 7, 5, -1088, 142, 422, 131112 },  // Lizalfos_Middle
+    { 2387082804u, 324, 217, 11, 1048, 121, 289, 4136 },  // Bokoblin_Middle
+    { 2387815353u, 11328, 115, 2, -4108, 783, 772, 1441824 },  // Golem_Little_Ice
+    { 2388077252u, 10832, 46, 9, 1565, 507, -3199, 1376800 },  // Golem_Little_Fire
+    { 2389254047u, 900, 1, 10, 3059, 382, -1131, 69704 },  // Moriblin_Senior
+    { 2392764315u, 6656, 207, 7, 2012, 156, 2101, 851968 },  // Chuchu_Junior
+    { 2394988098u, 1348, 149, 1, -3123, 264, -1266, 135208 },  // Lizalfos_Middle
+    { 2395379080u, 9280, 150, 9, 2168, 334, -3642, 1179680 },  // Octarock_Stone
+    { 2395398727u, 5188, 279, 8, 878, 130, 2917, 655400 },  // Wizzrobe_Electric
+    { 2395704217u, 8320, 151, 14, -2667, 351, -934, 1048640 },  // Chuchu_Electric_Senior
+    { 2396315136u, 357, 61, 2, -3009, 668, 1580, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2397205366u, 7168, 46, 9, 1519, 504, -3343, 917504 },  // Chuchu_Fire_Junior
+    { 2397510757u, 11328, 101, 2, -4424, 620, 825, 1441824 },  // Golem_Little_Ice
+    { 2397773705u, 7184, 107, 9, 2223, 555, -3033, 918016 },  // Chuchu_Fire_Junior
+    { 2399499615u, 5188, 268, 13, 1341, 200, 3266, 655400 },  // Wizzrobe_Electric
+    { 2400408769u, 8192, 128, 0, -787, 340, -3529, 1048576 },  // Chuchu_Electric_Junior
+    { 2400525887u, 6720, 24, 14, -1391, 201, -352, 852000 },  // Chuchu_Middle
+    { 2403151732u, 11328, 101, 2, -4190, 599, 1160, 1441824 },  // Golem_Little_Ice
+    { 2404622425u, 324, 190, 4, 833, 220, -1522, 4136 },  // Bokoblin_Middle
+    { 2407415524u, 324, 58, 5, -922, 126, 836, 4136 },  // Bokoblin_Middle
+    { 2407561402u, 7168, 222, 10, 3374, 297, -2797, 917504 },  // Chuchu_Fire_Junior
+    { 2407650905u, 772, 261, 7, -452, 125, 1713, 69640 },  // Moriblin_Junior
+    { 2409215851u, 1317, 8, 8, 858, 125, 2502, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 2409231116u, 4, 139, 7, 2042, 123, 1930, 8 },  // Bokoblin_Junior
+    { 2411315904u, 772, 18, 11, 3226, 259, -73, 69640 },  // Moriblin_Junior
+    { 2412300446u, 836, 7, 5, -1071, 175, 564, 69672 },  // Moriblin_Middle
+    { 2412842669u, 293, 81, 6, -1225, 193, 1670, 4361 },  // Bokoblin_Guard_Junior
+    { 2416373648u, 1412, 256, 1, -3670, 356, -995, 135240 },  // Lizalfos_Senior
+    { 2416641607u, 1028, 66, 13, 1685, 107, 3926, 131080 },  // Lizalfos_Junior
+    { 2418124650u, 324, 263, 8, -387, 126, 3163, 4136 },  // Bokoblin_Middle
+    { 2421122118u, 388, 15, 5, -1190, 168, 1230, 4168 },  // Bokoblin_Senior
+    { 2423914139u, 1284, 263, 8, -0, 181, 2906, 135176 },  // Lizalfos_Junior
+    { 2424153178u, 1348, 118, 3, -2136, 168, 3233, 135208 },  // Lizalfos_Middle
+    { 2424261588u, 68, 48, 3, -2063, 208, 1987, 40 },  // Bokoblin_Middle
+    { 2425476777u, 7168, 22, 9, 2671, 331, -1840, 917504 },  // Chuchu_Fire_Junior
+    { 2428902845u, 7680, 276, 12, 4018, 502, 1433, 983040 },  // Chuchu_Ice_Junior
+    { 2429249575u, 4164, 277, 5, -1534, 143, 1530, 524328 },  // Wizzrobe_Fire
+    { 2429643116u, 388, 92, 2, -3594, 221, 2040, 4168 },  // Bokoblin_Senior
+    { 2434473801u, 8768, 229, 7, 541, 119, 1144, 1114144 },  // Octarock_Forest
+    { 2435395812u, 388, 21, 3, -1663, 90, 2380, 4168 },  // Bokoblin_Senior
+    { 2440227174u, 1876, 44, 9, 1993, 562, -2595, 201256 },  // Lizalfos_Fire
+    { 2441985259u, 11842, 95, 5, 692, 202, -818, 1507362 },  // Keese_AllDay
+    { 2443767822u, 7680, 61, 2, -3096, 666, 1537, 983040 },  // Chuchu_Ice_Junior
+    { 2449366576u, 324, 197, 7, 285, 115, 1664, 4136 },  // Bokoblin_Middle
+    { 2453503282u, 6656, 143, 8, 498, 130, 3116, 851968 },  // Chuchu_Junior
+    { 2455660787u, 101, 117, 10, 3369, 329, -3673, 297 },  // Bokoblin_Guard_Middle
+    { 2456694075u, 388, 19, 1, -4267, 262, -1904, 4168 },  // Bokoblin_Senior
+    { 2457284002u, 7712, 81, 6, -1254, 251, 2055, 983040 },  // Chuchu_Ice_Junior
+    { 2457491863u, 772, 277, 5, -1644, 139, 1471, 69640 },  // Moriblin_Junior
+    { 2458121559u, 260, 263, 8, -77, 180, 2901, 4104 },  // Bokoblin_Junior
+    { 2464594577u, 324, 248, 10, 4203, 296, -3027, 4136 },  // Bokoblin_Middle
+    { 2465828481u, 11328, 200, 0, -4331, 482, -3643, 1441824 },  // Golem_Little_Ice
+    { 2465964765u, 8768, 40, 14, -2197, 207, -770, 1114144 },  // Octarock_Forest
+    { 2466875362u, 1348, 273, 1, -3643, 233, -767, 135208 },  // Lizalfos_Middle
+    { 2468192473u, 324, 57, 12, 3161, 173, 2059, 4136 },  // Bokoblin_Middle
+    { 2472409077u, 22600, 205, 14, -1535, 215, -172, 786480 },  // Giant_Middle
+    { 2473301115u, 900, 121, 4, 699, 321, -2833, 69704 },  // Moriblin_Senior
+    { 2475693344u, 900, 122, 4, 613, 257, -3493, 69704 },  // Moriblin_Senior
+    { 2477061770u, 7744, 247, 0, -2300, 393, -1880, 983072 },  // Chuchu_Ice_Middle
+    { 2478361772u, 8768, 156, 5, -287, 128, 1379, 1114144 },  // Octarock_Forest
+    { 2478711707u, 357, 37, 0, -2616, 354, -3374, 4393 },  // Bokoblin_Guard_Middle_Ambush
+    { 2480879310u, 357, 101, 2, -4729, 618, 1359, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2483159598u, 1156, 110, 3, -4580, 142, 2636, 131144 },  // Lizalfos_Senior
+    { 2483526615u, 1348, 71, 1, -2959, 313, -1686, 135208 },  // Lizalfos_Middle
+    { 2484961700u, 11328, 202, 0, -4217, 296, -2710, 1441824 },  // Golem_Little_Ice
+    { 2488340106u, 1604, 110, 3, -4570, 142, 3107, 196648 },  // Lizalfos_Fire
+    { 2488503923u, 10816, 107, 9, 2123, 319, -3597, 1376288 },  // Golem_Little_Fire
+    { 2488560908u, 836, 82, 11, 4686, 260, -1408, 69672 },  // Moriblin_Middle
+    { 2489017935u, 10304, 245, 1, -3898, 206, -937, 1310752 },  // Golem_Little
+    { 2490393792u, 324, 57, 12, 3179, 174, 2048, 4136 },  // Bokoblin_Middle
+    { 2490523841u, 900, 39, 14, -1999, 262, -69, 69704 },  // Moriblin_Senior
+    { 2490774727u, 4228, 122, 4, 827, 334, -3056, 524360 },  // Wizzrobe_Fire_Senior
+    { 2493361451u, 1412, 222, 9, 3211, 410, -2855, 135240 },  // Lizalfos_Senior
+    { 2493410187u, 7680, 237, 2, -4498, 616, 695, 983040 },  // Chuchu_Ice_Junior
+    { 2494886894u, 388, 167, 12, 4104, 108, 2363, 4168 },  // Bokoblin_Senior
+    { 2495332117u, 10832, 107, 9, 2364, 525, -3137, 1376800 },  // Golem_Little_Fire
+    { 2504604148u, 1348, 149, 1, -3185, 322, -1069, 135208 },  // Lizalfos_Middle
+    { 2506784697u, 900, 9, 1, -4131, 326, -2015, 69704 },  // Moriblin_Senior
+    { 2510712385u, 388, 110, 3, -4613, 144, 3197, 4168 },  // Bokoblin_Senior
+    { 2512340514u, 9792, 61, 2, -3332, 612, 1119, 1245216 },  // Octarock_Snow
+    { 2515364563u, 1284, 234, 12, 2734, 195, 1152, 135176 },  // Lizalfos_Junior
+    { 2515490370u, 1092, 76, 3, -3501, 143, 2743, 131112 },  // Lizalfos_Middle
+    { 2519208480u, 293, 262, 7, 837, 123, 1719, 4361 },  // Bokoblin_Guard_Junior
+    { 2519986759u, 836, 5, 10, 4218, 336, -3165, 69672 },  // Moriblin_Middle
+    { 2522581781u, 293, 268, 13, 1342, 224, 3411, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2522624653u, 324, 124, 13, 2518, 289, 2950, 4136 },  // Bokoblin_Middle
+    { 2527950625u, 8768, 74, 14, -2423, 310, 694, 1114144 },  // Octarock_Forest
+    { 2534934817u, 324, 190, 4, 812, 196, -1443, 4136 },  // Bokoblin_Middle
+    { 2535815944u, 388, 93, 10, 4337, 398, -878, 4168 },  // Bokoblin_Senior
+    { 2536261619u, 7232, 22, 9, 2582, 362, -1834, 917536 },  // Chuchu_Fire_Middle
+    { 2536925146u, 324, 21, 3, -1610, 155, 2438, 4136 },  // Bokoblin_Middle
+    { 2536961314u, 4740, 195, 2, -3823, 248, 2136, 589896 },  // Wizzrobe_Ice_Senior
+    { 2537120311u, 1348, 93, 10, 4348, 398, -870, 135208 },  // Lizalfos_Middle
+    { 2538270883u, 7232, 46, 9, 1402, 476, -3402, 917536 },  // Chuchu_Fire_Middle
+    { 2539070540u, 7168, 22, 9, 2688, 342, -1866, 917504 },  // Chuchu_Fire_Junior
+    { 2539637916u, 9280, 107, 9, 2411, 479, -3452, 1179680 },  // Octarock_Stone
+    { 2540019497u, 388, 279, 8, 737, 125, 2764, 4168 },  // Bokoblin_Senior
+    { 2540756414u, 3844, 121, 4, 738, 284, -2295, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 2542178048u, 7744, 103, 0, -3857, 410, -3056, 983072 },  // Chuchu_Ice_Middle
+    { 2547910419u, 1876, 107, 9, 2294, 560, -3066, 201256 },  // Lizalfos_Fire
+    { 2551172536u, 1348, 50, 3, -3152, 121, 2134, 135208 },  // Lizalfos_Middle
+    { 2554891418u, 260, 195, 2, -3664, 161, 2382, 4104 },  // Bokoblin_Junior
+    { 2555782799u, 11842, 95, 5, 704, 198, -815, 1507362 },  // Keese_AllDay
+    { 2555988607u, 260, 166, 7, 2135, 119, 1950, 4104 },  // Bokoblin_Junior
+    { 2556820890u, 324, 57, 12, 3107, 159, 2044, 4136 },  // Bokoblin_Middle
+    { 2556908994u, 1348, 50, 3, -3235, 126, 2235, 135208 },  // Lizalfos_Middle
+    { 2560840429u, 900, 92, 2, -3576, 211, 2076, 69704 },  // Moriblin_Senior
+    { 2563642914u, 6656, 262, 7, 911, 141, 1931, 851968 },  // Chuchu_Junior
+    { 2563776095u, 900, 122, 4, 652, 360, -3255, 69704 },  // Moriblin_Senior
+    { 2565752333u, 293, 165, 7, 508, 123, 1254, 4361 },  // Bokoblin_Guard_Junior
+    { 2567697880u, 900, 103, 0, -3925, 425, -3165, 69704 },  // Moriblin_Senior
+    { 2570684564u, 68, 48, 3, -2068, 215, 1802, 40 },  // Bokoblin_Middle
+    { 2571443871u, 324, 125, 8, 610, 157, 2254, 4136 },  // Bokoblin_Middle
+    { 2572492167u, 293, 145, 13, 2107, 116, 3910, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2574081664u, 388, 76, 3, -3760, 138, 2620, 4168 },  // Bokoblin_Senior
+    { 2576475601u, 1284, 234, 12, 2655, 204, 1162, 135176 },  // Lizalfos_Junior
+    { 2576477679u, 900, 273, 1, -3640, 233, -773, 69704 },  // Moriblin_Senior
+    { 2577879478u, 68, 115, 2, -3598, 374, 542, 40 },  // Bokoblin_Middle
+    { 2579546439u, 7808, 127, 0, -1273, 507, -3127, 983104 },  // Chuchu_Ice_Senior
+    { 2582104290u, 1348, 129, 12, 3723, 424, 1361, 135208 },  // Lizalfos_Middle
+    { 2583242861u, 1412, 15, 5, -1199, 184, 1273, 135240 },  // Lizalfos_Senior
+    { 2583808247u, 1348, 72, 4, 1308, 221, -1226, 135208 },  // Lizalfos_Middle
+    { 2584566407u, 260, 57, 12, 3179, 182, 2112, 4104 },  // Bokoblin_Junior
+    { 2584776018u, 1412, 37, 0, -2273, 450, -3114, 135240 },  // Lizalfos_Senior
+    { 2586600814u, 2372, 144, 0, -3448, 498, -3561, 266280 },  // Lizalfos_Ice
+    { 2591487752u, 293, 261, 6, -544, 175, 1617, 4361 },  // Bokoblin_Guard_Junior
+    { 2592356580u, 260, 166, 7, 2208, 119, 1844, 4104 },  // Bokoblin_Junior
+    { 2595221715u, 3476, 163, 9, 1484, 443, -2109, 397896 },  // Moriblin_Senior_Volcano
+    { 2598930816u, 836, 259, 4, 880, 268, -1637, 69672 },  // Moriblin_Middle
+    { 2602909375u, 10304, 150, 9, 2397, 399, -3663, 1310752 },  // Golem_Little
+    { 2609443519u, 7680, 115, 2, -3658, 717, 883, 983040 },  // Chuchu_Ice_Junior
+    { 2611812732u, 11328, 37, 0, -2141, 492, -3088, 1441824 },  // Golem_Little_Ice
+    { 2613589295u, 8256, 258, 3, -2284, 430, 2332, 1048608 },  // Chuchu_Electric_Middle
+    { 2618908433u, 3588, 122, 4, 454, 280, -3053, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 2620139367u, 1348, 19, 1, -4390, 217, -1933, 135208 },  // Lizalfos_Middle
+    { 2621842624u, 324, 195, 3, -3626, 142, 2462, 4136 },  // Bokoblin_Middle
+    { 2622397745u, 1876, 80, 9, 1958, 541, -2460, 201256 },  // Lizalfos_Fire
+    { 2625164003u, 8768, 74, 14, -2437, 317, 793, 1114144 },  // Octarock_Forest
+    { 2627063540u, 9296, 83, 9, 1912, 411, -1635, 1180192 },  // Octarock_Stone
+    { 2633026988u, 324, 248, 10, 4195, 296, -3027, 4136 },  // Bokoblin_Middle
+    { 2634917013u, 8256, 258, 3, -2381, 421, 2333, 1048608 },  // Chuchu_Electric_Middle
+    { 2635016419u, 900, 126, 11, 4508, 157, 231, 69704 },  // Moriblin_Senior
+    { 2635473101u, 900, 109, 3, -4200, 140, 3072, 69704 },  // Moriblin_Senior
+    { 2635976784u, 357, 145, 13, 2143, 116, 3874, 4393 },  // Bokoblin_Guard_Middle
+    { 2635988187u, 11328, 200, 0, -4334, 479, -3639, 1441824 },  // Golem_Little_Ice
+    { 2636371732u, 11328, 61, 2, -3496, 684, 1012, 1441824 },  // Golem_Little_Ice
+    { 2644318640u, 11842, 54, 3, -3669, 444, 1376, 1507362 },  // Keese_AllDay
+    { 2645769793u, 1412, 50, 3, -3243, 126, 2236, 135240 },  // Lizalfos_Senior
+    { 2649015914u, 324, 268, 13, 1352, 221, 3424, 4136 },  // Bokoblin_Middle
+    { 2649969008u, 1412, 103, 0, -3860, 409, -3052, 135240 },  // Lizalfos_Senior
+    { 2650759514u, 132, 108, 4, -1938, 212, -1540, 72 },  // Bokoblin_Senior
+    { 2651574087u, 10304, 72, 9, 1433, 274, -1264, 1310752 },  // Golem_Little
+    { 2652312798u, 293, 166, 7, 2105, 126, 1830, 4361 },  // Bokoblin_Guard_Junior
+    { 2652454836u, 7296, 222, 10, 3492, 262, -2809, 917568 },  // Chuchu_Fire_Senior
+    { 2655219611u, 7168, 264, 9, 2072, 379, -1426, 917504 },  // Chuchu_Fire_Junior
+    { 2655449625u, 580, 2, 11, 3160, 527, -954, 65576 },  // Moriblin_Middle
+    { 2660121770u, 900, 122, 4, 662, 267, -3475, 69704 },  // Moriblin_Senior
+    { 2662829102u, 6656, 41, 4, 637, 278, -2269, 851968 },  // Chuchu_Junior
+    { 2669828246u, 292, 29, 6, -1044, 294, 2263, 4104 },  // Bokoblin_Junior
+    { 2670313005u, 6656, 47, 7, 871, 115, 849, 851968 },  // Chuchu_Junior
+    { 2671792437u, 1412, 101, 2, -4578, 623, 1120, 135240 },  // Lizalfos_Senior
+    { 2672569532u, 132, 28, 1, -3547, 252, -1501, 72 },  // Bokoblin_Senior
+    { 2674000475u, 8768, 82, 11, 4687, 286, -1353, 1114144 },  // Octarock_Forest
+    { 2676677439u, 293, 197, 7, 498, 121, 1609, 4361 },  // Bokoblin_Guard_Junior
+    { 2683160382u, 293, 145, 13, 1830, 142, 3516, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2683196654u, 10816, 107, 9, 2402, 491, -3410, 1376288 },  // Golem_Little_Fire
+    { 2683674769u, 10304, 46, 9, 1734, 431, -3403, 1310752 },  // Golem_Little
+    { 2684670267u, 1876, 44, 9, 1950, 534, -2732, 201256 },  // Lizalfos_Fire
+    { 2689492977u, 2372, 144, 0, -3449, 496, -3574, 266280 },  // Lizalfos_Ice
+    { 2691348393u, 324, 259, 4, 936, 261, -1632, 4136 },  // Bokoblin_Middle
+    { 2692889663u, 8256, 14, 13, 4464, 139, 3733, 1048608 },  // Chuchu_Electric_Middle
+    { 2699268884u, 1348, 119, 0, -2616, 442, -1935, 135208 },  // Lizalfos_Middle
+    { 2700762744u, 293, 153, 8, -344, 128, 3539, 4361 },  // Bokoblin_Guard_Junior
+    { 2701718099u, 1348, 86, 9, 2110, 101, -617, 135208 },  // Lizalfos_Middle
+    { 2703672331u, 7232, 46, 9, 1784, 551, -3200, 917536 },  // Chuchu_Fire_Middle
+    { 2703888940u, 1284, 209, 8, 754, 234, 3650, 135176 },  // Lizalfos_Junior
+    { 2705502562u, 357, 22, 9, 2645, 310, -1645, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2705553678u, 324, 12, 5, -865, 135, 982, 4136 },  // Bokoblin_Middle
+    { 2707960822u, 10304, 99, 14, -3329, 1, -304, 1310752 },  // Golem_Little
+    { 2713400006u, 388, 237, 2, -4430, 680, 718, 4168 },  // Bokoblin_Senior
+    { 2716167837u, 4, 14, 13, 4504, 106, 3547, 8 },  // Bokoblin_Junior
+    { 2717982106u, 12354, 22, 9, 2595, 309, -1825, 1572898 },  // Keese_Fire_AllDay
+    { 2720230453u, 3476, 43, 9, 1885, 498, -2007, 397896 },  // Moriblin_Senior_Volcano
+    { 2722771774u, 2372, 169, 0, -3229, 488, -2405, 266280 },  // Lizalfos_Ice
+    { 2723155190u, 3844, 121, 4, 691, 283, -2260, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 2723559686u, 357, 37, 0, -2574, 356, -3367, 4393 },  // Bokoblin_Guard_Middle_Ambush
+    { 2731514393u, 932, 181, 5, -453, 127, -1071, 69832 },  // Moriblin_Senior
+    { 2732482086u, 1876, 43, 9, 1851, 466, -1828, 201256 },  // Lizalfos_Fire
+    { 2734571994u, 10304, 267, 12, 3037, 112, 1778, 1310752 },  // Golem_Little
+    { 2735075261u, 324, 21, 3, -1672, 90, 2376, 4136 },  // Bokoblin_Middle
+    { 2740548315u, 357, 145, 13, 2042, 115, 3877, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2741112375u, 9792, 101, 2, -4465, 567, 1349, 1245216 },  // Octarock_Snow
+    { 2745120575u, 7712, 81, 6, -1257, 251, 2058, 983040 },  // Chuchu_Ice_Junior
+    { 2745769626u, 7168, 46, 9, 1226, 410, -3401, 917504 },  // Chuchu_Fire_Junior
+    { 2746629006u, 68, 34, 7, 1916, 115, 2297, 40 },  // Bokoblin_Middle
+    { 2747236110u, 10304, 95, 5, 978, 159, -847, 1310752 },  // Golem_Little
+    { 2748000492u, 8768, 117, 10, 3239, 170, -3067, 1114144 },  // Octarock_Forest
+    { 2748623453u, 357, 122, 4, 678, 326, -3219, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2750036023u, 260, 62, 7, 1492, 115, 1939, 4104 },  // Bokoblin_Junior
+    { 2753409494u, 11842, 122, 4, 241, 284, -2996, 1507362 },  // Keese_AllDay
+    { 2756246755u, 357, 22, 9, 2652, 300, -1616, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2757419362u, 7168, 219, 9, 1637, 408, -3441, 917504 },  // Chuchu_Fire_Junior
+    { 2761426384u, 1284, 209, 8, 803, 110, 3862, 135176 },  // Lizalfos_Junior
+    { 2762023785u, 1348, 149, 1, -3195, 322, -1078, 135208 },  // Lizalfos_Middle
+    { 2762580060u, 900, 144, 0, -3665, 335, -3798, 69704 },  // Moriblin_Senior
+    { 2772066651u, 10832, 46, 9, 1484, 506, -3235, 1376800 },  // Golem_Little_Fire
+    { 2773144249u, 7744, 231, 0, -1276, 468, -3401, 983072 },  // Chuchu_Ice_Middle
+    { 2773442511u, 1412, 122, 4, 675, 316, -2869, 135240 },  // Lizalfos_Senior
+    { 2773793559u, 11328, 202, 0, -4213, 297, -2715, 1441824 },  // Golem_Little_Ice
+    { 2775749929u, 6656, 221, 7, -395, 134, 1626, 851968 },  // Chuchu_Junior
+    { 2777108519u, 68, 86, 9, 2095, 101, -602, 40 },  // Bokoblin_Middle
+    { 2778288539u, 6720, 41, 4, 665, 280, -2260, 852000 },  // Chuchu_Middle
+    { 2779600229u, 10304, 236, 5, 689, 141, -1061, 1310752 },  // Golem_Little
+    { 2779839064u, 900, 15, 5, -1167, 200, 1312, 69704 },  // Moriblin_Senior
+    { 2779855843u, 293, 263, 8, -385, 151, 3154, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2780613885u, 2884, 21, 3, -1800, 220, 2795, 331816 },  // Lizalfos_Electric
+    { 2781029781u, 1028, 268, 13, 1366, 256, 3230, 131080 },  // Lizalfos_Junior
+    { 2781191756u, 7680, 119, 0, -2561, 403, -2195, 983040 },  // Chuchu_Ice_Junior
+    { 2782725661u, 388, 15, 5, -1190, 168, 1296, 4168 },  // Bokoblin_Senior
+    { 2786168298u, 11328, 169, 0, -3470, 336, -2391, 1441824 },  // Golem_Little_Ice
+    { 2787713853u, 260, 170, 7, -191, 135, 2212, 4104 },  // Bokoblin_Junior
+    { 2789316598u, 7744, 129, 12, 3699, 421, 1346, 983072 },  // Chuchu_Ice_Middle
+    { 2789606978u, 324, 57, 12, 3253, 187, 2061, 4136 },  // Bokoblin_Middle
+    { 2791887715u, 6656, 14, 13, 4518, 122, 3656, 851968 },  // Chuchu_Junior
+    { 2792966559u, 6656, 114, 4, -250, 248, -2209, 851968 },  // Chuchu_Junior
+    { 2793393605u, 1860, 117, 10, 3569, 136, -3224, 200744 },  // Lizalfos_Fire
+    { 2793433267u, 1876, 44, 9, 1565, 521, -2689, 201256 },  // Lizalfos_Fire
+    { 2793754688u, 1412, 15, 5, -1157, 184, 1313, 135240 },  // Lizalfos_Senior
+    { 2795258147u, 357, 39, 14, -2010, 267, -98, 4393 },  // Bokoblin_Guard_Middle
+    { 2798714672u, 6656, 167, 12, 3864, 245, 2117, 851968 },  // Chuchu_Junior
+    { 2802164270u, 388, 115, 2, -3620, 595, 951, 4168 },  // Bokoblin_Senior
+    { 2803853014u, 6656, 250, 11, 1082, 208, -336, 851968 },  // Chuchu_Junior
+    { 2804071037u, 1348, 93, 10, 4359, 378, -636, 135208 },  // Lizalfos_Middle
+    { 2807954694u, 900, 101, 2, -4301, 597, 1083, 69704 },  // Moriblin_Senior
+    { 2809275598u, 388, 244, 14, -2827, 350, -711, 4168 },  // Bokoblin_Senior
+    { 2810211599u, 10832, 46, 9, 1699, 540, -3240, 1376800 },  // Golem_Little_Fire
+    { 2810539746u, 388, 54, 2, -4014, 591, 1177, 4168 },  // Bokoblin_Senior
+    { 2815076109u, 8192, 128, 0, -778, 340, -3523, 1048576 },  // Chuchu_Electric_Junior
+    { 2816103143u, 388, 15, 5, -1190, 168, 1296, 4168 },  // Bokoblin_Senior
+    { 2816332893u, 6656, 259, 4, 760, 242, -1622, 851968 },  // Chuchu_Junior
+    { 2816801862u, 11874, 178, 5, -528, 127, -910, 1507490 },  // Keese_AllDay
+    { 2817263124u, 293, 42, 9, 1808, 200, -729, 4361 },  // Bokoblin_Guard_Junior
+    { 2817900430u, 293, 1, 10, 3044, 388, -1145, 4361 },  // Bokoblin_Guard_Junior
+    { 2819972064u, 293, 66, 13, 1709, 278, 3677, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2821676041u, 357, 155, 10, 3494, 211, -2249, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2822726708u, 10304, 250, 5, 1117, 140, -661, 1310752 },  // Golem_Little
+    { 2826006316u, 324, 58, 5, -926, 126, 828, 4136 },  // Bokoblin_Middle
+    { 2828151193u, 293, 14, 13, 4620, 166, 3745, 4361 },  // Bokoblin_Guard_Junior
+    { 2830622521u, 324, 48, 3, -2152, 234, 1736, 4136 },  // Bokoblin_Middle
+    { 2832028646u, 11842, 120, 10, 4672, 230, -3722, 1507362 },  // Keese_AllDay
+    { 2832391619u, 900, 257, 2, -3523, 456, 1780, 69704 },  // Moriblin_Senior
+    { 2832881705u, 6656, 261, 7, -409, 134, 1667, 851968 },  // Chuchu_Junior
+    { 2833845534u, 7168, 264, 9, 2269, 262, -1490, 917504 },  // Chuchu_Fire_Junior
+    { 2836043133u, 11842, 54, 3, -3674, 443, 1326, 1507362 },  // Keese_AllDay
+    { 2836361466u, 324, 2, 10, 3472, 334, -1175, 4136 },  // Bokoblin_Middle
+    { 2837608684u, 2884, 279, 8, 810, 138, 2736, 331816 },  // Lizalfos_Electric
+    { 2839584475u, 36, 81, 6, -1396, 317, 2002, 8 },  // Bokoblin_Junior
+    { 2839887834u, 1317, 266, 11, 1938, 119, -81, 135433 },  // Lizalfos_Guard_Junior
+    { 2840820856u, 324, 26, 13, 2800, 196, 3207, 4136 },  // Bokoblin_Middle
+    { 2840846277u, 836, 204, 12, 3017, 236, 1131, 69672 },  // Moriblin_Middle
+    { 2844653022u, 1860, 117, 10, 3562, 123, -3088, 200744 },  // Lizalfos_Fire
+    { 2847933787u, 36, 261, 6, -671, 172, 1808, 8 },  // Bokoblin_Junior
+    { 2850062014u, 2884, 8, 8, 924, 141, 2664, 331816 },  // Lizalfos_Electric
+    { 2850629881u, 357, 231, 0, -1246, 498, -3356, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2851155964u, 1381, 135, 3, -2588, 119, 3259, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 2852501761u, 11842, 120, 10, 4668, 229, -3728, 1507362 },  // Keese_AllDay
+    { 2853871544u, 22664, 28, 1, -3794, 246, -1557, 786512 },  // Giant_Senior
+    { 2855243552u, 357, 127, 0, -1348, 520, -3141, 4393 },  // Bokoblin_Guard_Middle
+    { 2856575650u, 644, 169, 0, -3350, 533, -2655, 65608 },  // Moriblin_Senior
+    { 2857728549u, 388, 52, 13, 3368, 279, 3237, 4168 },  // Bokoblin_Senior
+    { 2860575127u, 8768, 82, 11, 4727, 273, -1308, 1114144 },  // Octarock_Forest
+    { 2862705460u, 9280, 150, 9, 2175, 335, -3649, 1179680 },  // Octarock_Stone
+    { 2864080110u, 8192, 258, 3, -2492, 335, 2264, 1048576 },  // Chuchu_Electric_Junior
+    { 2865036194u, 1317, 75, 1, -4116, 206, -587, 135433 },  // Lizalfos_Guard_Junior
+    { 2865948947u, 324, 221, 7, -172, 113, 1677, 4136 },  // Bokoblin_Middle
+    { 2866811557u, 836, 58, 5, -1122, 156, 652, 69672 },  // Moriblin_Middle
+    { 2867408805u, 1092, 123, 10, 4394, 107, -1829, 131112 },  // Lizalfos_Middle
+    { 2872737235u, 1348, 149, 1, -3088, 259, -1319, 135208 },  // Lizalfos_Middle
+    { 2875749482u, 6656, 166, 7, 2178, 127, 2007, 851968 },  // Chuchu_Junior
+    { 2877674565u, 1909, 44, 9, 1683, 528, -2830, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 2878454987u, 836, 5, 10, 4327, 269, -3257, 69672 },  // Moriblin_Middle
+    { 2879010587u, 8320, 128, 0, -784, 340, -3528, 1048640 },  // Chuchu_Electric_Senior
+    { 2879641406u, 293, 166, 12, 2545, 122, 1827, 4361 },  // Bokoblin_Guard_Junior
+    { 2880917453u, 6656, 196, 5, 754, 146, -10, 851968 },  // Chuchu_Junior
+    { 2882988859u, 1348, 49, 10, 2824, 234, -1245, 135208 },  // Lizalfos_Middle
+    { 2884178422u, 644, 115, 2, -3974, 780, 962, 65608 },  // Moriblin_Senior
+    { 2885168107u, 68, 190, 4, 908, 216, -1507, 40 },  // Bokoblin_Middle
+    { 2885410923u, 10304, 107, 9, 2394, 472, -3495, 1310752 },  // Golem_Little
+    { 2887317037u, 580, 248, 10, 4295, 266, -2887, 65576 },  // Moriblin_Middle
+    { 2889069050u, 293, 170, 7, -165, 146, 2201, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2889283611u, 324, 195, 3, -3953, 159, 2447, 4136 },  // Bokoblin_Middle
+    { 2890126292u, 388, 145, 13, 1851, 142, 3513, 4168 },  // Bokoblin_Senior
+    { 2890187471u, 1381, 135, 3, -2631, 109, 3302, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 2892866111u, 7744, 102, 0, -3184, 643, -2704, 983072 },  // Chuchu_Ice_Middle
+    { 2892933474u, 293, 279, 8, 732, 122, 3086, 4361 },  // Bokoblin_Guard_Junior_Ambush
+    { 2893303322u, 324, 234, 12, 2469, 208, 986, 4136 },  // Bokoblin_Middle
+    { 2894370832u, 132, 110, 3, -4589, 140, 2604, 72 },  // Bokoblin_Senior
+    { 2894372591u, 7680, 129, 12, 3692, 420, 1346, 983040 },  // Chuchu_Ice_Junior
+    { 2895186566u, 388, 265, 10, 3295, 533, -1507, 4168 },  // Bokoblin_Senior
+    { 2895512918u, 1156, 99, 14, -3471, 3, -217, 131144 },  // Lizalfos_Senior
+    { 2899037577u, 11328, 115, 2, -3504, 683, 1020, 1441824 },  // Golem_Little_Ice
+    { 2901002269u, 900, 103, 0, -3371, 529, -2909, 69704 },  // Moriblin_Senior
+    { 2903725902u, 7680, 237, 2, -4501, 616, 698, 983040 },  // Chuchu_Ice_Junior
+    { 2904546599u, 260, 262, 7, 724, 115, 1764, 4104 },  // Bokoblin_Junior
+    { 2904887688u, 357, 155, 10, 3473, 222, -2267, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2908563266u, 11328, 63, 0, -2807, 581, -3266, 1441824 },  // Golem_Little_Ice
+    { 2909342905u, 1092, 135, 3, -2667, 97, 3265, 131112 },  // Lizalfos_Middle
+    { 2909479841u, 1092, 57, 12, 3339, 107, 2749, 131112 },  // Lizalfos_Middle
+    { 2909550894u, 388, 237, 2, -4429, 680, 711, 4168 },  // Bokoblin_Senior
+    { 2909895500u, 7744, 102, 0, -3008, 607, -2854, 983072 },  // Chuchu_Ice_Middle
+    { 2910364024u, 324, 235, 5, 644, 147, -576, 4136 },  // Bokoblin_Middle
+    { 2912318329u, 772, 267, 12, 2918, 120, 2033, 69640 },  // Moriblin_Junior
+    { 2915271898u, 293, 92, 2, -3586, 211, 2081, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2917425872u, 4, 165, 5, 230, 116, 1307, 8 },  // Bokoblin_Junior
+    { 2918382493u, 388, 23, 3, -4638, 133, 3865, 4168 },  // Bokoblin_Senior
+    { 2919267280u, 101, 259, 4, 875, 284, -1633, 297 },  // Bokoblin_Guard_Middle
+    { 2919299134u, 1412, 19, 1, -4396, 217, -1940, 135240 },  // Lizalfos_Senior
+    { 2919738379u, 68, 196, 5, 707, 115, -85, 40 },  // Bokoblin_Middle
+    { 2920932952u, 324, 262, 7, 732, 115, 1756, 4136 },  // Bokoblin_Middle
+    { 2921995136u, 388, 266, 11, 2225, 126, -5, 4168 },  // Bokoblin_Senior
+    { 2924866523u, 5252, 28, 1, -3751, 348, -1336, 655432 },  // Wizzrobe_Electric_Senior
+    { 2925833015u, 580, 5, 10, 4340, 291, -3062, 65576 },  // Moriblin_Middle
+    { 2927381138u, 10304, 66, 13, 1713, 215, 3765, 1310752 },  // Golem_Little
+    { 2931039824u, 7168, 46, 9, 1578, 447, -3375, 917504 },  // Chuchu_Fire_Junior
+    { 2931129991u, 1156, 61, 2, -3108, 546, 1331, 131144 },  // Lizalfos_Senior
+    { 2931830636u, 836, 5, 10, 4206, 333, -3116, 69672 },  // Moriblin_Middle
+    { 2932609917u, 4164, 33, 12, 2241, 131, 1470, 524328 },  // Wizzrobe_Fire
+    { 2932631985u, 388, 266, 11, 2261, 195, -29, 4168 },  // Bokoblin_Senior
+    { 2935044013u, 7296, 22, 9, 2575, 365, -1848, 917568 },  // Chuchu_Fire_Senior
+    { 2935212090u, 324, 266, 11, 2208, 178, -101, 4136 },  // Bokoblin_Middle
+    { 2935242096u, 1317, 251, 13, 3321, 108, 3894, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2944643932u, 12354, 22, 9, 2700, 359, -1892, 1572898 },  // Keese_Fire_AllDay
+    { 2947262756u, 68, 263, 8, -405, 141, 3150, 40 },  // Bokoblin_Middle
+    { 2947386777u, 1284, 143, 8, 197, 159, 3134, 135176 },  // Lizalfos_Junior
+    { 2948045872u, 6656, 221, 7, -397, 131, 1626, 851968 },  // Chuchu_Junior
+    { 2949696800u, 324, 124, 13, 2658, 257, 2671, 4136 },  // Bokoblin_Middle
+    { 2950944218u, 10304, 72, 9, 1421, 272, -1259, 1310752 },  // Golem_Little
+    { 2951352812u, 1284, 143, 8, 320, 157, 3195, 135176 },  // Lizalfos_Junior
+    { 2951558979u, 12866, 276, 12, 4064, 518, 1371, 1638434 },  // Keese_Ice_AllDay
+    { 2951738210u, 900, 103, 0, -3376, 529, -2899, 69704 },  // Moriblin_Senior
+    { 2953802786u, 11328, 237, 2, -4430, 614, 573, 1441824 },  // Golem_Little_Ice
+    { 2955487500u, 8256, 251, 13, 2544, 107, 3915, 1048608 },  // Chuchu_Electric_Middle
+    { 2957680657u, 11328, 168, 0, -4159, 511, -3591, 1441824 },  // Golem_Little_Ice
+    { 2959265428u, 7168, 14, 13, 4648, 111, 3627, 917504 },  // Chuchu_Fire_Junior
+    { 2960003865u, 10304, 57, 12, 3336, 107, 2760, 1310752 },  // Golem_Little
+    { 2963523003u, 4, 14, 13, 4470, 140, 3746, 8 },  // Bokoblin_Junior
+    { 2966343952u, 388, 163, 9, 1255, 441, -2281, 4168 },  // Bokoblin_Senior
+    { 2968358968u, 357, 169, 1, -3497, 300, -2069, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2968634266u, 900, 169, 0, -3227, 488, -2411, 69704 },  // Moriblin_Senior
+    { 2969757916u, 1412, 222, 10, 3432, 276, -2811, 135240 },  // Lizalfos_Senior
+    { 2972348245u, 293, 125, 7, 735, 223, 2205, 4361 },  // Bokoblin_Guard_Junior
+    { 2973151238u, 357, 235, 5, 669, 145, -562, 4393 },  // Bokoblin_Guard_Middle
+    { 2975158469u, 132, 61, 2, -2800, 601, 1425, 72 },  // Bokoblin_Senior
+    { 2976268698u, 1284, 263, 8, -13, 178, 2877, 135176 },  // Lizalfos_Junior
+    { 2980321199u, 1156, 61, 2, -3098, 546, 1331, 131144 },  // Lizalfos_Senior
+    { 2981731551u, 324, 262, 7, 996, 115, 1382, 4136 },  // Bokoblin_Middle
+    { 2983364793u, 8768, 82, 11, 4695, 274, -1265, 1114144 },  // Octarock_Forest
+    { 2983524121u, 6656, 34, 7, 1946, 156, 2359, 851968 },  // Chuchu_Junior
+    { 2987111013u, 772, 147, 5, -341, 130, 1473, 69640 },  // Moriblin_Junior
+    { 2987159037u, 8192, 208, 10, 4768, 195, -3663, 1048576 },  // Chuchu_Electric_Junior
+    { 2987219153u, 293, 253, 5, 431, 125, -731, 4361 },  // Bokoblin_Guard_Junior
+    { 2989416588u, 7232, 107, 9, 2324, 456, -3505, 917536 },  // Chuchu_Fire_Middle
+    { 2992868506u, 10304, 86, 9, 2134, 100, -625, 1310752 },  // Golem_Little
+    { 2993701675u, 1412, 15, 5, -1101, 184, 1258, 135240 },  // Lizalfos_Senior
+    { 2995429858u, 10304, 95, 5, 983, 173, -762, 1310752 },  // Golem_Little
+    { 3002990470u, 11842, 54, 3, -3654, 444, 1324, 1507362 },  // Keese_AllDay
+    { 3003292851u, 324, 196, 5, 705, 115, -67, 4136 },  // Bokoblin_Middle
+    { 3004121714u, 1412, 15, 5, -1157, 184, 1313, 135240 },  // Lizalfos_Senior
+    { 3006294729u, 3476, 80, 9, 2142, 634, -2288, 16896 },  // Moriblin_Senior_Volcano
+    { 3009049476u, 3844, 121, 4, 743, 286, -2272, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 3012855551u, 357, 61, 2, -2763, 631, 1417, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3014511817u, 293, 254, 14, -1206, 174, -232, 4361 },  // Bokoblin_Guard_Junior_Ambush
+    { 3016140340u, 292, 29, 6, -1019, 287, 2165, 4104 },  // Bokoblin_Junior
+    { 3019340409u, 2372, 144, 0, -3418, 505, -3548, 266280 },  // Lizalfos_Ice
+    { 3021462027u, 8768, 165, 7, 472, 127, 1358, 1114144 },  // Octarock_Forest
+    { 3021473868u, 9296, 83, 9, 1632, 385, -1631, 1180192 },  // Octarock_Stone
+    { 3021926191u, 7184, 46, 9, 1654, 510, -3201, 918016 },  // Chuchu_Fire_Junior
+    { 3022555288u, 900, 257, 2, -3654, 270, 1766, 69704 },  // Moriblin_Senior
+    { 3022572588u, 292, 29, 6, -920, 190, 2341, 4104 },  // Bokoblin_Junior
+    { 3022788869u, 8768, 40, 14, -2408, 208, -871, 1114144 },  // Octarock_Forest
+    { 3023415592u, 1348, 76, 3, -3537, 141, 2738, 135208 },  // Lizalfos_Middle
+    { 3024149420u, 7168, 20, 11, 2523, 213, -713, 917504 },  // Chuchu_Fire_Junior
+    { 3025312026u, 6656, 143, 8, 264, 127, 2974, 851968 },  // Chuchu_Junior
+    { 3026695031u, 836, 258, 3, -2384, 422, 2336, 69672 },  // Moriblin_Middle
+    { 3026910449u, 388, 107, 9, 2736, 345, -3317, 4168 },  // Bokoblin_Senior
+    { 3027493004u, 1317, 71, 1, -2985, 308, -1690, 135433 },  // Lizalfos_Guard_Junior
+    { 3028505639u, 7168, 72, 9, 1431, 306, -1344, 917504 },  // Chuchu_Fire_Junior
+    { 3030873147u, 836, 196, 11, 902, 140, -205, 69672 },  // Moriblin_Middle
+    { 3030989118u, 1156, 102, 0, -2627, 616, -2714, 131144 },  // Lizalfos_Senior
+    { 3031133983u, 1317, 126, 11, 3959, 149, 372, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3032189186u, 6720, 259, 4, 764, 242, -1617, 852000 },  // Chuchu_Middle
+    { 3033528943u, 260, 263, 8, 38, 142, 2788, 4104 },  // Bokoblin_Junior
+    { 3033752111u, 7232, 222, 10, 3489, 262, -2804, 917536 },  // Chuchu_Fire_Middle
+    { 3034567657u, 388, 268, 13, 1353, 221, 3434, 4168 },  // Bokoblin_Senior
+    { 3036444865u, 388, 219, 9, 1543, 202, -3691, 4168 },  // Bokoblin_Senior
+    { 3038834311u, 836, 5, 10, 4271, 282, -3292, 69672 },  // Moriblin_Middle
+    { 3043391100u, 772, 147, 5, -425, 127, 1477, 69640 },  // Moriblin_Junior
+    { 3044595384u, 11842, 122, 4, 247, 286, -3111, 1507362 },  // Keese_AllDay
+    { 3045332891u, 68, 251, 13, 2545, 106, 3923, 40 },  // Bokoblin_Middle
+    { 3046825356u, 68, 262, 7, 965, 143, 1651, 40 },  // Bokoblin_Middle
+    { 3047941854u, 9296, 83, 9, 1869, 403, -1662, 1180192 },  // Octarock_Stone
+    { 3048608782u, 388, 9, 1, -4011, 359, -1977, 4168 },  // Bokoblin_Senior
+    { 3049561233u, 388, 163, 9, 1248, 437, -2297, 4168 },  // Bokoblin_Senior
+    { 3050080220u, 388, 244, 14, -2820, 350, -706, 4168 },  // Bokoblin_Senior
+    { 3052558583u, 293, 262, 7, 957, 120, 1359, 4361 },  // Bokoblin_Guard_Junior
+    { 3053734007u, 8192, 279, 8, 734, 116, 2811, 1048576 },  // Chuchu_Electric_Junior
+    { 3054866454u, 11328, 119, 0, -2873, 498, -2314, 1441824 },  // Golem_Little_Ice
+    { 3056122396u, 260, 57, 12, 3139, 160, 2208, 4104 },  // Bokoblin_Junior
+    { 3056763948u, 292, 261, 6, -741, 172, 1718, 4104 },  // Bokoblin_Junior
+    { 3057996548u, 324, 274, 11, 1538, 116, -205, 4136 },  // Bokoblin_Middle
+    { 3059415303u, 260, 197, 5, 198, 115, 1517, 4104 },  // Bokoblin_Junior
+    { 3060085627u, 1028, 42, 11, 1657, 116, -289, 131080 },  // Lizalfos_Junior
+    { 3060103018u, 8320, 14, 13, 4471, 140, 3751, 1048640 },  // Chuchu_Electric_Senior
+    { 3064663879u, 11328, 61, 2, -2765, 663, 1300, 1441824 },  // Golem_Little_Ice
+    { 3064935288u, 932, 182, 5, -312, 256, -997, 69832 },  // Moriblin_Senior
+    { 3067611594u, 6656, 267, 12, 2541, 166, 2099, 851968 },  // Chuchu_Junior
+    { 3067709812u, 900, 103, 0, -3588, 372, -2711, 69704 },  // Moriblin_Senior
+    { 3069536450u, 7232, 264, 9, 2167, 333, -1491, 917536 },  // Chuchu_Fire_Middle
+    { 3069764763u, 10816, 72, 9, 1374, 422, -1575, 1376288 },  // Golem_Little_Fire
+    { 3071197125u, 836, 266, 11, 2179, 164, -77, 69672 },  // Moriblin_Middle
+    { 3072210854u, 11328, 68, 0, -2245, 420, -2363, 1441824 },  // Golem_Little_Ice
+    { 3073158663u, 7168, 120, 10, 4594, 195, -3742, 917504 },  // Chuchu_Fire_Junior
+    { 3073427959u, 324, 48, 3, -2058, 209, 1846, 4136 },  // Bokoblin_Middle
+    { 3074886066u, 9296, 44, 9, 1733, 537, -2591, 1180192 },  // Octarock_Stone
+    { 3077518420u, 324, 164, 13, 1195, 149, 3369, 4136 },  // Bokoblin_Middle
+    { 3078415160u, 1348, 66, 13, 1653, 108, 3934, 135208 },  // Lizalfos_Middle
+    { 3078865551u, 10304, 245, 1, -3871, 203, -1003, 1310752 },  // Golem_Little
+    { 3081540412u, 7184, 83, 9, 1831, 391, -1674, 918016 },  // Chuchu_Fire_Junior
+    { 3085514520u, 388, 19, 1, -4177, 311, -1896, 4168 },  // Bokoblin_Senior
+    { 3085780622u, 900, 19, 1, -4138, 327, -2013, 69704 },  // Moriblin_Senior
+    { 3087998295u, 8192, 258, 3, -2341, 378, 2229, 1048576 },  // Chuchu_Electric_Junior
+    { 3090775571u, 10304, 95, 5, 916, 185, -823, 1310752 },  // Golem_Little
+    { 3091504863u, 11842, 121, 4, 726, 290, -2315, 1507362 },  // Keese_AllDay
+    { 3091562255u, 644, 257, 2, -3779, 326, 1855, 65608 },  // Moriblin_Senior
+    { 3092879307u, 293, 125, 8, 594, 157, 2258, 4361 },  // Bokoblin_Guard_Junior
+    { 3097920899u, 7232, 86, 9, 2113, 101, -602, 917536 },  // Chuchu_Fire_Middle
+    { 3098201256u, 293, 277, 6, -1415, 196, 1614, 4361 },  // Bokoblin_Guard_Junior
+    { 3098858069u, 10304, 122, 4, 803, 307, -3320, 1310752 },  // Golem_Little
+    { 3101346922u, 1317, 79, 3, -4483, 174, 2134, 135433 },  // Lizalfos_Guard_Junior
+    { 3101886944u, 388, 195, 3, -3774, 138, 2517, 4168 },  // Bokoblin_Senior
+    { 3102555906u, 8192, 66, 13, 1602, 196, 3813, 1048576 },  // Chuchu_Electric_Junior
+    { 3103473499u, 68, 48, 3, -2185, 208, 1693, 40 },  // Bokoblin_Middle
+    { 3104076890u, 1348, 157, 3, -4175, 143, 3062, 135208 },  // Lizalfos_Middle
+    { 3104814373u, 4, 267, 7, 2480, 207, 2253, 8 },  // Bokoblin_Junior
+    { 3104933987u, 8256, 95, 5, 678, 178, -757, 1048608 },  // Chuchu_Electric_Middle
+    { 3107142942u, 8320, 159, 3, -3041, 128, 2450, 1048640 },  // Chuchu_Electric_Senior
+    { 3108471465u, 4164, 258, 3, -2191, 368, 2502, 524328 },  // Wizzrobe_Fire
+    { 3112754297u, 324, 266, 11, 2202, 178, -101, 4136 },  // Bokoblin_Middle
+    { 3113262814u, 324, 48, 3, -2128, 195, 1736, 4136 },  // Bokoblin_Middle
+    { 3116628325u, 8256, 126, 10, 4227, 381, -156, 1048608 },  // Chuchu_Electric_Middle
+    { 3119612568u, 8192, 95, 5, 900, 163, -913, 1048576 },  // Chuchu_Electric_Junior
+    { 3119994280u, 388, 210, 4, -1804, 212, -1640, 4168 },  // Bokoblin_Senior
+    { 3121696895u, 260, 87, 8, 501, 122, 2934, 4104 },  // Bokoblin_Junior
+    { 3125194961u, 7184, 46, 9, 1645, 507, -3194, 918016 },  // Chuchu_Fire_Junior
+    { 3131272015u, 324, 136, 7, 31, 117, 1600, 4136 },  // Bokoblin_Middle
+    { 3135122384u, 836, 167, 12, 4110, 108, 2374, 69672 },  // Moriblin_Middle
+    { 3135846060u, 293, 42, 9, 1807, 200, -763, 4361 },  // Bokoblin_Guard_Junior
+    { 3136750335u, 900, 169, 1, -3485, 289, -2095, 69704 },  // Moriblin_Senior
+    { 3137938984u, 580, 258, 3, -2334, 378, 2225, 65576 },  // Moriblin_Middle
+    { 3140350338u, 7680, 276, 12, 4067, 518, 1319, 983040 },  // Chuchu_Ice_Junior
+    { 3141600609u, 6656, 267, 12, 2643, 198, 2022, 851968 },  // Chuchu_Junior
+    { 3143066682u, 6656, 72, 4, 1211, 136, -1065, 851968 },  // Chuchu_Junior
+    { 3143477402u, 11328, 102, 0, -2962, 524, -2700, 1441824 },  // Golem_Little_Ice
+    { 3145949422u, 132, 107, 9, 2682, 345, -3291, 72 },  // Bokoblin_Senior
+    { 3146996011u, 293, 52, 13, 3344, 286, 3252, 4361 },  // Bokoblin_Guard_Junior
+    { 3147193193u, 324, 26, 13, 2610, 189, 3317, 4136 },  // Bokoblin_Middle
+    { 3149150361u, 324, 155, 10, 3307, 230, -2091, 4136 },  // Bokoblin_Middle
+    { 3149348100u, 1444, 183, 5, -210, 116, -1183, 135368 },  // Lizalfos_Senior
+    { 3156053062u, 260, 262, 7, 916, 133, 1652, 4104 },  // Bokoblin_Junior
+    { 3156464048u, 7168, 46, 9, 1795, 553, -3184, 917504 },  // Chuchu_Fire_Junior
+    { 3165176848u, 6656, 47, 7, 865, 115, 847, 851968 },  // Chuchu_Junior
+    { 3165552876u, 1348, 195, 3, -3931, 157, 2319, 135208 },  // Lizalfos_Middle
+    { 3166591788u, 1348, 19, 1, -4388, 217, -1937, 135208 },  // Lizalfos_Middle
+    { 3167588283u, 324, 167, 12, 4099, 109, 2340, 4136 },  // Bokoblin_Middle
+    { 3172135515u, 1412, 68, 0, -2196, 367, -2683, 135240 },  // Lizalfos_Senior
+    { 3172713636u, 4, 166, 7, 2071, 122, 1794, 8 },  // Bokoblin_Junior
+    { 3177717108u, 388, 263, 8, -43, 196, 2909, 4168 },  // Bokoblin_Senior
+    { 3182919079u, 1381, 61, 2, -3076, 550, 1363, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 3182993846u, 7680, 115, 2, -3667, 721, 782, 983040 },  // Chuchu_Ice_Junior
+    { 3183521796u, 7168, 22, 9, 2586, 514, -1974, 917504 },  // Chuchu_Fire_Junior
+    { 3183645002u, 7248, 264, 9, 2017, 424, -1622, 918048 },  // Chuchu_Fire_Middle
+    { 3184173562u, 11328, 202, 0, -4220, 296, -2716, 1441824 },  // Golem_Little_Ice
+    { 3184271367u, 1348, 119, 0, -2620, 442, -1929, 135208 },  // Lizalfos_Middle
+    { 3184279717u, 2372, 276, 12, 4039, 519, 1301, 266280 },  // Lizalfos_Ice
+    { 3185518054u, 3476, 163, 9, 1465, 449, -2124, 397896 },  // Moriblin_Senior_Volcano
+    { 3185801020u, 357, 115, 2, -3634, 600, 973, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3187723205u, 1317, 50, 3, -3253, 134, 2254, 135433 },  // Lizalfos_Guard_Junior
+    { 3187994529u, 356, 81, 6, -1457, 258, 1800, 4136 },  // Bokoblin_Middle
+    { 3188922109u, 11842, 183, 5, -231, 141, -1207, 1507362 },  // Keese_AllDay
+    { 3189152414u, 357, 107, 9, 2707, 350, -3327, 4393 },  // Bokoblin_Guard_Middle
+    { 3191634263u, 293, 261, 6, -617, 178, 1750, 4361 },  // Bokoblin_Guard_Junior
+    { 3193708632u, 836, 254, 14, -1195, 169, -225, 69672 },  // Moriblin_Middle
+    { 3197180867u, 324, 26, 13, 2802, 183, 3197, 4136 },  // Bokoblin_Middle
+    { 3198384073u, 7296, 72, 9, 1423, 350, -1428, 917568 },  // Chuchu_Fire_Senior
+    { 3198445206u, 4, 156, 5, -115, 127, 1167, 8 },  // Bokoblin_Junior
+    { 3199347402u, 68, 115, 2, -3591, 391, 578, 40 },  // Bokoblin_Middle
+    { 3201407717u, 357, 122, 4, 607, 318, -3225, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3202372938u, 132, 127, 0, -1285, 508, -3127, 72 },  // Bokoblin_Senior
+    { 3202685024u, 6656, 116, 11, 2746, 444, -591, 851968 },  // Chuchu_Junior
+    { 3204252834u, 6656, 24, 14, -1390, 200, -362, 851968 },  // Chuchu_Junior
+    { 3205023768u, 10304, 222, 10, 3319, 336, -2760, 1310752 },  // Golem_Little
+    { 3205650003u, 4228, 95, 5, 656, 195, -871, 524360 },  // Wizzrobe_Fire_Senior
+    { 3206498576u, 7168, 264, 9, 2201, 303, -1458, 917504 },  // Chuchu_Fire_Junior
+    { 3207791634u, 8256, 110, 3, -4597, 140, 2609, 1048608 },  // Chuchu_Electric_Middle
+    { 3208430749u, 357, 61, 2, -2996, 666, 1566, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3211522825u, 900, 103, 0, -3527, 422, -3112, 69704 },  // Moriblin_Senior
+    { 3214552070u, 8768, 14, 13, 4557, 120, 3589, 1114144 },  // Octarock_Forest
+    { 3215812142u, 1412, 101, 2, -4541, 620, 956, 135240 },  // Lizalfos_Senior
+    { 3218272665u, 1348, 7, 5, -1089, 142, 442, 135208 },  // Lizalfos_Middle
+    { 3220077514u, 1412, 68, 0, -2670, 484, -2397, 135240 },  // Lizalfos_Senior
+    { 3220706609u, 10304, 146, 5, 928, 135, -1007, 1310752 },  // Golem_Little
+    { 3222031674u, 6656, 34, 7, 1953, 155, 2422, 851968 },  // Chuchu_Junior
+    { 3222266602u, 10304, 222, 10, 3597, 226, -2773, 1310752 },  // Golem_Little
+    { 3223711880u, 1348, 149, 1, -3111, 263, -1259, 135208 },  // Lizalfos_Middle
+    { 3224520546u, 5188, 51, 11, 1246, 119, 424, 655400 },  // Wizzrobe_Electric
+    { 3227528786u, 836, 153, 8, -345, 126, 3579, 69672 },  // Moriblin_Middle
+    { 3228573467u, 388, 15, 5, -1190, 168, 1230, 4168 },  // Bokoblin_Senior
+    { 3229014488u, 388, 115, 2, -3872, 599, 1178, 4168 },  // Bokoblin_Senior
+    { 3231164214u, 324, 239, 5, -1457, 142, 1047, 4136 },  // Bokoblin_Middle
+    { 3233752671u, 1348, 119, 0, -2607, 443, -1930, 135208 },  // Lizalfos_Middle
+    { 3234954435u, 68, 274, 11, 1531, 116, -193, 40 },  // Bokoblin_Middle
+    { 3235067464u, 388, 265, 10, 3286, 523, -1513, 4168 },  // Bokoblin_Senior
+    { 3241082241u, 388, 9, 1, -4007, 359, -1974, 4168 },  // Bokoblin_Senior
+    { 3243978151u, 7680, 102, 0, -3042, 523, -2582, 983040 },  // Chuchu_Ice_Junior
+    { 3244517268u, 1412, 169, 0, -3241, 486, -2408, 135240 },  // Lizalfos_Senior
+    { 3244772377u, 1412, 103, 0, -3927, 426, -3160, 135240 },  // Lizalfos_Senior
+    { 3246781715u, 8768, 228, 1, -3327, 225, -1626, 1114144 },  // Octarock_Forest
+    { 3246787644u, 357, 37, 0, -2632, 353, -3346, 4393 },  // Bokoblin_Guard_Middle
+    { 3247345675u, 8256, 120, 10, 4577, 195, -3742, 1048608 },  // Chuchu_Electric_Middle
+    { 3247444114u, 68, 42, 11, 1429, 116, -512, 40 },  // Bokoblin_Middle
+    { 3249635121u, 836, 94, 14, -2916, 194, 191, 69672 },  // Moriblin_Middle
+    { 3252069761u, 11328, 37, 0, -2256, 441, -2995, 1441824 },  // Golem_Little_Ice
+    { 3252648862u, 1092, 35, 11, 3147, 117, 474, 131112 },  // Lizalfos_Middle
+    { 3254972650u, 324, 259, 4, 991, 258, -1555, 4136 },  // Bokoblin_Middle
+    { 3260354791u, 7232, 46, 9, 1805, 551, -3200, 917536 },  // Chuchu_Fire_Middle
+    { 3260698209u, 388, 163, 9, 1261, 441, -2282, 4168 },  // Bokoblin_Senior
+    { 3262296100u, 388, 257, 2, -3742, 365, 1747, 4168 },  // Bokoblin_Senior
+    { 3262598113u, 388, 15, 5, -1190, 168, 1230, 4168 },  // Bokoblin_Senior
+    { 3264782136u, 7680, 129, 12, 3677, 341, 1524, 983040 },  // Chuchu_Ice_Junior
+    { 3266657819u, 11328, 200, 0, -4162, 508, -3577, 1441824 },  // Golem_Little_Ice
+    { 3271616741u, 11328, 237, 2, -4260, 776, 702, 1441824 },  // Golem_Little_Ice
+    { 3272527560u, 22600, 164, 8, 1031, 127, 3496, 786480 },  // Giant_Middle
+    { 3272619301u, 1876, 46, 9, 1631, 517, -3267, 201256 },  // Lizalfos_Fire
+    { 3273553730u, 8768, 117, 10, 3429, 156, -3118, 1114144 },  // Octarock_Forest
+    { 3277044986u, 36, 29, 6, -898, 179, 2211, 8 },  // Bokoblin_Junior
+    { 3278579885u, 1860, 83, 9, 1446, 445, -1586, 200744 },  // Lizalfos_Fire
+    { 3279171758u, 388, 75, 14, -3911, 158, -88, 4168 },  // Bokoblin_Senior
+    { 3281607627u, 10304, 150, 9, 2369, 407, -3616, 1310752 },  // Golem_Little
+    { 3282483655u, 132, 256, 1, -3624, 290, -876, 72 },  // Bokoblin_Senior
+    { 3282859513u, 1860, 150, 9, 2479, 433, -3609, 200744 },  // Lizalfos_Fire
+    { 3282979594u, 68, 190, 4, 871, 223, -1519, 40 },  // Bokoblin_Middle
+    { 3283925396u, 6720, 259, 4, 769, 242, -1622, 852000 },  // Chuchu_Middle
+    { 3287583050u, 10832, 46, 9, 1395, 508, -3174, 1376800 },  // Golem_Little_Fire
+    { 3289459527u, 9280, 107, 9, 2271, 443, -3530, 1179680 },  // Octarock_Stone
+    { 3289608824u, 7232, 72, 9, 1418, 352, -1430, 917536 },  // Chuchu_Fire_Middle
+    { 3290052260u, 900, 256, 1, -3722, 302, -1026, 69704 },  // Moriblin_Senior
+    { 3290220542u, 836, 145, 13, 2074, 129, 3906, 69672 },  // Moriblin_Middle
+    { 3292302033u, 6656, 41, 4, 650, 280, -2270, 851968 },  // Chuchu_Junior
+    { 3293431961u, 10304, 99, 14, -3334, 1, -287, 1310752 },  // Golem_Little
+    { 3297329962u, 132, 219, 9, 1538, 202, -3694, 72 },  // Bokoblin_Senior
+    { 3304266295u, 1284, 271, 8, 672, 231, 3656, 135176 },  // Lizalfos_Junior
+    { 3305262389u, 10304, 95, 5, 901, 152, -943, 1310752 },  // Golem_Little
+    { 3306852344u, 36, 81, 6, -1150, 256, 1768, 8 },  // Bokoblin_Junior
+    { 3306861342u, 7168, 22, 9, 2580, 362, -1840, 917504 },  // Chuchu_Fire_Junior
+    { 3308112546u, 1348, 149, 1, -3096, 261, -1296, 135208 },  // Lizalfos_Middle
+    { 3308149486u, 324, 48, 3, -2162, 209, 1686, 4136 },  // Bokoblin_Middle
+    { 3308363365u, 1317, 109, 3, -4203, 145, 3110, 135433 },  // Lizalfos_Guard_Junior
+    { 3309756620u, 10832, 46, 9, 1559, 506, -3206, 1376800 },  // Golem_Little_Fire
+    { 3312939965u, 900, 15, 5, -1100, 200, 1268, 69704 },  // Moriblin_Senior
+    { 3314068401u, 900, 72, 9, 1428, 355, -1449, 69704 },  // Moriblin_Senior
+    { 3317401079u, 1348, 149, 1, -3123, 259, -1337, 135208 },  // Lizalfos_Middle
+    { 3317875819u, 7168, 219, 4, 1363, 294, -3579, 917504 },  // Chuchu_Fire_Junior
+    { 3318585397u, 8768, 232, 8, 865, 137, 3299, 1114144 },  // Octarock_Forest
+    { 3319858707u, 1412, 128, 0, -742, 340, -3497, 135240 },  // Lizalfos_Senior
+    { 3320139539u, 324, 258, 3, -2430, 407, 2193, 4136 },  // Bokoblin_Middle
+    { 3321417595u, 324, 5, 10, 4186, 304, -3294, 4136 },  // Bokoblin_Middle
+    { 3323495565u, 1444, 183, 5, -269, 130, -1160, 135368 },  // Lizalfos_Senior
+    { 3327219888u, 68, 267, 12, 2792, 207, 2222, 40 },  // Bokoblin_Middle
+    { 3328551138u, 1092, 135, 3, -2817, 119, 3148, 131112 },  // Lizalfos_Middle
+    { 3332397869u, 324, 75, 14, -3920, 158, -86, 4136 },  // Bokoblin_Middle
+    { 3332615673u, 11328, 115, 2, -4155, 784, 779, 1441824 },  // Golem_Little_Ice
+    { 3335291854u, 1156, 126, 11, 4326, 159, 614, 131144 },  // Lizalfos_Senior
+    { 3339079106u, 1348, 195, 3, -3584, 127, 2557, 135208 },  // Lizalfos_Middle
+    { 3339539781u, 260, 197, 5, 189, 115, 1513, 4104 },  // Bokoblin_Junior
+    { 3341417913u, 10304, 250, 5, 1062, 141, -801, 1310752 },  // Golem_Little
+    { 3343835479u, 292, 29, 6, -1044, 294, 2259, 4104 },  // Bokoblin_Junior
+    { 3345203441u, 324, 21, 3, -1969, 107, 2261, 4136 },  // Bokoblin_Middle
+    { 3350178609u, 7248, 43, 9, 2007, 558, -2170, 918048 },  // Chuchu_Fire_Middle
+    { 3350792717u, 388, 61, 2, -3077, 668, 1613, 4168 },  // Bokoblin_Senior
+    { 3352466265u, 11328, 152, 0, -2984, 650, -3022, 1441824 },  // Golem_Little_Ice
+    { 3352554498u, 8192, 214, 11, 3602, 543, -880, 1048576 },  // Chuchu_Electric_Junior
+    { 3354227555u, 6784, 151, 14, -2740, 373, -878, 852032 },  // Chuchu_Senior
+    { 3355868115u, 7168, 264, 9, 2219, 286, -1431, 917504 },  // Chuchu_Fire_Junior
+    { 3355909133u, 900, 115, 2, -3606, 596, 1107, 69704 },  // Moriblin_Senior
+    { 3357701502u, 10816, 46, 9, 1697, 536, -3258, 1376288 },  // Golem_Little_Fire
+    { 3358832952u, 8768, 228, 1, -3285, 225, -1661, 1114144 },  // Octarock_Forest
+    { 3362826554u, 2116, 68, 0, -2663, 484, -2394, 262184 },  // Lizalfos_Ice
+    { 3365443372u, 7680, 101, 2, -4566, 619, 735, 983040 },  // Chuchu_Ice_Junior
+    { 3368910095u, 260, 136, 7, 38, 117, 1620, 4104 },  // Bokoblin_Junior
+    { 3371712234u, 5768, 122, 4, 247, 173, -3668, 720976 },  // Lynel_Senior
+    { 3374818351u, 836, 248, 10, 4119, 327, -3116, 69672 },  // Moriblin_Middle
+    { 3375401710u, 8192, 21, 3, -1606, 115, 2484, 1048576 },  // Chuchu_Electric_Junior
+    { 3376105921u, 293, 261, 6, -616, 178, 1745, 4361 },  // Bokoblin_Guard_Junior
+    { 3378269623u, 7168, 222, 9, 3233, 406, -2864, 917504 },  // Chuchu_Fire_Junior
+    { 3382489104u, 36, 261, 6, -677, 172, 1811, 8 },  // Bokoblin_Junior
+    { 3385217840u, 1412, 15, 5, -1199, 184, 1273, 135240 },  // Lizalfos_Senior
+    { 3386613796u, 9280, 46, 9, 1692, 534, -3255, 1179680 },  // Octarock_Stone
+    { 3386845549u, 1028, 36, 7, 1311, 115, 1895, 131080 },  // Lizalfos_Junior
+    { 3390216452u, 11842, 41, 4, 621, 278, -2249, 1507362 },  // Keese_AllDay
+    { 3391176708u, 5640, 55, 14, -2874, 304, -282, 720912 },  // Lynel_Junior
+    { 3391240734u, 8256, 161, 3, -2597, 280, 2270, 1048608 },  // Chuchu_Electric_Middle
+    { 3393529715u, 11328, 168, 0, -4148, 508, -3582, 1441824 },  // Golem_Little_Ice
+    { 3396778219u, 5704, 100, 10, 3859, 245, -3226, 720944 },  // Lynel_Middle
+    { 3397168651u, 10304, 150, 9, 2371, 406, -3616, 1310752 },  // Golem_Little
+    { 3397251617u, 8768, 117, 10, 3427, 164, -3051, 1114144 },  // Octarock_Forest
+    { 3399222830u, 293, 81, 6, -1446, 260, 1797, 4361 },  // Bokoblin_Guard_Junior
+    { 3402187811u, 6656, 34, 7, 1956, 152, 2421, 851968 },  // Chuchu_Junior
+    { 3407230243u, 1028, 42, 11, 1662, 116, -295, 131080 },  // Lizalfos_Junior
+    { 3407855905u, 7168, 22, 9, 2562, 507, -1935, 917504 },  // Chuchu_Fire_Junior
+    { 3408432116u, 4676, 49, 9, 2728, 235, -881, 589864 },  // Wizzrobe_Ice
+    { 3408942335u, 357, 263, 8, 26, 186, 2900, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3410381997u, 22664, 150, 9, 2917, 344, -3561, 786512 },  // Giant_Senior
+    { 3411566654u, 1284, 232, 13, 1144, 120, 3185, 135176 },  // Lizalfos_Junior
+    { 3418425290u, 1412, 15, 5, -1199, 184, 1273, 135240 },  // Lizalfos_Senior
+    { 3418834490u, 11842, 54, 3, -3654, 443, 1323, 1507362 },  // Keese_AllDay
+    { 3419296513u, 2884, 8, 8, 928, 141, 2649, 331816 },  // Lizalfos_Electric
+    { 3420059437u, 7712, 81, 6, -1196, 250, 1856, 983040 },  // Chuchu_Ice_Junior
+    { 3422416346u, 1284, 0, 7, 500, 115, 2088, 135176 },  // Lizalfos_Junior
+    { 3422943264u, 7680, 129, 12, 3697, 378, 1458, 983040 },  // Chuchu_Ice_Junior
+    { 3424594270u, 1092, 263, 8, -49, 203, 2988, 131112 },  // Lizalfos_Middle
+    { 3424903399u, 10304, 236, 5, 818, 125, -1069, 1310752 },  // Golem_Little
+    { 3425951968u, 10304, 72, 9, 1419, 276, -1266, 1310752 },  // Golem_Little
+    { 3427816620u, 6656, 146, 4, 1148, 138, -1042, 851968 },  // Chuchu_Junior
+    { 3428411661u, 68, 125, 7, 745, 221, 2216, 40 },  // Bokoblin_Middle
+    { 3428426765u, 2372, 61, 2, -3272, 467, 1430, 266280 },  // Lizalfos_Ice
+    { 3433747135u, 10304, 236, 5, 687, 141, -1062, 1310752 },  // Golem_Little
+    { 3434324650u, 324, 267, 12, 2796, 145, 1911, 4136 },  // Bokoblin_Middle
+    { 3436641902u, 292, 56, 6, -960, 189, 1560, 4104 },  // Bokoblin_Junior
+    { 3438608270u, 1284, 143, 8, 364, 173, 3220, 135176 },  // Lizalfos_Junior
+    { 3440829723u, 8256, 214, 11, 3608, 543, -877, 1048608 },  // Chuchu_Electric_Middle
+    { 3441661312u, 1348, 118, 3, -1850, 232, 3189, 135208 },  // Lizalfos_Middle
+    { 3446211624u, 900, 256, 1, -3532, 320, -989, 69704 },  // Moriblin_Senior
+    { 3448300281u, 324, 263, 8, -143, 181, 2992, 4136 },  // Bokoblin_Middle
+    { 3449248938u, 68, 267, 7, 2475, 207, 2249, 40 },  // Bokoblin_Middle
+    { 3449367158u, 1412, 16, 9, 2612, 255, -1313, 135240 },  // Lizalfos_Senior
+    { 3449816076u, 260, 166, 12, 2631, 208, 1786, 4104 },  // Bokoblin_Junior
+    { 3452986497u, 4740, 215, 3, -1555, 428, 3741, 589896 },  // Wizzrobe_Ice_Senior
+    { 3459126991u, 10304, 46, 4, 1161, 390, -3399, 1310752 },  // Golem_Little
+    { 3460346431u, 4164, 258, 3, -2162, 334, 2141, 524328 },  // Wizzrobe_Fire
+    { 3461458546u, 10304, 66, 13, 1738, 216, 3771, 1310752 },  // Golem_Little
+    { 3466703978u, 836, 30, 3, -2764, 271, 2429, 69672 },  // Moriblin_Middle
+    { 3471356955u, 1909, 46, 9, 1680, 532, -2866, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 3472447239u, 1412, 103, 0, -3523, 422, -3119, 135240 },  // Lizalfos_Senior
+    { 3474716851u, 11328, 115, 2, -3510, 684, 1002, 1441824 },  // Golem_Little_Ice
+    { 3475003021u, 293, 145, 13, 1865, 142, 3495, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3482369321u, 1348, 66, 13, 1634, 251, 3743, 135208 },  // Lizalfos_Middle
+    { 3489610376u, 2372, 61, 2, -3133, 476, 1414, 266280 },  // Lizalfos_Ice
+    { 3490329192u, 8768, 121, 4, 738, 285, -2379, 1114144 },  // Octarock_Forest
+    { 3492998907u, 7680, 61, 2, -3025, 680, 1503, 983040 },  // Chuchu_Ice_Junior
+    { 3495042527u, 5188, 95, 5, 892, 156, -941, 655400 },  // Wizzrobe_Electric
+    { 3495043470u, 1412, 237, 2, -4494, 614, 705, 135240 },  // Lizalfos_Senior
+    { 3498190668u, 13378, 121, 4, 732, 286, -2384, 1703970 },  // Keese_Electric_AllDay
+    { 3498944866u, 7184, 43, 9, 1891, 478, -1959, 918016 },  // Chuchu_Fire_Junior
+    { 3499141879u, 293, 153, 8, -321, 128, 3567, 4361 },  // Bokoblin_Guard_Junior
+    { 3499468098u, 1876, 163, 9, 1509, 430, -2126, 201256 },  // Lizalfos_Fire
+    { 3504006347u, 6656, 259, 4, 765, 242, -1626, 851968 },  // Chuchu_Junior
+    { 3504260577u, 1444, 180, 5, -161, 185, -1029, 135368 },  // Lizalfos_Senior
+    { 3505780117u, 580, 254, 14, -1200, 116, -172, 65576 },  // Moriblin_Middle
+    { 3515533418u, 5800, 173, 5, -157, 247, -888, 721104 },  // Lynel_Senior
+    { 3516966747u, 5188, 232, 8, 1158, 137, 3130, 655400 },  // Wizzrobe_Electric
+    { 3517682454u, 388, 115, 2, -3609, 596, 1114, 4168 },  // Bokoblin_Senior
+    { 3518622941u, 2116, 61, 2, -3228, 641, 1542, 262184 },  // Lizalfos_Ice
+    { 3522391437u, 2372, 101, 2, -4749, 613, 1362, 266280 },  // Lizalfos_Ice
+    { 3522501949u, 836, 258, 3, -2283, 430, 2336, 69672 },  // Moriblin_Middle
+    { 3524139480u, 9296, 46, 9, 1688, 534, -3246, 1180192 },  // Octarock_Stone
+    { 3524727021u, 388, 42, 9, 1808, 209, -754, 4168 },  // Bokoblin_Senior
+    { 3530599535u, 10304, 95, 5, 688, 146, -1022, 1310752 },  // Golem_Little
+    { 3530959412u, 10816, 22, 9, 2594, 505, -2000, 1376288 },  // Golem_Little_Fire
+    { 3531396311u, 357, 115, 2, -3596, 607, 1099, 4393 },  // Bokoblin_Guard_Middle
+    { 3535260366u, 900, 15, 5, -1200, 200, 1241, 69704 },  // Moriblin_Senior
+    { 3535639669u, 260, 62, 7, 1496, 115, 1949, 4104 },  // Bokoblin_Junior
+    { 3538639251u, 324, 274, 11, 1530, 116, -205, 4136 },  // Bokoblin_Middle
+    { 3543306585u, 1412, 118, 3, -1993, 215, 3190, 135240 },  // Lizalfos_Senior
+    { 3544363341u, 8768, 232, 8, 778, 132, 3229, 1114144 },  // Octarock_Forest
+    { 3545253920u, 1317, 170, 8, -67, 148, 2511, 135433 },  // Lizalfos_Guard_Junior
+    { 3545918782u, 8768, 259, 4, 1017, 232, -1502, 1114144 },  // Octarock_Forest
+    { 3551478024u, 2884, 161, 3, -2524, 276, 2091, 331816 },  // Lizalfos_Electric
+    { 3552615182u, 8256, 151, 14, -2664, 350, -930, 1048608 },  // Chuchu_Electric_Middle
+    { 3554029075u, 900, 22, 9, 2674, 310, -1641, 69704 },  // Moriblin_Senior
+    { 3556098992u, 7712, 81, 6, -1332, 251, 2010, 983040 },  // Chuchu_Ice_Junior
+    { 3557656033u, 388, 115, 2, -3630, 595, 950, 4168 },  // Bokoblin_Senior
+    { 3559235234u, 388, 75, 14, -3910, 158, -83, 4168 },  // Bokoblin_Senior
+    { 3560976514u, 293, 279, 8, 761, 123, 3071, 4361 },  // Bokoblin_Guard_Junior_Ambush
+    { 3562327878u, 8256, 258, 3, -2490, 339, 2361, 1048608 },  // Chuchu_Electric_Middle
+    { 3566895504u, 260, 12, 5, -873, 122, 975, 4104 },  // Bokoblin_Junior
+    { 3568184844u, 7168, 46, 9, 1366, 462, -3403, 917504 },  // Chuchu_Fire_Junior
+    { 3572226454u, 22600, 204, 12, 2991, 251, 788, 786480 },  // Giant_Middle
+    { 3574854239u, 10304, 195, 2, -3809, 245, 2145, 1310752 },  // Golem_Little
+    { 3576222113u, 10816, 72, 9, 1379, 424, -1580, 1376288 },  // Golem_Little_Fire
+    { 3583519194u, 388, 163, 9, 1251, 428, -2284, 4168 },  // Bokoblin_Senior
+    { 3584374624u, 4, 166, 12, 2531, 117, 1825, 8 },  // Bokoblin_Junior
+    { 3585099001u, 11328, 37, 0, -2359, 496, -3301, 1441824 },  // Golem_Little_Ice
+    { 3586499884u, 11328, 119, 0, -2867, 494, -2296, 1441824 },  // Golem_Little_Ice
+    { 3587290090u, 1412, 128, 0, -752, 340, -3548, 135240 },  // Lizalfos_Senior
+    { 3589430247u, 9280, 107, 9, 2184, 459, -3460, 1179680 },  // Octarock_Stone
+    { 3589838160u, 10816, 107, 9, 2407, 489, -3414, 1376288 },  // Golem_Little_Fire
+    { 3590131943u, 68, 190, 4, 776, 205, -1390, 40 },  // Bokoblin_Middle
+    { 3590591370u, 10832, 46, 9, 1704, 507, -3125, 1376800 },  // Golem_Little_Fire
+    { 3592700427u, 1317, 96, 8, -79, 108, 3875, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3593116712u, 1284, 51, 11, 1512, 115, 480, 135176 },  // Lizalfos_Junior
+    { 3595431153u, 8768, 82, 11, 4682, 261, -1212, 1114144 },  // Octarock_Forest
+    { 3595838113u, 324, 251, 13, 2551, 106, 3919, 4136 },  // Bokoblin_Middle
+    { 3595905537u, 1348, 50, 3, -3096, 123, 2061, 135208 },  // Lizalfos_Middle
+    { 3597997631u, 1348, 93, 10, 4361, 378, -626, 135208 },  // Lizalfos_Middle
+    { 3598215551u, 11328, 119, 0, -2790, 418, -2038, 1441824 },  // Golem_Little_Ice
+    { 3602422705u, 7744, 71, 0, -2636, 390, -1764, 983072 },  // Chuchu_Ice_Middle
+    { 3603889691u, 7248, 46, 9, 1385, 508, -3121, 918048 },  // Chuchu_Fire_Middle
+    { 3604142769u, 7744, 169, 0, -3233, 486, -2392, 983072 },  // Chuchu_Ice_Middle
+    { 3608369281u, 7184, 46, 9, 1661, 507, -3182, 918016 },  // Chuchu_Fire_Junior
+    { 3612011113u, 836, 47, 5, 594, 175, 590, 69672 },  // Moriblin_Middle
+    { 3614008268u, 356, 59, 6, -625, 171, 1921, 4136 },  // Bokoblin_Middle
+    { 3616407325u, 388, 160, 3, -4616, 130, 3532, 4168 },  // Bokoblin_Senior
+    { 3617481495u, 7744, 67, 0, -4078, 93, -2518, 983072 },  // Chuchu_Ice_Middle
+    { 3620236718u, 1284, 234, 12, 2674, 195, 1131, 135176 },  // Lizalfos_Junior
+    { 3622599157u, 1348, 129, 12, 3673, 402, 1386, 135208 },  // Lizalfos_Middle
+    { 3623813729u, 3844, 111, 4, 192, 280, -1838, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 3624763946u, 324, 42, 9, 1800, 205, -738, 4136 },  // Bokoblin_Middle
+    { 3625653268u, 1092, 76, 3, -3872, 147, 2552, 131112 },  // Lizalfos_Middle
+    { 3625742751u, 132, 110, 3, -4592, 140, 2612, 72 },  // Bokoblin_Senior
+    { 3627901807u, 22600, 40, 14, -2370, 262, -420, 786480 },  // Giant_Middle
+    { 3630432231u, 324, 48, 3, -2114, 209, 1708, 4136 },  // Bokoblin_Middle
+    { 3631292818u, 900, 103, 0, -3381, 529, -2901, 69704 },  // Moriblin_Senior
+    { 3631703548u, 11328, 246, 0, -1499, 382, -3142, 1441824 },  // Golem_Little_Ice
+    { 3633159584u, 11328, 102, 0, -2960, 523, -2693, 1441824 },  // Golem_Little_Ice
+    { 3633293139u, 132, 256, 1, -3512, 305, -1070, 72 },  // Bokoblin_Senior
+    { 3633727247u, 932, 181, 5, -447, 127, -1091, 69832 },  // Moriblin_Senior
+    { 3634153783u, 11842, 121, 4, 726, 291, -2314, 1507362 },  // Keese_AllDay
+    { 3635457190u, 6656, 221, 5, -164, 136, 1546, 851968 },  // Chuchu_Junior
+    { 3635838494u, 10304, 99, 14, -3329, 1, -298, 1310752 },  // Golem_Little
+    { 3637193649u, 22600, 111, 4, -481, 279, -2040, 786480 },  // Giant_Middle
+    { 3638033846u, 324, 124, 13, 2529, 257, 2578, 4136 },  // Bokoblin_Middle
+    { 3640111180u, 12354, 22, 9, 2670, 336, -1827, 1572898 },  // Keese_Fire_AllDay
+    { 3640931780u, 8256, 128, 0, -781, 340, -3528, 1048608 },  // Chuchu_Electric_Middle
+    { 3641231808u, 260, 201, 7, 2020, 136, 1674, 4104 },  // Bokoblin_Junior
+    { 3649395942u, 2884, 279, 8, 823, 138, 2730, 331816 },  // Lizalfos_Electric
+    { 3649516712u, 260, 262, 7, 736, 115, 1758, 4104 },  // Bokoblin_Junior
+    { 3650235623u, 4740, 169, 0, -3454, 521, -2638, 589896 },  // Wizzrobe_Ice_Senior
+    { 3652398790u, 7168, 46, 9, 1581, 440, -3388, 917504 },  // Chuchu_Fire_Junior
+    { 3652737448u, 1317, 143, 8, 312, 180, 3244, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3654331576u, 1909, 46, 9, 1590, 540, -2818, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 3661345066u, 357, 254, 14, -1234, 141, -548, 4393 },  // Bokoblin_Guard_Middle_Ambush
+    { 3664044714u, 260, 136, 7, 33, 117, 1598, 4104 },  // Bokoblin_Junior
+    { 3665891287u, 260, 262, 7, 729, 115, 1767, 4104 },  // Bokoblin_Junior
+    { 3666582301u, 1317, 247, 0, -2346, 399, -1928, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3666777562u, 644, 152, 0, -3150, 519, -2985, 65608 },  // Moriblin_Senior
+    { 3666830740u, 2372, 61, 2, -3246, 644, 1578, 266280 },  // Lizalfos_Ice
+    { 3666953199u, 324, 267, 12, 2882, 119, 2093, 4136 },  // Bokoblin_Middle
+    { 3667133752u, 2372, 61, 2, -3258, 466, 1427, 266280 },  // Lizalfos_Ice
+    { 3667788602u, 293, 59, 7, -172, 130, 2184, 4361 },  // Bokoblin_Guard_Junior
+    { 3671763985u, 324, 48, 3, -2058, 209, 1860, 4136 },  // Bokoblin_Middle
+    { 3672330822u, 4, 197, 7, 498, 115, 1581, 8 },  // Bokoblin_Junior
+    { 3673541387u, 388, 160, 3, -4867, 145, 3554, 4168 },  // Bokoblin_Senior
+    { 3674929488u, 1348, 79, 3, -4455, 163, 2173, 135208 },  // Lizalfos_Middle
+    { 3675325068u, 6688, 261, 6, -741, 186, 1760, 851968 },  // Chuchu_Junior
+    { 3677093415u, 293, 221, 7, -343, 130, 1604, 4361 },  // Bokoblin_Guard_Junior
+    { 3677746478u, 10304, 256, 1, -3571, 318, -938, 1310752 },  // Golem_Little
+    { 3680814462u, 8192, 128, 0, -777, 340, -3527, 1048576 },  // Chuchu_Electric_Junior
+    { 3681194665u, 7744, 102, 0, -3198, 642, -2663, 983072 },  // Chuchu_Ice_Middle
+    { 3681740071u, 7168, 17, 9, 2363, 236, -1406, 917504 },  // Chuchu_Fire_Junior
+    { 3682015981u, 1412, 103, 0, -3376, 530, -2911, 135240 },  // Lizalfos_Senior
+    { 3683950194u, 8768, 156, 5, -149, 130, 1230, 1114144 },  // Octarock_Forest
+    { 3687310089u, 388, 26, 13, 2799, 196, 3201, 4168 },  // Bokoblin_Senior
+    { 3689359989u, 388, 145, 13, 2106, 132, 3914, 4168 },  // Bokoblin_Senior
+    { 3691083335u, 1348, 126, 11, 3961, 143, 422, 135208 },  // Lizalfos_Middle
+    { 3691101881u, 388, 15, 5, -1114, 168, 1253, 4168 },  // Bokoblin_Senior
+    { 3692367822u, 836, 7, 5, -1090, 170, 532, 69672 },  // Moriblin_Middle
+    { 3692540850u, 772, 136, 7, -40, 118, 1579, 69640 },  // Moriblin_Junior
+    { 3695008700u, 388, 37, 0, -2679, 346, -3356, 4168 },  // Bokoblin_Senior
+    { 3695400129u, 1412, 101, 2, -4582, 622, 1107, 135240 },  // Lizalfos_Senior
+    { 3697862807u, 900, 103, 0, -3584, 368, -2734, 69704 },  // Moriblin_Senior
+    { 3698279676u, 6656, 34, 7, 2024, 130, 2227, 851968 },  // Chuchu_Junior
+    { 3699217064u, 7680, 71, 0, -2645, 389, -1764, 983040 },  // Chuchu_Ice_Junior
+    { 3699668018u, 644, 115, 2, -3999, 617, 1161, 65608 },  // Moriblin_Senior
+    { 3705527175u, 836, 2, 11, 3300, 514, -1049, 69672 },  // Moriblin_Middle
+    { 3706280648u, 22600, 126, 11, 4442, 161, 351, 786480 },  // Giant_Middle
+    { 3706515879u, 7680, 61, 2, -3030, 666, 1574, 983040 },  // Chuchu_Ice_Junior
+    { 3708092627u, 11328, 101, 2, -4179, 598, 1169, 1441824 },  // Golem_Little_Ice
+    { 3710287904u, 6656, 166, 12, 2405, 126, 1810, 851968 },  // Chuchu_Junior
+    { 3710726552u, 6656, 24, 14, -1399, 199, -365, 851968 },  // Chuchu_Junior
+    { 3710791781u, 11328, 200, 0, -4336, 480, -3644, 1441824 },  // Golem_Little_Ice
+    { 3712100937u, 10304, 122, 4, 871, 314, -3268, 1310752 },  // Golem_Little
+    { 3713097319u, 36, 252, 6, -949, 238, 1950, 8 },  // Bokoblin_Junior
+    { 3716675756u, 580, 115, 2, -3515, 327, 493, 65576 },  // Moriblin_Middle
+    { 3716939128u, 1412, 103, 0, -3315, 474, -2871, 135240 },  // Lizalfos_Senior
+    { 3717403928u, 11328, 63, 0, -2816, 583, -3266, 1441824 },  // Golem_Little_Ice
+    { 3720159568u, 11874, 177, 5, -88, 144, -930, 1507490 },  // Keese_AllDay
+    { 3721461503u, 1317, 50, 3, -3216, 132, 2239, 135433 },  // Lizalfos_Guard_Junior
+    { 3721951060u, 36, 81, 6, -1396, 317, 1995, 8 },  // Bokoblin_Junior
+    { 3723093382u, 10304, 219, 9, 1563, 379, -3481, 1310752 },  // Golem_Little
+    { 3724314614u, 260, 267, 12, 2907, 121, 2055, 4104 },  // Bokoblin_Junior
+    { 3724995139u, 388, 15, 5, -1114, 168, 1253, 4168 },  // Bokoblin_Senior
+    { 3725167410u, 68, 82, 11, 4688, 306, -851, 40 },  // Bokoblin_Middle
+    { 3728668138u, 388, 39, 14, -2027, 262, -70, 4168 },  // Bokoblin_Senior
+    { 3728812696u, 10832, 43, 9, 2169, 554, -2045, 1376800 },  // Golem_Little_Fire
+    { 3728917372u, 11328, 129, 12, 3684, 378, 1435, 1441824 },  // Golem_Little_Ice
+    { 3731715510u, 4676, 61, 2, -3077, 591, 1227, 589864 },  // Wizzrobe_Ice
+    { 3735463296u, 8192, 66, 13, 1607, 197, 3785, 1048576 },  // Chuchu_Electric_Junior
+    { 3736032419u, 9280, 46, 9, 1850, 434, -3354, 1179680 },  // Octarock_Stone
+    { 3738021512u, 324, 26, 13, 2816, 192, 3195, 4136 },  // Bokoblin_Middle
+    { 3740849117u, 4, 156, 5, -116, 127, 1176, 8 },  // Bokoblin_Junior
+    { 3741497810u, 22664, 242, 11, 2485, 152, -134, 786512 },  // Giant_Senior
+    { 3741519184u, 68, 266, 11, 2180, 116, -17, 40 },  // Bokoblin_Middle
+    { 3742695727u, 11842, 95, 5, 704, 202, -815, 1507362 },  // Keese_AllDay
+    { 3743194910u, 293, 15, 6, -1211, 195, 1609, 4361 },  // Bokoblin_Guard_Junior
+    { 3744086851u, 1348, 110, 3, -4565, 140, 2624, 135208 },  // Lizalfos_Middle
+    { 3744176720u, 22600, 65, 5, 421, 161, 330, 786480 },  // Giant_Middle
+    { 3746799062u, 900, 61, 2, -3421, 639, 1153, 69704 },  // Moriblin_Senior
+    { 3747626617u, 4, 166, 12, 2531, 117, 1819, 8 },  // Bokoblin_Junior
+    { 3748391410u, 6656, 151, 14, -2691, 349, -982, 851968 },  // Chuchu_Junior
+    { 3749341763u, 11328, 37, 0, -2168, 430, -3082, 1441824 },  // Golem_Little_Ice
+    { 3749908010u, 293, 158, 3, -1657, 114, 2183, 4361 },  // Bokoblin_Guard_Junior
+    { 3752446980u, 260, 166, 7, 2318, 212, 2216, 4104 },  // Bokoblin_Junior
+    { 3752955641u, 357, 155, 10, 3473, 221, -2257, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3753182745u, 9296, 46, 9, 1376, 514, -3216, 1180192 },  // Octarock_Stone
+    { 3755408198u, 1412, 195, 2, -3838, 244, 2167, 135240 },  // Lizalfos_Senior
+    { 3756287049u, 11328, 152, 0, -2992, 647, -3014, 1441824 },  // Golem_Little_Ice
+    { 3761999810u, 12866, 61, 2, -2695, 652, 1524, 1638434 },  // Keese_Ice_AllDay
+    { 3764029509u, 7232, 264, 9, 2109, 386, -1500, 917536 },  // Chuchu_Fire_Middle
+    { 3764255989u, 293, 274, 11, 1530, 115, -218, 4361 },  // Bokoblin_Guard_Junior
+    { 3765836139u, 1284, 209, 8, 766, 235, 3630, 135176 },  // Lizalfos_Junior
+    { 3768812202u, 10304, 57, 12, 3345, 107, 2745, 1310752 },  // Golem_Little
+    { 3772466855u, 10304, 267, 12, 3034, 113, 1790, 1310752 },  // Golem_Little
+    { 3773466958u, 900, 39, 14, -1999, 262, -76, 69704 },  // Moriblin_Senior
+    { 3774417706u, 1156, 152, 0, -2852, 704, -3097, 131144 },  // Lizalfos_Senior
+    { 3776627622u, 644, 256, 1, -3550, 328, -1040, 65608 },  // Moriblin_Senior
+    { 3777908197u, 10304, 256, 1, -3547, 297, -903, 1310752 },  // Golem_Little
+    { 3781270006u, 68, 64, 7, 1341, 303, 1543, 40 },  // Bokoblin_Middle
+    { 3781976522u, 8192, 151, 14, -2656, 300, -1063, 1048576 },  // Chuchu_Electric_Junior
+    { 3782413847u, 1348, 149, 1, -3116, 259, -1332, 135208 },  // Lizalfos_Middle
+    { 3785551271u, 1444, 179, 5, -357, 172, -850, 135368 },  // Lizalfos_Senior
+    { 3788100745u, 5768, 78, 0, -2028, 348, -3629, 720976 },  // Lynel_Senior
+    { 3790684507u, 8768, 95, 5, 754, 154, -971, 1114144 },  // Octarock_Forest
+    { 3791877420u, 1092, 72, 4, 1161, 173, -1266, 131112 },  // Lizalfos_Middle
+    { 3793218808u, 324, 257, 2, -3743, 366, 1743, 4136 },  // Bokoblin_Middle
+    { 3793606957u, 7712, 81, 6, -1328, 250, 2010, 983040 },  // Chuchu_Ice_Junior
+    { 3796932537u, 7184, 264, 9, 2029, 427, -1632, 918016 },  // Chuchu_Fire_Junior
+    { 3797936297u, 8768, 95, 5, 778, 153, -1018, 1114144 },  // Octarock_Forest
+    { 3799235236u, 900, 241, 1, -3610, 366, -446, 69704 },  // Moriblin_Senior
+    { 3799907517u, 644, 150, 9, 2438, 378, -3790, 65608 },  // Moriblin_Senior
+    { 3801856830u, 900, 169, 1, -3469, 293, -2078, 69704 },  // Moriblin_Senior
+    { 3803775886u, 4228, 155, 10, 3047, 443, -2300, 524360 },  // Wizzrobe_Fire_Senior
+    { 3805799870u, 772, 267, 12, 2983, 117, 2120, 69640 },  // Moriblin_Junior
+    { 3805933890u, 7248, 43, 9, 1847, 578, -2144, 918048 },  // Chuchu_Fire_Middle
+    { 3809811002u, 1284, 13, 11, 1563, 116, 92, 135176 },  // Lizalfos_Junior
+    { 3810198838u, 260, 166, 7, 2197, 117, 2123, 4104 },  // Bokoblin_Junior
+    { 3811207618u, 11842, 268, 13, 1349, 195, 3288, 1507362 },  // Keese_AllDay
+    { 3811803402u, 1412, 35, 11, 3309, 128, 504, 135240 },  // Lizalfos_Senior
+    { 3815335376u, 7168, 264, 9, 2233, 276, -1439, 917504 },  // Chuchu_Fire_Junior
+    { 3815853720u, 324, 1, 10, 3077, 382, -1129, 4136 },  // Bokoblin_Middle
+    { 3818473767u, 1348, 71, 1, -2950, 313, -1683, 135208 },  // Lizalfos_Middle
+    { 3819015096u, 132, 93, 10, 4353, 398, -882, 72 },  // Bokoblin_Senior
+    { 3821715452u, 388, 82, 11, 4698, 260, -1407, 4168 },  // Bokoblin_Senior
+    { 3823719232u, 324, 266, 11, 2042, 116, -15, 4136 },  // Bokoblin_Middle
+    { 3825158129u, 1444, 182, 5, -328, 151, -1001, 135368 },  // Lizalfos_Senior
+    { 3826366479u, 293, 252, 6, -652, 175, 1911, 4361 },  // Bokoblin_Guard_Junior
+    { 3826946127u, 324, 57, 12, 3213, 178, 2062, 4136 },  // Bokoblin_Middle
+    { 3828203441u, 11328, 119, 0, -2859, 496, -2304, 1441824 },  // Golem_Little_Ice
+    { 3831630707u, 10832, 107, 9, 2362, 529, -3131, 1376800 },  // Golem_Little_Fire
+    { 3831867213u, 22600, 35, 11, 3526, 251, 365, 786480 },  // Giant_Middle
+    { 3832764573u, 324, 48, 3, -2082, 226, 1763, 4136 },  // Bokoblin_Middle
+    { 3833114478u, 836, 5, 10, 4357, 286, -3037, 69672 },  // Moriblin_Middle
+    { 3834847456u, 11328, 61, 2, -2779, 666, 1289, 1441824 },  // Golem_Little_Ice
+    { 3835821821u, 324, 124, 13, 2366, 319, 2799, 4136 },  // Bokoblin_Middle
+    { 3835920240u, 4676, 72, 4, 1380, 243, -1198, 589864 },  // Wizzrobe_Ice
+    { 3837724254u, 10304, 46, 9, 1846, 433, -3351, 1310752 },  // Golem_Little
+    { 3838103112u, 8768, 117, 10, 3222, 179, -3044, 1114144 },  // Octarock_Forest
+    { 3839327210u, 1284, 199, 5, -1340, 120, 227, 135176 },  // Lizalfos_Junior
+    { 3839704391u, 11328, 37, 0, -2227, 442, -3102, 1441824 },  // Golem_Little_Ice
+    { 3844280836u, 1284, 266, 11, 2064, 126, -53, 135176 },  // Lizalfos_Junior
+    { 3850375434u, 12866, 61, 2, -2686, 650, 1530, 1638434 },  // Keese_Ice_AllDay
+    { 3850683841u, 260, 263, 8, -13, 162, 2841, 4104 },  // Bokoblin_Junior
+    { 3851826705u, 10304, 219, 9, 1581, 382, -3473, 1310752 },  // Golem_Little
+    { 3857498106u, 836, 190, 4, 712, 241, -1557, 69672 },  // Moriblin_Middle
+    { 3857616401u, 11842, 95, 5, 696, 202, -815, 1507362 },  // Keese_AllDay
+    { 3859936523u, 7168, 150, 9, 2116, 317, -3609, 917504 },  // Chuchu_Fire_Junior
+    { 3861156397u, 388, 86, 9, 2101, 101, -605, 4168 },  // Bokoblin_Senior
+    { 3861158814u, 2372, 115, 2, -3693, 595, 1142, 266280 },  // Lizalfos_Ice
+    { 3861499453u, 10304, 90, 5, -982, 115, -569, 1310752 },  // Golem_Little
+    { 3864588119u, 1412, 68, 0, -2218, 366, -2662, 135240 },  // Lizalfos_Senior
+    { 3865087168u, 260, 197, 7, 284, 115, 1669, 4104 },  // Bokoblin_Junior
+    { 3868394662u, 357, 71, 1, -2948, 323, -1711, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3872427104u, 12866, 61, 2, -2687, 652, 1515, 1638434 },  // Keese_Ice_AllDay
+    { 3873805887u, 12866, 276, 12, 4065, 519, 1362, 1638434 },  // Keese_Ice_AllDay
+    { 3876811782u, 900, 122, 4, 635, 355, -3216, 69704 },  // Moriblin_Senior
+    { 3879433600u, 324, 125, 8, 597, 158, 2268, 4136 },  // Bokoblin_Middle
+    { 3885003746u, 11328, 119, 0, -2786, 417, -2039, 1441824 },  // Golem_Little_Ice
+    { 3885067885u, 68, 273, 1, -3653, 233, -759, 40 },  // Bokoblin_Middle
+    { 3889065750u, 1876, 83, 9, 1681, 472, -1825, 201256 },  // Lizalfos_Fire
+    { 3889305716u, 6656, 114, 4, -252, 248, -2187, 851968 },  // Chuchu_Junior
+    { 3892008477u, 8768, 95, 5, 983, 185, -604, 1114144 },  // Octarock_Forest
+    { 3892529633u, 388, 273, 1, -3654, 233, -773, 4168 },  // Bokoblin_Senior
+    { 3892854876u, 8768, 143, 8, 332, 118, 2968, 1114144 },  // Octarock_Forest
+    { 3893659623u, 324, 254, 14, -1254, 137, -497, 4136 },  // Bokoblin_Middle
+    { 3896122125u, 836, 254, 14, -1194, 169, -237, 69672 },  // Moriblin_Middle
+    { 3898366362u, 900, 103, 0, -3934, 426, -3169, 69704 },  // Moriblin_Senior
+    { 3900774838u, 1348, 195, 3, -3934, 160, 2338, 135208 },  // Lizalfos_Middle
+    { 3901615017u, 293, 165, 5, 202, 121, 1304, 4361 },  // Bokoblin_Guard_Junior
+    { 3903312517u, 388, 118, 3, -1775, 227, 3342, 4168 },  // Bokoblin_Senior
+    { 3903428323u, 3844, 121, 4, 760, 289, -2373, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 3904435620u, 900, 150, 9, 2430, 379, -3797, 69704 },  // Moriblin_Senior
+    { 3904504815u, 11328, 115, 2, -4016, 783, 818, 1441824 },  // Golem_Little_Ice
+    { 3904615317u, 11842, 95, 5, 699, 198, -818, 1507362 },  // Keese_AllDay
+    { 3905379107u, 12354, 22, 9, 2668, 362, -1852, 1572898 },  // Keese_Fire_AllDay
+    { 3907284509u, 1092, 35, 11, 3138, 117, 480, 131112 },  // Lizalfos_Middle
+    { 3914440242u, 36, 15, 6, -1211, 188, 1636, 8 },  // Bokoblin_Junior
+    { 3915511938u, 1284, 13, 11, 1452, 115, 124, 135176 },  // Lizalfos_Junior
+    { 3915745085u, 11328, 102, 0, -2948, 522, -2698, 1441824 },  // Golem_Little_Ice
+    { 3916122715u, 9296, 163, 9, 1587, 555, -2563, 1180192 },  // Octarock_Stone
+    { 3922677252u, 388, 112, 13, 1944, 153, 3433, 4168 },  // Bokoblin_Senior
+    { 3926276313u, 7168, 264, 9, 2191, 312, -1460, 917504 },  // Chuchu_Fire_Junior
+    { 3927349617u, 324, 279, 8, 745, 125, 2758, 4136 },  // Bokoblin_Middle
+    { 3927556506u, 8192, 120, 10, 4590, 195, -3742, 1048576 },  // Chuchu_Electric_Junior
+    { 3927855038u, 10304, 267, 12, 3023, 112, 1776, 1310752 },  // Golem_Little
+    { 3928287106u, 4740, 257, 2, -3362, 641, 1568, 589896 },  // Wizzrobe_Ice_Senior
+    { 3929037981u, 388, 66, 13, 1730, 269, 3665, 4168 },  // Bokoblin_Senior
+    { 3932271530u, 132, 108, 4, -1936, 212, -1536, 72 },  // Bokoblin_Senior
+    { 3932727673u, 36, 29, 6, -903, 179, 2215, 8 },  // Bokoblin_Junior
+    { 3933164219u, 1092, 123, 10, 4436, 103, -2174, 131112 },  // Lizalfos_Middle
+    { 3934011998u, 7248, 163, 9, 1708, 575, -2329, 918048 },  // Chuchu_Fire_Middle
+    { 3937963951u, 3844, 111, 4, 99, 282, -1832, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 3938472907u, 7168, 22, 9, 2674, 345, -1879, 917504 },  // Chuchu_Fire_Junior
+    { 3938633975u, 11842, 121, 4, 726, 290, -2314, 1507362 },  // Keese_AllDay
+    { 3940737997u, 1348, 79, 3, -4513, 165, 2189, 135208 },  // Lizalfos_Middle
+    { 3942743694u, 68, 190, 4, 787, 194, -1460, 40 },  // Bokoblin_Middle
+    { 3943371449u, 2884, 159, 3, -3042, 128, 2436, 331816 },  // Lizalfos_Electric
+    { 3946910806u, 324, 195, 3, -3634, 143, 2468, 4136 },  // Bokoblin_Middle
+    { 3947980913u, 324, 236, 4, 647, 144, -1244, 4136 },  // Bokoblin_Middle
+    { 3949489249u, 1156, 169, 0, -3216, 453, -2447, 131144 },  // Lizalfos_Senior
+    { 3952210665u, 388, 264, 9, 2097, 400, -1535, 4168 },  // Bokoblin_Senior
+    { 3953795061u, 292, 29, 6, -1017, 287, 2169, 4104 },  // Bokoblin_Junior
+    { 3954973619u, 1412, 107, 9, 2672, 345, -3296, 135240 },  // Lizalfos_Senior
+    { 3955037107u, 388, 274, 11, 1731, 118, -99, 4168 },  // Bokoblin_Senior
+    { 3956589875u, 357, 28, 1, -3561, 254, -1506, 4393 },  // Bokoblin_Guard_Middle
+    { 3958659699u, 1348, 76, 3, -3895, 148, 2540, 135208 },  // Lizalfos_Middle
+    { 3960027373u, 1604, 83, 9, 1470, 458, -1570, 196648 },  // Lizalfos_Fire
+    { 3960364544u, 324, 48, 3, -2126, 209, 1698, 4136 },  // Bokoblin_Middle
+    { 3963151458u, 1317, 50, 3, -3218, 131, 2220, 135433 },  // Lizalfos_Guard_Junior
+    { 3967201154u, 68, 165, 7, 513, 121, 1268, 40 },  // Bokoblin_Middle
+    { 3967601672u, 836, 196, 11, 912, 148, -254, 69672 },  // Moriblin_Middle
+    { 3973789605u, 8768, 117, 10, 3386, 170, -3030, 1114144 },  // Octarock_Forest
+    { 3974961742u, 11328, 101, 2, -4191, 598, 1167, 1441824 },  // Golem_Little_Ice
+    { 3976522554u, 357, 61, 2, -3016, 668, 1585, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 3978450689u, 13378, 121, 4, 728, 287, -2393, 1703970 },  // Keese_Electric_AllDay
+    { 3982947025u, 1381, 263, 8, 18, 177, 2997, 135465 },  // Lizalfos_Guard_Middle_LongVisibility
+    { 3983126891u, 8768, 233, 7, 649, 123, 1163, 1114144 },  // Octarock_Forest
+    { 3983767224u, 1412, 68, 0, -2214, 379, -2716, 135240 },  // Lizalfos_Senior
+    { 3990176033u, 2116, 37, 0, -2682, 346, -3352, 262184 },  // Lizalfos_Ice
+    { 3991036631u, 1156, 37, 0, -2192, 449, -2893, 131144 },  // Lizalfos_Senior
+    { 3991592510u, 1092, 7, 5, -1125, 142, 408, 131112 },  // Lizalfos_Middle
+    { 3991821019u, 36, 252, 6, -645, 190, 2190, 8 },  // Bokoblin_Junior
+    { 3996532934u, 260, 197, 5, 193, 115, 1526, 4104 },  // Bokoblin_Junior
+    { 3996820229u, 293, 26, 13, 2793, 187, 3208, 4361 },  // Bokoblin_Guard_Junior
+    { 3998819966u, 6656, 267, 12, 2626, 198, 2037, 851968 },  // Chuchu_Junior
+    { 3999620644u, 1412, 15, 5, -1157, 184, 1313, 135240 },  // Lizalfos_Senior
+    { 4002823893u, 7680, 253, 5, 488, 139, -827, 983040 },  // Chuchu_Ice_Junior
+    { 4004178926u, 1412, 60, 0, -2158, 379, -2721, 135240 },  // Lizalfos_Senior
+    { 4005700062u, 1092, 110, 3, -4579, 140, 2645, 131112 },  // Lizalfos_Middle
+    { 4006690094u, 7168, 222, 10, 3481, 262, -2808, 917504 },  // Chuchu_Fire_Junior
+    { 4008555687u, 2372, 119, 0, -2814, 505, -2446, 266280 },  // Lizalfos_Ice
+    { 4010381516u, 7168, 86, 9, 2096, 101, -596, 917504 },  // Chuchu_Fire_Junior
+    { 4010862330u, 11328, 237, 2, -4186, 783, 788, 1441824 },  // Golem_Little_Ice
+    { 4011777332u, 644, 231, 0, -1281, 470, -3400, 65608 },  // Moriblin_Senior
+    { 4012732075u, 388, 117, 10, 3380, 329, -3670, 4168 },  // Bokoblin_Senior
+    { 4013355074u, 7168, 46, 9, 1772, 436, -3393, 917504 },  // Chuchu_Fire_Junior
+    { 4013942664u, 293, 56, 6, -977, 194, 1547, 4361 },  // Bokoblin_Guard_Junior
+    { 4014557905u, 7680, 115, 2, -3652, 720, 826, 983040 },  // Chuchu_Ice_Junior
+    { 4015273956u, 8768, 141, 8, 762, 143, 3318, 1114144 },  // Octarock_Forest
+    { 4015799166u, 10304, 146, 5, 1007, 125, -973, 1310752 },  // Golem_Little
+    { 4015946473u, 260, 166, 7, 2135, 118, 1936, 4104 },  // Bokoblin_Junior
+    { 4016721203u, 293, 267, 12, 2777, 209, 2223, 4361 },  // Bokoblin_Guard_Junior
+    { 4018800762u, 388, 24, 14, -1296, 136, -522, 4168 },  // Bokoblin_Senior
+    { 4022246325u, 1876, 107, 9, 2399, 513, -3173, 201256 },  // Lizalfos_Fire
+    { 4026272294u, 11328, 119, 0, -2628, 469, -2067, 1441824 },  // Golem_Little_Ice
+    { 4027168957u, 357, 257, 2, -3507, 458, 1784, 4393 },  // Bokoblin_Guard_Middle
+    { 4027406459u, 324, 265, 10, 3223, 420, -1561, 4136 },  // Bokoblin_Middle
+    { 4027585672u, 293, 20, 9, 2456, 176, -906, 4361 },  // Bokoblin_Guard_Junior
+    { 4029235517u, 836, 94, 14, -2895, 212, 106, 69672 },  // Moriblin_Middle
+    { 4032898651u, 292, 81, 6, -1284, 290, 1673, 4104 },  // Bokoblin_Junior
+    { 4033038466u, 68, 48, 3, -2164, 249, 1712, 40 },  // Bokoblin_Middle
+    { 4033456431u, 2372, 200, 0, -4041, 298, -3201, 266280 },  // Lizalfos_Ice
+    { 4034184112u, 7808, 247, 0, -2312, 391, -1868, 983104 },  // Chuchu_Ice_Senior
+    { 4034578883u, 1028, 13, 11, 1789, 121, 7, 131080 },  // Lizalfos_Junior
+    { 4035635769u, 580, 32, 10, 4321, 257, -2940, 65576 },  // Moriblin_Middle
+    { 4035694334u, 7184, 83, 9, 1636, 428, -1870, 918016 },  // Chuchu_Fire_Junior
+    { 4035828775u, 900, 92, 2, -3603, 221, 2039, 69704 },  // Moriblin_Senior
+    { 4038674057u, 388, 20, 9, 2497, 172, -933, 4168 },  // Bokoblin_Senior
+    { 4040048939u, 7680, 253, 5, 484, 138, -827, 983040 },  // Chuchu_Ice_Junior
+    { 4041456295u, 324, 266, 11, 2169, 144, 31, 4136 },  // Bokoblin_Middle
+    { 4042990435u, 324, 76, 3, -3610, 143, 2783, 4136 },  // Bokoblin_Middle
+    { 4044305345u, 8768, 74, 14, -2406, 312, 781, 1114144 },  // Octarock_Forest
+    { 4047901245u, 1284, 143, 8, 272, 146, 3148, 135176 },  // Lizalfos_Junior
+    { 4048539845u, 10816, 22, 9, 2597, 505, -2002, 1376288 },  // Golem_Little_Fire
+    { 4048781083u, 324, 196, 11, 912, 148, -246, 4136 },  // Bokoblin_Middle
+    { 4052230258u, 7232, 150, 9, 2251, 363, -3661, 917536 },  // Chuchu_Fire_Middle
+    { 4052292666u, 900, 102, 0, -3081, 511, -2520, 69704 },  // Moriblin_Senior
+    { 4055040075u, 8768, 164, 8, 888, 128, 3447, 1114144 },  // Octarock_Forest
+    { 4056566945u, 1284, 51, 11, 1280, 131, 662, 135176 },  // Lizalfos_Junior
+    { 4057706205u, 324, 20, 11, 2515, 213, -720, 4136 },  // Bokoblin_Middle
+    { 4060618740u, 293, 64, 7, 1330, 308, 1535, 4361 },  // Bokoblin_Guard_Junior
+    { 4061769477u, 6656, 5, 10, 4343, 271, -3284, 851968 },  // Chuchu_Junior
+    { 4065855047u, 1284, 266, 11, 2068, 126, -63, 135176 },  // Lizalfos_Junior
+    { 4065994007u, 324, 76, 3, -3600, 144, 2651, 4136 },  // Bokoblin_Middle
+    { 4066400454u, 6720, 151, 14, -2691, 356, -969, 852000 },  // Chuchu_Middle
+    { 4068095928u, 10832, 107, 9, 2361, 526, -3136, 1376800 },  // Golem_Little_Fire
+    { 4069373007u, 4, 113, 13, 4648, 163, 3744, 8 },  // Bokoblin_Junior
+    { 4069717596u, 7744, 101, 2, -4578, 619, 724, 983072 },  // Chuchu_Ice_Middle
+    { 4069859273u, 2372, 61, 2, -3258, 467, 1414, 266280 },  // Lizalfos_Ice
+    { 4072594054u, 6656, 47, 7, 858, 115, 818, 851968 },  // Chuchu_Junior
+    { 4074285193u, 12866, 61, 2, -2687, 652, 1523, 1638434 },  // Keese_Ice_AllDay
+    { 4074608034u, 1348, 20, 11, 2521, 214, -729, 135208 },  // Lizalfos_Middle
+    { 4074970074u, 836, 58, 5, -1127, 155, 646, 69672 },  // Moriblin_Middle
+    { 4075182467u, 292, 277, 6, -1432, 194, 1597, 4104 },  // Bokoblin_Junior
+    { 4076851586u, 324, 263, 8, -17, 162, 2838, 4136 },  // Bokoblin_Middle
+    { 4078915565u, 10304, 46, 4, 1134, 389, -3396, 1310752 },  // Golem_Little
+    { 4079018505u, 1317, 8, 8, 972, 125, 2508, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 4080357896u, 293, 12, 5, -889, 142, 965, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4080554254u, 22600, 181, 4, -752, 187, -1268, 786480 },  // Giant_Middle
+    { 4082998376u, 10304, 245, 1, -3952, 203, -991, 1310752 },  // Golem_Little
+    { 4083019170u, 580, 190, 4, 966, 238, -1487, 65576 },  // Moriblin_Middle
+    { 4086047655u, 900, 103, 0, -3855, 410, -3052, 69704 },  // Moriblin_Senior
+    { 4086260839u, 1412, 101, 2, -4431, 634, 1087, 135240 },  // Lizalfos_Senior
+    { 4090427046u, 357, 9, 1, -4042, 352, -1962, 4393 },  // Bokoblin_Guard_Middle
+    { 4091037637u, 68, 197, 7, 492, 115, 1581, 40 },  // Bokoblin_Middle
+    { 4091531612u, 8192, 120, 10, 4617, 195, -3742, 1048576 },  // Chuchu_Electric_Junior
+    { 4094607870u, 10304, 258, 3, -2512, 332, 2324, 1310752 },  // Golem_Little
+    { 4096295992u, 324, 248, 10, 4202, 298, -3035, 4136 },  // Bokoblin_Middle
+    { 4097085738u, 8192, 8, 13, 1137, 224, 2665, 1048576 },  // Chuchu_Electric_Junior
+    { 4098417800u, 292, 59, 6, -629, 171, 1913, 4104 },  // Bokoblin_Junior
+    { 4099815924u, 22536, 268, 13, 1493, 307, 3092, 786448 },  // Giant_Junior
+    { 4100606948u, 36, 252, 6, -951, 238, 1956, 8 },  // Bokoblin_Junior
+    { 4100872014u, 900, 93, 10, 4319, 382, -410, 69704 },  // Moriblin_Senior
+    { 4101346722u, 10336, 177, 5, -142, 128, -967, 1310880 },  // Golem_Little
+    { 4101523938u, 11360, 174, 5, -369, 119, -753, 1441952 },  // Golem_Little_Ice
+    { 4101701470u, 5768, 219, 4, 1258, 207, -3754, 720976 },  // Lynel_Senior
+    { 4102134443u, 7168, 17, 9, 2153, 247, -1305, 917504 },  // Chuchu_Fire_Junior
+    { 4103043942u, 9280, 46, 4, 1046, 395, -3234, 1179680 },  // Octarock_Stone
+    { 4104304317u, 324, 7, 5, -1109, 170, 431, 4136 },  // Bokoblin_Middle
+    { 4106133691u, 8768, 165, 7, 415, 124, 1374, 1114144 },  // Octarock_Forest
+    { 4107322389u, 7232, 22, 9, 2565, 505, -1933, 917536 },  // Chuchu_Fire_Middle
+    { 4108482492u, 357, 23, 3, -4626, 138, 3839, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 4108911525u, 1412, 195, 3, -3584, 127, 2547, 135240 },  // Lizalfos_Senior
+    { 4108994729u, 8768, 206, 14, -2060, 207, -876, 1114144 },  // Octarock_Forest
+    { 4109247023u, 3476, 43, 9, 1928, 509, -1972, 397896 },  // Moriblin_Senior_Volcano
+    { 4110372067u, 1348, 35, 11, 3365, 118, 436, 135208 },  // Lizalfos_Middle
+    { 4114297051u, 11328, 68, 0, -2261, 417, -2362, 1441824 },  // Golem_Little_Ice
+    { 4115537013u, 1412, 37, 0, -2312, 461, -3091, 135240 },  // Lizalfos_Senior
+    { 4119991707u, 1028, 263, 8, -43, 203, 2980, 131080 },  // Lizalfos_Junior
+    { 4120682356u, 36, 261, 6, -562, 173, 1596, 8 },  // Bokoblin_Junior
+    { 4128444200u, 580, 123, 10, 4751, 106, -2013, 65576 },  // Moriblin_Middle
+    { 4131736488u, 324, 267, 12, 2800, 149, 1810, 4136 },  // Bokoblin_Middle
+    { 4133849588u, 388, 101, 2, -4498, 621, 840, 4168 },  // Bokoblin_Senior
+    { 4139538633u, 324, 145, 13, 2070, 121, 3918, 4136 },  // Bokoblin_Middle
+    { 4140485773u, 68, 242, 11, 2641, 317, -553, 40 },  // Bokoblin_Middle
+    { 4140585504u, 11328, 119, 0, -2622, 468, -2077, 1441824 },  // Golem_Little_Ice
+    { 4141977199u, 7184, 43, 9, 1863, 457, -1930, 918016 },  // Chuchu_Fire_Junior
+    { 4143726007u, 1412, 200, 0, -4426, 392, -3387, 135240 },  // Lizalfos_Senior
+    { 4145234022u, 4676, 266, 11, 2309, 220, -131, 589864 },  // Wizzrobe_Ice
+    { 4145483226u, 1284, 51, 11, 1595, 115, 438, 135176 },  // Lizalfos_Junior
+    { 4147206591u, 357, 244, 14, -2813, 356, -686, 4393 },  // Bokoblin_Guard_Middle
+    { 4147666648u, 324, 279, 8, 785, 117, 2672, 4136 },  // Bokoblin_Middle
+    { 4153350758u, 8768, 117, 10, 3344, 163, -3086, 1114144 },  // Octarock_Forest
+    { 4153956892u, 900, 241, 1, -3620, 384, -349, 69704 },  // Moriblin_Senior
+    { 4156343042u, 10304, 90, 5, -992, 116, -573, 1310752 },  // Golem_Little
+    { 4157018341u, 1348, 263, 8, -396, 145, 3124, 135208 },  // Lizalfos_Middle
+    { 4158990778u, 388, 15, 5, -1190, 168, 1296, 4168 },  // Bokoblin_Senior
+    { 4160426790u, 1412, 48, 3, -2166, 255, 1829, 135240 },  // Lizalfos_Senior
+    { 4163984418u, 324, 33, 7, 2163, 215, 1376, 4136 },  // Bokoblin_Middle
+    { 4164707434u, 1317, 8, 8, 879, 127, 2493, 135433 },  // Lizalfos_Junior_Guard_Ambush
+    { 4164823329u, 8768, 95, 5, 752, 154, -971, 1114144 },  // Octarock_Forest
+    { 4165273127u, 4740, 241, 14, -3464, 180, 90, 589896 },  // Wizzrobe_Ice_Senior
+    { 4169217372u, 1444, 180, 5, -140, 185, -1084, 135368 },  // Lizalfos_Senior
+    { 4171154330u, 4, 139, 7, 2029, 124, 1943, 8 },  // Bokoblin_Junior
+    { 4171225834u, 7680, 61, 2, -3041, 675, 1535, 983040 },  // Chuchu_Ice_Junior
+    { 4172026967u, 6656, 201, 7, 1869, 137, 1632, 851968 },  // Chuchu_Junior
+    { 4172077709u, 900, 8, 8, 884, 122, 2416, 69704 },  // Moriblin_Senior
+    { 4173230338u, 1348, 35, 11, 3294, 118, 387, 135208 },  // Lizalfos_Middle
+    { 4174209577u, 900, 241, 1, -3552, 378, -410, 69704 },  // Moriblin_Senior
+    { 4174919353u, 7744, 129, 12, 3668, 360, 1480, 983072 },  // Chuchu_Ice_Middle
+    { 4177870046u, 772, 166, 7, 2467, 197, 1982, 69640 },  // Moriblin_Junior
+    { 4177964947u, 836, 25, 11, 3134, 533, -840, 69672 },  // Moriblin_Middle
+    { 4180656335u, 260, 12, 5, -861, 131, 959, 4104 },  // Bokoblin_Junior
+    { 4182226419u, 132, 160, 3, -4625, 130, 3524, 72 },  // Bokoblin_Senior
+    { 4182230508u, 357, 257, 2, -3458, 464, 1758, 4393 },  // Bokoblin_Guard_Middle
+    { 4184990085u, 8192, 258, 3, -2385, 423, 2341, 1048576 },  // Chuchu_Electric_Junior
+    { 4185395208u, 1860, 117, 10, 3397, 126, -3243, 200744 },  // Lizalfos_Fire
+    { 4185470782u, 357, 241, 1, -3811, 351, -400, 4393 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 4187594509u, 6656, 166, 7, 2113, 140, 2120, 851968 },  // Chuchu_Junior
+    { 4188296079u, 1860, 150, 9, 2299, 349, -3702, 200744 },  // Lizalfos_Fire
+    { 4188379052u, 10304, 46, 4, 1166, 390, -3396, 1310752 },  // Golem_Little
+    { 4190231963u, 10832, 43, 9, 2153, 554, -2016, 1376800 },  // Golem_Little_Fire
+    { 4190403022u, 8256, 161, 3, -2562, 304, 2271, 1048608 },  // Chuchu_Electric_Middle
+    { 4190653483u, 8768, 117, 10, 3311, 162, -3094, 1114144 },  // Octarock_Forest
+    { 4191101345u, 324, 52, 13, 3363, 279, 3238, 4136 },  // Bokoblin_Middle
+    { 4192271973u, 5704, 111, 4, -761, 219, -1838, 720944 },  // Lynel_Middle
+    { 4195415165u, 7744, 127, 0, -1322, 515, -3163, 983072 },  // Chuchu_Ice_Middle
+    { 4196261432u, 10304, 235, 5, 551, 156, -644, 1310752 },  // Golem_Little
+    { 4197576112u, 7712, 81, 6, -1200, 250, 1858, 983040 },  // Chuchu_Ice_Junior
+    { 4198474180u, 7680, 95, 5, 555, 161, -834, 983040 },  // Chuchu_Ice_Junior
+    { 4199159362u, 2372, 101, 2, -4683, 623, 1238, 266280 },  // Lizalfos_Ice
+    { 4199558693u, 1604, 195, 3, -3802, 142, 2429, 196648 },  // Lizalfos_Fire
+    { 4200912374u, 5640, 15, 5, -1146, 152, 1276, 720912 },  // Lynel_Junior
+    { 4201101120u, 388, 160, 3, -4874, 145, 3549, 4168 },  // Bokoblin_Senior
+    { 4201407767u, 4, 57, 12, 3154, 177, 2075, 8 },  // Bokoblin_Junior
+    { 4202922750u, 7296, 86, 9, 2091, 103, -612, 917568 },  // Chuchu_Fire_Senior
+    { 4203931395u, 900, 72, 9, 1427, 297, -1316, 69704 },  // Moriblin_Senior
+    { 4204525924u, 8192, 66, 13, 1626, 196, 3793, 1048576 },  // Chuchu_Electric_Junior
+    { 4204884016u, 388, 254, 14, -1248, 136, -498, 4168 },  // Bokoblin_Senior
+    { 4205300208u, 1412, 128, 0, -735, 340, -3520, 135240 },  // Lizalfos_Senior
+    { 4206227899u, 1284, 124, 13, 2370, 321, 2902, 135176 },  // Lizalfos_Junior
+    { 4208032330u, 1284, 66, 13, 1606, 281, 3690, 135176 },  // Lizalfos_Junior
+    { 4209594171u, 10304, 250, 5, 1036, 163, -698, 1310752 },  // Golem_Little
+    { 4210247064u, 3220, 163, 9, 1486, 439, -2133, 393800 },  // Moriblin_Senior_Volcano
+    { 4211944259u, 292, 252, 6, -745, 201, 1864, 4104 },  // Bokoblin_Junior
+    { 4212590498u, 68, 274, 11, 1532, 121, -159, 40 },  // Bokoblin_Middle
+    { 4214147977u, 11842, 95, 5, 692, 198, -818, 1507362 },  // Keese_AllDay
+    { 4214846788u, 388, 110, 3, -4502, 148, 3119, 4168 },  // Bokoblin_Senior
+    { 4216138091u, 7168, 150, 9, 2255, 364, -3652, 917504 },  // Chuchu_Fire_Junior
+    { 4216901535u, 7168, 14, 13, 4548, 121, 3630, 917504 },  // Chuchu_Fire_Junior
+    { 4217140674u, 8256, 258, 3, -2490, 336, 2269, 1048608 },  // Chuchu_Electric_Middle
+    { 4217236343u, 10816, 22, 9, 2555, 509, -1961, 1376288 },  // Golem_Little_Fire
+    { 4218272639u, 388, 126, 10, 4222, 381, -158, 4168 },  // Bokoblin_Senior
+    { 4218806331u, 9280, 107, 9, 2092, 457, -3408, 1179680 },  // Octarock_Stone
+    { 4219896310u, 324, 62, 7, 1498, 115, 1938, 4136 },  // Bokoblin_Middle
+    { 4222903886u, 1604, 76, 3, -3732, 138, 2616, 196648 },  // Lizalfos_Fire
+    { 4224780126u, 388, 231, 0, -1263, 487, -3334, 4168 },  // Bokoblin_Senior
+    { 4225465059u, 388, 110, 3, -4491, 147, 2704, 4168 },  // Bokoblin_Senior
+    { 4227186242u, 7168, 72, 9, 1424, 296, -1312, 917504 },  // Chuchu_Fire_Junior
+    { 4231401856u, 11842, 183, 5, -216, 142, -1206, 1507362 },  // Keese_AllDay
+    { 4232997408u, 1860, 46, 9, 1726, 547, -3218, 200744 },  // Lizalfos_Fire
+    { 4235426495u, 1348, 241, 1, -3791, 340, -380, 135208 },  // Lizalfos_Middle
+    { 4236865073u, 8768, 40, 14, -2362, 208, -831, 1114144 },  // Octarock_Forest
+    { 4240775581u, 900, 144, 0, -3653, 335, -3799, 69704 },  // Moriblin_Senior
+    { 4244742414u, 260, 57, 12, 3230, 178, 2052, 4104 },  // Bokoblin_Junior
+    { 4245359492u, 1317, 195, 3, -3906, 155, 2309, 135433 },  // Lizalfos_Guard_Junior
+    { 4246046905u, 5768, 231, 4, -401, 208, -3100, 720976 },  // Lynel_Senior
+    { 4248384073u, 324, 34, 13, 1756, 375, 2634, 4136 },  // Bokoblin_Middle
+    { 4248386011u, 11874, 178, 5, -442, 131, -803, 1507490 },  // Keese_AllDay
+    { 4249643249u, 8256, 21, 3, -1697, 174, 2618, 1048608 },  // Chuchu_Electric_Middle
+    { 4250164172u, 1092, 247, 0, -2277, 401, -1911, 131112 },  // Lizalfos_Middle
+    { 4250923257u, 324, 263, 8, -112, 189, 2992, 4136 },  // Bokoblin_Middle
+    { 4254605257u, 10832, 44, 9, 1989, 528, -2884, 1376800 },  // Golem_Little_Fire
+    { 4255560210u, 10304, 57, 12, 3321, 108, 2750, 1310752 },  // Golem_Little
+    { 4255805343u, 293, 14, 13, 4642, 121, 3612, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4256352054u, 8768, 95, 5, 964, 189, -657, 1114144 },  // Octarock_Forest
+    { 4256565956u, 293, 66, 13, 1756, 282, 3727, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4262997539u, 68, 146, 4, 908, 122, -1206, 40 },  // Bokoblin_Middle
+    { 4265974524u, 260, 59, 7, -192, 139, 2189, 4104 },  // Bokoblin_Junior
+    { 4268269593u, 388, 23, 3, -4634, 133, 3862, 4168 },  // Bokoblin_Senior
+    { 4268364423u, 260, 221, 5, -248, 125, 1498, 4104 },  // Bokoblin_Junior
+    { 4269998213u, 4676, 16, 9, 2675, 265, -1082, 589864 },  // Wizzrobe_Ice
+    { 4273653908u, 1348, 82, 11, 4636, 364, -1040, 135208 },  // Lizalfos_Middle
+    { 4274734637u, 1348, 251, 13, 3308, 108, 3902, 135208 },  // Lizalfos_Middle
+    { 4283589620u, 1909, 44, 9, 1589, 540, -2813, 201513 },  // Lizalfos_Fire_Guard_Ambush
+    { 4284767198u, 6656, 262, 7, 895, 129, 1887, 851968 },  // Chuchu_Junior
+    { 4288655898u, 12354, 22, 9, 2668, 362, -1845, 1572898 },  // Keese_Fire_AllDay
+    { 4290512288u, 324, 235, 5, 734, 150, -574, 4136 },  // Bokoblin_Middle
+    { 4291604915u, 293, 29, 6, -861, 183, 2203, 4361 },  // Bokoblin_Guard_Junior
+    { 4293252327u, 900, 75, 1, -4113, 201, -560, 69704 },  // Moriblin_Senior
+    { 4294216779u, 10304, 122, 4, 829, 308, -3303, 1310752 },  // Golem_Little
+    { 4294851010u, 11328, 68, 0, -2259, 417, -2374, 1441824 },  // Golem_Little_Ice
+    { 78835459u, 293, 214, 10, 3664, 263, -1241, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 143431898u, 1317, 242, 11, 2694, 165, -360, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 184192573u, 293, 56, 6, -625, 171, 1607, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 243070540u, 293, 112, 13, 1944, 254, 3266, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 286156549u, 2628, 110, 3, -4401, 148, 2636, 327720 },  // Lizalfos_Electric
+    { 309234090u, 293, 93, 10, 4108, 410, -500, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 352538035u, 293, 93, 10, 4093, 386, -510, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 387501742u, 1317, 25, 11, 3641, 428, -580, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 389373855u, 1317, 211, 5, -614, 126, -651, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 433239886u, 293, 260, 5, -770, 171, 303, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 465634981u, 1317, 269, 14, -1728, 300, -877, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 485819731u, 1317, 38, 12, 2678, 277, 1389, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 487037258u, 293, 197, 7, 268, 115, 1638, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 502637932u, 293, 257, 2, -3673, 239, 1875, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 528473653u, 293, 91, 10, 3686, 268, -1238, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 540083681u, 1316, 258, 3, -2176, 329, 2077, 135432 },  // Lizalfos_Junior
+    { 540738285u, 293, 264, 9, 2032, 453, -1374, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 587467696u, 293, 203, 5, -1112, 144, 984, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 671999855u, 293, 0, 7, 75, 124, 2080, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 790636477u, 804, 205, 14, -1687, 207, 109, 69896 },  // Moriblin_Junior
+    { 794716415u, 1317, 18, 11, 3064, 266, 10, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 824008620u, 293, 268, 13, 1302, 236, 3164, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 909791261u, 293, 145, 13, 1842, 146, 3606, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 954325039u, 293, 77, 13, 1790, 194, 3037, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1020292918u, 293, 252, 6, -1059, 249, 2020, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1048447017u, 1317, 25, 11, 3358, 405, -787, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1066146870u, 293, 145, 13, 1802, 159, 3279, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1068462048u, 293, 134, 11, 4048, 381, -304, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1094541451u, 293, 145, 13, 1824, 142, 3598, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1168687682u, 1317, 138, 7, 977, 149, 968, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1176137530u, 293, 268, 13, 1299, 240, 3180, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1196886240u, 1317, 77, 13, 1808, 182, 3190, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1217080480u, 293, 145, 13, 1761, 154, 3283, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1218994038u, 293, 134, 11, 4048, 427, -304, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1232681151u, 1317, 25, 11, 3414, 417, -754, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1259286104u, 293, 239, 5, -1600, 115, 1033, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1277357706u, 293, 235, 5, 491, 139, -507, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1281550913u, 293, 239, 5, -1596, 136, 1002, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1288562591u, 5800, 252, 6, -669, 190, 2081, 720976 },  // Lynel_Senior
+    { 1368399329u, 1317, 77, 13, 1792, 194, 3162, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1399783231u, 293, 277, 5, -1701, 107, 1576, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1455489018u, 293, 254, 14, -1112, 147, -460, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1463562875u, 293, 264, 9, 2027, 425, -1373, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1482250345u, 1317, 18, 11, 3036, 266, -29, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1486392406u, 1316, 212, 10, 3687, 341, -992, 135432 },  // Lizalfos_Junior
+    { 1609910351u, 293, 214, 10, 3610, 344, -1024, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1612709432u, 1317, 25, 11, 3634, 439, -591, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1618111426u, 293, 201, 7, 1802, 134, 1524, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1640931976u, 293, 91, 10, 3732, 200, -1230, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1648654830u, 1317, 38, 12, 2679, 286, 1410, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1697234423u, 293, 33, 7, 2276, 226, 1373, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1735539233u, 1317, 25, 11, 3726, 468, -586, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1775680432u, 293, 232, 13, 1039, 130, 3226, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1808684326u, 804, 267, 12, 2872, 286, 2057, 69896 },  // Moriblin_Junior
+    { 1811035589u, 293, 33, 7, 2260, 238, 1376, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1824929331u, 1317, 269, 14, -1708, 307, -871, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1848240742u, 1317, 119, 1, -2951, 376, -2141, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1855292179u, 292, 207, 7, 1693, 115, 2168, 4360 },  // Bokoblin_Junior
+    { 1867845270u, 293, 170, 8, -88, 157, 2424, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1941299093u, 293, 214, 10, 3652, 260, -1246, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 1992889235u, 4708, 127, 4, -1138, 144, -2624, 590120 },  // Wizzrobe_Ice
+    { 1996824004u, 2628, 110, 3, -4542, 167, 2520, 327720 },  // Lizalfos_Electric
+    { 2028366933u, 1317, 242, 11, 2448, 139, -248, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2030358393u, 1317, 25, 11, 3584, 292, -592, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2038154970u, 293, 112, 13, 1960, 260, 3282, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2045168746u, 293, 243, 14, -3179, 272, -568, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2085140467u, 2628, 79, 3, -4831, 151, 2167, 327720 },  // Lizalfos_Electric
+    { 2113781419u, 293, 221, 7, -385, 192, 1761, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2120813408u, 1317, 25, 11, 3581, 329, -568, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2150075210u, 293, 255, 0, -2202, 507, -2113, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2159353477u, 293, 145, 13, 1786, 166, 3464, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2224623027u, 2628, 79, 3, -4836, 152, 2184, 327720 },  // Lizalfos_Electric
+    { 2253356130u, 2628, 110, 3, -4558, 166, 2530, 327720 },  // Lizalfos_Electric
+    { 2285582472u, 293, 81, 5, -1490, 84, 1828, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2293041085u, 293, 91, 10, 3758, 230, -1228, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2323694143u, 2628, 79, 3, -4844, 152, 2200, 327720 },  // Lizalfos_Electric
+    { 2325419409u, 293, 220, 5, 368, 128, -1166, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2349472777u, 293, 93, 10, 4104, 438, -496, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2383519508u, 1317, 25, 11, 3636, 379, -594, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2404842641u, 1317, 277, 5, -1802, 122, 1462, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2422696524u, 1317, 25, 11, 3585, 353, -580, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2434795977u, 293, 158, 5, -1654, 97, 1961, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2441464160u, 1317, 227, 11, 2791, 184, -264, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2480859927u, 293, 145, 13, 1639, 223, 3261, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2494770958u, 293, 145, 13, 1638, 132, 3368, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2497584981u, 1317, 250, 4, 1309, 130, -687, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2521681360u, 293, 81, 5, -1472, 159, 1839, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2538656462u, 293, 271, 8, 587, 170, 3736, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2551178664u, 1317, 266, 11, 2086, 199, 122, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2597747360u, 293, 1, 10, 3025, 388, -1249, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2663640029u, 293, 112, 13, 1944, 257, 3284, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2686098826u, 1317, 25, 11, 3400, 408, -770, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2716371349u, 293, 77, 13, 1780, 198, 3028, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2720829350u, 293, 253, 5, 252, 128, -709, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2795912794u, 293, 134, 11, 4013, 428, -332, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2879824750u, 1317, 233, 7, 681, 119, 995, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2883241798u, 293, 203, 5, -1144, 144, 1044, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2899011447u, 293, 196, 11, 811, 148, -17, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2969876181u, 293, 0, 7, 61, 127, 2070, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2986027363u, 804, 249, 10, 3257, 417, -1877, 69896 },  // Moriblin_Junior
+    { 3002889636u, 1317, 116, 11, 3083, 361, -441, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3033977400u, 293, 277, 5, -1650, 112, 1553, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3063344506u, 293, 213, 10, 3860, 344, -1108, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3142203791u, 1317, 214, 11, 3551, 506, -966, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3161032034u, 293, 190, 4, 1042, 277, -1382, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3193935694u, 293, 264, 9, 2055, 475, -1368, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3198555883u, 293, 203, 5, -1136, 153, 1006, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3219348996u, 293, 262, 7, 1049, 163, 1791, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3308598352u, 804, 258, 3, -2133, 423, 2442, 69896 },  // Moriblin_Junior
+    { 3326076576u, 293, 165, 7, 319, 128, 1291, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3326313096u, 293, 205, 14, -1691, 207, 159, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3344676505u, 5220, 85, 8, -567, 165, 3806, 655656 },  // Wizzrobe_Electric
+    { 3346705999u, 293, 81, 6, -1350, 249, 1872, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3395792517u, 293, 277, 5, -1689, 135, 1543, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3407924480u, 1317, 25, 11, 3370, 282, -694, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3476407294u, 293, 256, 1, -3530, 405, -1090, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3486101056u, 293, 254, 5, -1065, 146, -495, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3514989850u, 293, 145, 13, 1795, 141, 3286, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3516993228u, 293, 134, 11, 4013, 382, -332, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3523641314u, 293, 239, 14, -1621, 115, 998, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3580607483u, 293, 239, 14, -1621, 136, 1033, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3609046300u, 1317, 25, 11, 3399, 436, -764, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3683406634u, 293, 29, 6, -1099, 281, 2137, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3701576696u, 1317, 233, 5, 686, 118, 962, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3730939662u, 293, 203, 5, -1121, 153, 1033, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3758988995u, 1317, 116, 11, 3084, 348, -474, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3773799888u, 292, 243, 14, -3056, 272, -576, 4360 },  // Bokoblin_Junior
+    { 3779788102u, 293, 81, 5, -1480, 109, 1812, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3818466056u, 293, 56, 6, -610, 163, 1565, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3838349298u, 293, 170, 8, -78, 158, 2382, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3839482753u, 293, 145, 13, 1630, 217, 3298, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3881851610u, 1317, 25, 11, 3596, 297, -556, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3896327169u, 4196, 117, 10, 3684, 296, -3481, 524584 },  // Wizzrobe_Fire
+    { 3918019498u, 293, 221, 7, -398, 195, 1762, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3923881587u, 1317, 263, 8, 111, 203, 3004, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3938225711u, 293, 4, 10, 3188, 396, -1424, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3989916214u, 293, 1, 10, 2988, 390, -1203, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4002179690u, 1317, 263, 8, 130, 200, 3006, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 4004061010u, 293, 145, 13, 1828, 138, 3609, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4010333502u, 1317, 266, 11, 2077, 185, 121, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 4020411446u, 1317, 242, 11, 2284, 116, -250, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 4031610821u, 293, 119, 0, -2802, 506, -2373, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4155649555u, 293, 145, 13, 1698, 167, 3494, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4157417392u, 1317, 25, 11, 3717, 520, -601, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 4173853490u, 293, 213, 10, 3693, 204, -1215, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4211944607u, 293, 93, 10, 4088, 460, -493, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4216137812u, 1317, 38, 12, 2698, 282, 1371, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 4246752370u, 293, 257, 2, -3646, 239, 1850, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4264205954u, 293, 207, 7, 1710, 116, 2168, 4361 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 6420232u, 0, 242, 11, 2635, 320, -524, 135433 },  // Lizalfos_Guard_Junior
+    { 8017975u, 0, 202, 0, -3968, 86, -2739, 2293797 },  // Octarock
+    { 12074734u, 0, 46, 9, 50, 32, -20, 2629888 },  // Guardian_Mini_Baby
+    { 14968992u, 0, 2, 11, 3160, 531, -869, 1704994 },  // Keese_Electric
+    { 15757298u, 0, 139, 7, 1926, 123, 1800, 2424912 },  // Guardian_A_Fixed_Moss
+    { 30257176u, 0, 267, 12, 2933, 112, 2178, 2293797 },  // Octarock
+    { 32907362u, 0, 67, 0, 0, -32, 6, 2629888 },  // Guardian_Mini_Baby
+    { 33426205u, 0, 29, 8, -853, 240, 2748, 4104 },  // Bokoblin_Junior
+    { 38462232u, 0, 177, 5, -92, 270, -936, 2490704 },  // Guardian_B
+    { 41429649u, 0, 227, 11, 2655, 204, -87, 135208 },  // Lizalfos_Middle
+    { 41995802u, 0, 241, 1, -3802, 339, -390, 1508387 },  // Keese
+    { 43583179u, 0, 81, 6, -1370, 281, 2020, 1639458 },  // Keese_Ice
+    { 55452432u, 0, 44, 9, -10, 0, -9, 2695432 },  // Guardian_Mini_Junior
+    { 57785112u, 0, 95, 5, 616, 188, -755, 1704995 },  // Keese_Electric
+    { 64172073u, 0, 25, 11, 3283, 513, -857, 135176 },  // Lizalfos_Junior
+    { 68391124u, 0, 94, 14, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 73882430u, 0, 181, 5, -491, 126, -1010, 1900688 },  // Giant_Bone_AllDay
+    { 77458986u, 0, 274, 11, 1185, 182, -147, 4136 },  // Bokoblin_Middle
+    { 79011342u, 0, 148, 0, -2041, 348, -2378, 4168 },  // Bokoblin_Senior
+    { 82492342u, 0, 10, 5, -361, 133, -323, 2359376 },  // Guardian_A
+    { 85450413u, 0, 267, 12, 2561, 184, 2204, 1507363 },  // Keese_AllDay
+    { 89337299u, 0, 153, 8, -422, 175, 3802, 4136 },  // Bokoblin_Middle
+    { 110671315u, 0, 74, 14, -1988, 260, 524, 463880 },  // Bokoblin_Bone_Junior
+    { 114483849u, 0, 242, 11, 2608, 210, -280, 135433 },  // Lizalfos_Guard_Junior
+    { 120445127u, 0, 138, 7, 1086, 115, 1062, 131085 },  // Lizalfos_Junior
+    { 122372285u, 0, 269, 14, -1790, 255, -768, 655405 },  // Wizzrobe_Electric
+    { 122748007u, 0, 46, 9, 62, 32, -20, 2629888 },  // Guardian_Mini_Baby
+    { 123321160u, 0, 242, 11, 2644, 205, -192, 135433 },  // Lizalfos_Guard_Junior
+    { 125132995u, 0, 37, 0, -1856, 351, -3102, 463880 },  // Bokoblin_Bone_Junior
+    { 126130721u, 0, 230, 5, 381, 146, 131, 1507363 },  // Keese_AllDay
+    { 127865233u, 0, 93, 11, 4628, 359, -639, 2293797 },  // Octarock
+    { 127998033u, 0, 227, 11, 2733, 207, -32, 1703971 },  // Keese_Electric_AllDay
+    { 128179700u, 0, 191, 5, 54, 133, -579, 2359504 },  // Guardian_A
+    { 128866435u, 0, 87, 8, 659, 112, 3046, 135181 },  // Lizalfos_Junior
+    { 129785380u, 0, 208, 10, 4589, 156, -3619, 2359376 },  // Guardian_A_Moss
+    { 133601214u, 0, 121, 4, 812, 280, -2368, 917509 },  // Chuchu_Fire_Junior
+    { 139564765u, 0, 57, 12, 3199, 173, 1904, 1966096 },  // Golem_Junior
+    { 141802589u, 0, 181, 14, -862, 224, -1366, 4168 },  // Bokoblin_Senior
+    { 144669291u, 0, 262, 7, 1274, 259, 1377, 2359376 },  // Guardian_A
+    { 160585954u, 0, 126, 11, 4114, 103, 549, 2293797 },  // Octarock
+    { 164050354u, 0, 61, 2, -2818, 626, 1569, 2818056 },  // Assassin_Shooter_Junior
+    { 164189407u, 0, 37, 0, -1913, 366, -3073, 1638435 },  // Keese_Ice_AllDay
+    { 174628736u, 0, 35, 11, 3629, 309, 312, 135176 },  // Lizalfos_Junior
+    { 175564507u, 0, 119, 0, -2649, 444, -2077, 1840136 },  // Lizalfos_Bone_Junior
+    { 183090620u, 0, 223, 15, 31, 100, 24, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 186670059u, 0, 14, 13, 4502, 107, 3605, 459784 },  // Bokoblin_Bone_Junior
+    { 189892196u, 0, 169, 0, -3710, 331, -2347, 2097232 },  // Golem_Ice
+    { 191510122u, 0, 13, 11, 1333, 115, 308, 4141 },  // Bokoblin_Middle
+    { 191848556u, 0, 169, 1, -3464, 292, -2075, 1639459 },  // Keese_Ice
+    { 196352102u, 0, 126, 11, 4230, 107, 596, 2230432 },  // Octarock_Desert
+    { 201544248u, 0, 101, 2, -4477, 628, 1074, 2230432 },  // Octarock_Desert
+    { 207917152u, 0, 242, 11, 2434, 112, -192, 2293797 },  // Octarock
+    { 211323763u, 0, 130, 0, -3691, 343, -3820, 1639459 },  // Keese_Ice
+    { 216114571u, 0, 75, 1, 46, 26, 23, 2695432 },  // Guardian_Mini_Junior
+    { 217044693u, 0, 175, 5, -187, 190, -722, 2425040 },  // Guardian_A_Fixed_Moss
+    { 220762433u, 0, 192, 5, 266, 140, -182, 2359376 },  // Guardian_A
+    { 232436891u, 0, 21, 3, 14, 3, 24, 2629888 },  // Guardian_Mini_Baby
+    { 234219695u, 0, 33, 12, 2244, 142, 1540, 1507363 },  // Keese_AllDay
+    { 235966606u, 0, 39, 14, -1948, 312, 419, 1840141 },  // Lizalfos_Bone_Junior
+    { 238847606u, 0, 207, 13, 1540, 298, 2408, 2359376 },  // Guardian_A
+    { 269531102u, 0, 59, 7, -320, 126, 1941, 459784 },  // Bokoblin_Bone_Junior
+    { 275278582u, 0, 200, 0, -4044, 301, -3216, 1508387 },  // Keese
+    { 282775300u, 0, 251, 13, 3176, 106, 3726, 2230432 },  // Octarock_Desert
+    { 282794909u, 0, 12, 5, -869, 130, 964, 1508387 },  // Keese
+    { 284264592u, 0, 200, 0, -4439, 396, -3375, 1508387 },  // Keese
+    { 303637358u, 0, 124, 13, 2482, 319, 2786, 45 },  // Bokoblin_Middle
+    { 304577933u, 0, 37, 0, 26, 0, -2, 2695432 },  // Guardian_Mini_Junior
+    { 311847922u, 0, 48, 2, -2555, 673, 1578, 2230432 },  // Octarock_Desert
+    { 321066527u, 0, 13, 11, 1304, 115, 158, 852005 },  // Chuchu_Middle
+    { 321907823u, 0, 71, 0, -2865, 409, -1826, 1966160 },  // Golem_Senior
+    { 323452567u, 0, 127, 4, -1328, 66, -2348, 2424912 },  // Guardian_A_Fixed_Moss
+    { 329012468u, 0, 93, 11, 4198, 459, -522, 1508387 },  // Keese
+    { 332514522u, 0, 260, 5, -714, 130, 423, 2424912 },  // Guardian_A_Fixed_Moss
+    { 333018126u, 0, 60, 0, -1952, 345, -2652, 4168 },  // Bokoblin_Senior
+    { 334942394u, 0, 79, 3, -4256, 177, 1966, 131084 },  // Lizalfos_Junior
+    { 337478064u, 0, 46, 9, -54, 30, 25, 2695432 },  // Guardian_Mini_Junior
+    { 348534063u, 0, 156, 5, -443, 127, 1120, 459784 },  // Bokoblin_Bone_Junior
+    { 351107974u, 0, 51, 11, 1274, 134, 671, 1508387 },  // Keese
+    { 355134103u, 0, 31, 4, -1070, 246, -1504, 4168 },  // Bokoblin_Senior
+    { 360894784u, 0, 101, 2, -4444, 637, 1099, 1508387 },  // Keese
+    { 362540053u, 0, 39, 14, -2021, 112, 84, 2293797 },  // Octarock
+    { 363454767u, 0, 24, 14, -1326, 140, -512, 1507363 },  // Keese_AllDay
+    { 363927198u, 0, 14, 13, 4582, 129, 3530, 459784 },  // Bokoblin_Bone_Junior
+    { 367948831u, 0, 187, 5, -575, 128, 550, 2359376 },  // Guardian_A
+    { 368192441u, 0, 264, 9, 2141, 270, -1314, 1573923 },  // Keese_Fire
+    { 369017692u, 0, 77, 13, 1655, 212, 3203, 2293797 },  // Octarock
+    { 369490277u, 0, 8, 8, 987, 110, 2624, 135213 },  // Lizalfos_Middle
+    { 372172601u, 0, 161, 2, -2898, 306, 2211, 1966128 },  // Golem_Middle
+    { 373348007u, 0, 52, 12, 3210, 172, 2996, 786453 },  // Giant_Junior
+    { 397492654u, 0, 59, 7, -193, 137, 2183, 1508387 },  // Keese
+    { 398728545u, 0, 195, 3, -3506, 169, 2378, 131084 },  // Lizalfos_Junior
+    { 408514009u, 0, 114, 4, -272, 248, -2210, 463880 },  // Bokoblin_Bone_Junior
+    { 409995480u, 0, 126, 10, 4243, 380, -186, 1840136 },  // Lizalfos_Bone_Junior
+    { 410515381u, 0, 269, 14, -1736, 255, -745, 655405 },  // Wizzrobe_Electric
+    { 418960964u, 0, 208, 10, 4605, 156, -3645, 2424912 },  // Guardian_A_Fixed_Moss
+    { 423143175u, 0, 256, 1, -3485, 303, -1071, 459784 },  // Bokoblin_Bone_Junior
+    { 433121156u, 0, 24, 14, -1320, 139, -521, 1507363 },  // Keese_AllDay
+    { 434930801u, 0, 67, 0, -7, -32, 6, 2629888 },  // Guardian_Mini_Baby
+    { 440154027u, 0, 212, 11, 3611, 544, -757, 135433 },  // Lizalfos_Guard_Junior
+    { 440723203u, 0, 93, 11, 4183, 456, -530, 135208 },  // Lizalfos_Middle
+    { 449976565u, 0, 65, 11, 4, 11, -102, 2629888 },  // Guardian_Mini_Baby
+    { 455548141u, 0, 89, 5, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 458178554u, 0, 123, 10, 4736, 103, -2233, 131117 },  // Lizalfos_Middle
+    { 460605536u, 0, 217, 11, 1167, 162, -42, 4136 },  // Bokoblin_Middle
+    { 460718121u, 0, 123, 10, 4459, 103, -2081, 2293797 },  // Octarock
+    { 461263841u, 0, 80, 9, 1930, 604, -2263, 1573411 },  // Keese_Fire_AllDay
+    { 464048049u, 0, 214, 11, 3398, 520, -936, 135176 },  // Lizalfos_Junior
+    { 464140840u, 0, 67, 0, -13, -32, -1, 2629888 },  // Guardian_Mini_Baby
+    { 464316212u, 0, 245, 1, -3929, 197, -1083, 1966160 },  // Golem_Senior
+    { 466237002u, 0, 36, 7, 1282, 524, 1940, 463880 },  // Bokoblin_Bone_Junior
+    { 478266440u, 0, 55, 14, -3187, 214, -192, 4136 },  // Bokoblin_Middle
+    { 481449694u, 0, 20, 9, 1868, 195, -862, 1507363 },  // Keese_AllDay
+    { 481698249u, 0, 0, 8, 359, 114, 1904, 1966096 },  // Golem_Junior
+    { 482068829u, 0, 73, 5, 422, 168, 688, 4136 },  // Bokoblin_Middle
+    { 484264628u, 0, 27, 7, 83, 122, 1640, 463880 },  // Bokoblin_Bone_Junior
+    { 484733704u, 0, 19, 1, -4387, 220, -1924, 1508387 },  // Keese
+    { 486520671u, 0, 138, 7, 1381, 234, 987, 4104 },  // Bokoblin_Junior
+    { 486930483u, 0, 182, 5, -320, 213, -1039, 2425040 },  // Guardian_A_Fixed_Moss
+    { 491049017u, 0, 123, 10, 4648, 106, -2178, 65581 },  // Moriblin_Middle
+    { 491623064u, 0, 85, 8, -971, 356, 3236, 1966128 },  // Golem_Middle
+    { 492671261u, 0, 227, 11, 2730, 207, -33, 1703971 },  // Keese_Electric_AllDay
+    { 493550978u, 0, 71, 1, -2950, 311, -1698, 1508387 },  // Keese
+    { 494020159u, 0, 240, 3, -3799, 119, 3653, 2164816 },  // Sandworm
+    { 502258793u, 0, 61, 2, -3079, 675, 1619, 1638435 },  // Keese_Ice_AllDay
+    { 503528502u, 0, 156, 5, -441, 128, 1110, 459784 },  // Bokoblin_Bone_Junior
+    { 505929623u, 0, 227, 11, 2720, 201, -59, 1703971 },  // Keese_Electric_AllDay
+    { 506710967u, 0, 263, 8, -398, 139, 3150, 1508387 },  // Keese
+    { 510946050u, 0, 222, 10, 3590, 122, -2497, 2555986 },  // Guardian_C
+    { 514643362u, 0, 253, 5, 382, 122, -698, 1507363 },  // Keese_AllDay
+    { 515355103u, 0, 259, 4, 865, 254, -1586, 2293797 },  // Octarock
+    { 518645526u, 0, 61, 2, -3081, 678, 1613, 1638435 },  // Keese_Ice_AllDay
+    { 519937051u, 0, 269, 14, -1807, 253, -734, 135213 },  // Lizalfos_Middle
+    { 520498369u, 0, 101, 2, -4564, 621, 743, 1508387 },  // Keese
+    { 523907031u, 0, 227, 11, 2689, 218, -216, 135176 },  // Lizalfos_Junior
+    { 545803614u, 0, 246, 4, -1408, 60, -2336, 2424912 },  // Guardian_A_Fixed_Moss
+    { 552589613u, 0, 101, 2, -4430, 613, 1012, 2230432 },  // Octarock_Desert
+    { 555729773u, 0, 274, 11, 1725, 124, -93, 1507363 },  // Keese_AllDay
+    { 556497332u, 0, 67, 0, -4039, 196, -2632, 1508387 },  // Keese
+    { 557056845u, 0, 182, 5, -254, 304, -957, 2556114 },  // Guardian_C
+    { 562690853u, 0, 63, 0, -2959, 352, -3525, 4168 },  // Bokoblin_Senior
+    { 567100857u, 0, 98, 12, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 568632014u, 0, 5, 10, 4664, 106, -2830, 2359376 },  // Guardian_A_Sand
+    { 570257980u, 0, 2, 11, 3126, 532, -882, 1704994 },  // Keese_Electric
+    { 573140497u, 0, 77, 13, 1561, 246, 2789, 4168 },  // Bokoblin_Senior
+    { 574099397u, 0, 87, 8, 647, 162, 3174, 463880 },  // Bokoblin_Bone_Junior
+    { 587524306u, 0, 86, 11, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 601164113u, 0, 264, 9, 2130, 386, -1490, 1573923 },  // Keese_Fire
+    { 602078386u, 0, 31, 4, -1030, 209, -1715, 4168 },  // Bokoblin_Senior
+    { 604932524u, 0, 182, 5, -318, 288, -969, 2490704 },  // Guardian_B
+    { 606804264u, 0, 195, 3, -3939, 165, 2336, 1703971 },  // Keese_Electric_AllDay
+    { 625658228u, 0, 57, 12, 3222, 164, 2639, 1507363 },  // Keese_AllDay
+    { 626309166u, 0, 186, 5, -357, 130, -471, 2359504 },  // Guardian_A
+    { 628592519u, 0, 267, 12, 2831, 211, 2274, 1508387 },  // Keese
+    { 632783191u, 0, 123, 10, 4504, 103, -2051, 2293797 },  // Octarock
+    { 635013852u, 0, 74, 14, -2293, 417, 532, 459784 },  // Bokoblin_Bone_Junior
+    { 638100967u, 0, 223, 15, 0, 165, 25, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 645337006u, 0, 90, 5, -836, 163, -440, 2555986 },  // Guardian_C
+    { 648092042u, 0, 61, 2, -2920, 656, 1294, 2097232 },  // Golem_Ice
+    { 650808215u, 0, 39, 14, -2060, 112, 107, 2293797 },  // Octarock
+    { 652096048u, 0, 69, 1, -3766, 249, -2170, 4168 },  // Bokoblin_Senior
+    { 675322964u, 0, 42, 11, 1477, 115, -468, 135181 },  // Lizalfos_Junior
+    { 675606334u, 0, 81, 6, 0, 0, -8, 2629888 },  // Guardian_Mini_Baby
+    { 678521571u, 0, 68, 0, -2680, 487, -2395, 1508387 },  // Keese
+    { 684303411u, 0, 208, 10, 4633, 248, -3657, 2555986 },  // Guardian_C
+    { 691002666u, 0, 188, 14, -1330, 199, -849, 4168 },  // Bokoblin_Senior
+    { 695489465u, 0, 107, 9, 2716, 348, -3309, 1508387 },  // Keese
+    { 703856495u, 0, 81, 6, -1294, 319, 2094, 1639458 },  // Keese_Ice
+    { 711623739u, 0, 21, 3, 14, 3, 8, 2629888 },  // Guardian_Mini_Baby
+    { 716341778u, 0, 242, 11, 2408, 114, -240, 131080 },  // Lizalfos_Junior
+    { 721874498u, 0, 268, 13, 1540, 200, 3243, 2230437 },  // Octarock_Desert
+    { 731812326u, 0, 186, 5, -417, 134, -415, 2424912 },  // Guardian_A_Fixed_Moss
+    { 734329321u, 0, 114, 4, -249, 247, -2186, 1840136 },  // Lizalfos_Bone_Junior
+    { 743552386u, 0, 118, 3, -1847, 365, 3003, 2359376 },  // Guardian_A_Sand
+    { 744366118u, 0, 123, 10, 4595, 105, -2074, 131117 },  // Lizalfos_Middle
+    { 744877403u, 0, 264, 9, 2287, 431, -1775, 2359888 },  // Guardian_A
+    { 751042018u, 0, 26, 13, 0, 0, 5, 2695432 },  // Guardian_Mini_Junior
+    { 751063482u, 0, 59, 6, -464, 178, 1994, 463880 },  // Bokoblin_Bone_Junior
+    { 752859259u, 0, 26, 13, 2795, 195, 3210, 1508387 },  // Keese
+    { 755168109u, 0, 14, 13, 4704, 103, 3622, 2293797 },  // Octarock
+    { 765696010u, 0, 155, 10, 3480, 210, -2252, 1508387 },  // Keese
+    { 766169018u, 0, 46, 9, -54, 30, 33, 2695432 },  // Guardian_Mini_Junior
+    { 766915581u, 0, 101, 2, -4498, 614, 752, 2230432 },  // Octarock_Desert
+    { 767565309u, 0, 33, 12, 2224, 141, 1542, 1507363 },  // Keese_AllDay
+    { 770019455u, 0, 57, 12, 3203, 165, 2653, 1507363 },  // Keese_AllDay
+    { 774296036u, 0, 74, 14, -2120, 293, 638, 463880 },  // Bokoblin_Bone_Junior
+    { 780743541u, 0, 263, 8, 51, 103, 3144, 2293797 },  // Octarock
+    { 782754550u, 0, 267, 12, 2567, 201, 1984, 4104 },  // Bokoblin_Junior
+    { 783514868u, 0, 242, 11, 2680, 217, -256, 135176 },  // Lizalfos_Junior
+    { 788165233u, 0, 84, 8, -638, 238, 3081, 4136 },  // Bokoblin_Middle
+    { 791680943u, 0, 223, 15, 0, 72, 40, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 793358765u, 0, 115, 2, -3638, 598, 957, 1508387 },  // Keese
+    { 796874290u, 0, 225, 15, 6, 17, 20, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 798905762u, 0, 227, 11, 2855, 189, -18, 131080 },  // Lizalfos_Junior
+    { 800539081u, 0, 141, 8, 533, 154, 3321, 4136 },  // Bokoblin_Middle
+    { 804123957u, 0, 74, 14, -2356, 308, 187, 1774600 },  // Moriblin_Bone_Junior
+    { 810047634u, 0, 163, 9, 1259, 439, -2274, 1508387 },  // Keese
+    { 810427046u, 0, 225, 15, -12, 30, -24, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 815333515u, 0, 197, 7, 306, 112, 1543, 2293797 },  // Octarock
+    { 818840547u, 0, 94, 14, -2700, 115, 448, 131117 },  // Lizalfos_Middle
+    { 820633798u, 0, 267, 12, 2651, 232, 2427, 1638435 },  // Keese_Ice_AllDay
+    { 825326301u, 0, 251, 13, 3004, 103, 3750, 2293797 },  // Octarock
+    { 827692418u, 0, 14, 13, 4459, 103, 3618, 2293797 },  // Octarock
+    { 838424952u, 0, 42, 9, 1811, 207, -761, 1508387 },  // Keese
+    { 840299716u, 0, 256, 1, -3516, 304, -1075, 459784 },  // Bokoblin_Bone_Junior
+    { 843994347u, 0, 252, 6, -639, 174, 1909, 1508387 },  // Keese
+    { 853217538u, 0, 95, 5, 772, 153, -1014, 1966128 },  // Golem_Middle
+    { 856671268u, 0, 208, 10, 4678, 248, -3658, 2555986 },  // Guardian_C
+    { 859295607u, 0, 46, 9, 50, 32, -10, 2629888 },  // Guardian_Mini_Baby
+    { 861228407u, 0, 103, 0, -3588, 370, -2708, 1639459 },  // Keese_Ice
+    { 865811446u, 0, 85, 8, -637, 246, 3468, 463880 },  // Bokoblin_Bone_Junior
+    { 882233695u, 0, 274, 11, 1730, 125, -100, 1507363 },  // Keese_AllDay
+    { 887589490u, 0, 137, 5, -734, 146, -869, 2555986 },  // Guardian_C
+    { 888231907u, 0, 51, 11, 1856, 114, 406, 2359376 },  // Guardian_A
+    { 900640974u, 0, 244, 14, -2827, 353, -693, 1508387 },  // Keese
+    { 900880028u, 0, 8, 13, 1192, 244, 2667, 2424912 },  // Guardian_A_Fixed_Moss
+    { 903357653u, 0, 274, 11, 1526, 115, -181, 4365 },  // Bokoblin_Guard_Junior
+    { 910707400u, 0, 156, 5, -319, 127, 1290, 4109 },  // Bokoblin_Junior
+    { 916290142u, 0, 37, 0, -1851, 351, -3106, 463880 },  // Bokoblin_Bone_Junior
+    { 924505285u, 0, 5, 10, 4461, 310, -3035, 2424912 },  // Guardian_A_Fixed_Moss
+    { 927560093u, 0, 30, 3, -34, 7, -3, 2695432 },  // Guardian_Mini_Junior
+    { 933089512u, 0, 123, 10, 4757, 106, -2006, 65581 },  // Moriblin_Middle
+    { 936923481u, 0, 50, 3, -3185, 134, 2171, 131084 },  // Lizalfos_Junior
+    { 939468739u, 0, 118, 3, -1730, 177, 3432, 1840136 },  // Lizalfos_Bone_Junior
+    { 939593119u, 0, 268, 13, 1295, 188, 3234, 2293797 },  // Octarock
+    { 941383066u, 0, 39, 14, -2046, 396, 301, 1770504 },  // Moriblin_Bone_Junior
+    { 942016425u, 0, 220, 4, 400, 216, -1440, 4136 },  // Bokoblin_Middle
+    { 952572607u, 0, 121, 4, 776, 277, -2299, 2293797 },  // Octarock
+    { 953615098u, 0, 242, 11, 2542, 133, -300, 2293797 },  // Octarock
+    { 955775802u, 0, 74, 14, -2516, 306, 647, 1840141 },  // Lizalfos_Bone_Junior
+    { 960373588u, 0, 235, 11, 919, 198, -408, 1507363 },  // Keese_AllDay
+    { 961430505u, 0, 269, 14, -1758, 255, -798, 331821 },  // Lizalfos_Electric
+    { 962960752u, 0, 97, 13, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 966286228u, 0, 127, 4, -1256, 24, -2416, 2424912 },  // Guardian_A_Fixed_Moss
+    { 969174750u, 0, 242, 11, 2590, 133, -334, 2293797 },  // Octarock
+    { 971772811u, 0, 65, 5, 386, 146, 131, 1507363 },  // Keese_AllDay
+    { 975119268u, 0, 118, 3, -2096, 318, 3038, 1966128 },  // Golem_Middle
+    { 987142984u, 0, 93, 11, 4182, 456, -521, 135208 },  // Lizalfos_Middle
+    { 988946681u, 0, 118, 3, -1740, 177, 3352, 463880 },  // Bokoblin_Bone_Junior
+    { 993758523u, 0, 235, 5, 539, 171, -723, 1507363 },  // Keese_AllDay
+    { 996206242u, 0, 225, 15, 0, 50, 43, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 997420845u, 0, 262, 7, 986, 118, 1383, 1508387 },  // Keese
+    { 1006348772u, 0, 242, 11, 2394, 112, -206, 2293797 },  // Octarock
+    { 1007641955u, 0, 227, 11, 2860, 271, -194, 2293797 },  // Octarock
+    { 1009936452u, 0, 208, 10, 4643, 248, -3613, 2555986 },  // Guardian_C
+    { 1015583519u, 0, 115, 2, -3814, 757, 853, 266284 },  // Lizalfos_Ice
+    { 1022694805u, 0, 75, 1, 14, 26, 21, 2695432 },  // Guardian_Mini_Junior
+    { 1024464392u, 0, 29, 6, -1201, 355, 2194, 1639458 },  // Keese_Ice
+    { 1026285922u, 0, 230, 5, 120, 128, 272, 2359376 },  // Guardian_A
+    { 1034399304u, 0, 173, 5, -153, 210, -827, 69837 },  // Moriblin_Senior
+    { 1036545592u, 0, 10, 5, -434, 126, -218, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1043107442u, 0, 42, 9, 1807, 203, -736, 1508387 },  // Keese
+    { 1043864812u, 0, 75, 14, -3927, 161, -91, 1508387 },  // Keese
+    { 1054148190u, 0, 94, 14, -2832, 132, 402, 1507363 },  // Keese_AllDay
+    { 1055128006u, 0, 61, 2, -3427, 637, 1160, 1639459 },  // Keese_Ice
+    { 1058302183u, 0, 95, 5, 627, 154, -949, 463880 },  // Bokoblin_Bone_Junior
+    { 1058993090u, 0, 50, 3, -3231, 130, 2244, 1508387 },  // Keese
+    { 1063952470u, 0, 134, 11, 3992, 353, -159, 1966133 },  // Golem_Middle
+    { 1064468066u, 0, 266, 11, 2306, 153, -8, 135181 },  // Lizalfos_Junior
+    { 1068689744u, 0, 33, 12, 2226, 142, 1540, 1507363 },  // Keese_AllDay
+    { 1070219736u, 0, 164, 13, 1128, 108, 3664, 4136 },  // Bokoblin_Middle
+    { 1075948302u, 0, 33, 12, 2231, 143, 1537, 1507363 },  // Keese_AllDay
+    { 1077238452u, 0, 242, 11, 2619, 207, -194, 135433 },  // Lizalfos_Guard_Junior
+    { 1095957187u, 0, 80, 9, 1926, 604, -2262, 1573411 },  // Keese_Fire_AllDay
+    { 1098862896u, 0, 246, 4, -1345, 29, -2359, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1104265778u, 0, 259, 4, 911, 253, -1627, 2293797 },  // Octarock
+    { 1104857829u, 0, 120, 10, 4777, 199, -3743, 1507363 },  // Keese_AllDay
+    { 1108646018u, 0, 54, 3, -3748, 431, 1410, 2818056 },  // Assassin_Shooter_Junior
+    { 1115663945u, 0, 262, 7, 860, 121, 1689, 1508387 },  // Keese
+    { 1115872285u, 0, 61, 2, -3428, 637, 1154, 1639459 },  // Keese_Ice
+    { 1116061641u, 0, 259, 4, 834, 262, -1611, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1125247524u, 0, 51, 11, 1491, 115, 484, 135181 },  // Lizalfos_Junior
+    { 1129871460u, 0, 246, 4, -1352, 42, -2305, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1131939274u, 0, 127, 4, -1187, 55, -2491, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1132805248u, 0, 237, 2, -4225, 785, 643, 2230432 },  // Octarock_Desert
+    { 1133351874u, 0, 153, 8, -362, 131, 3558, 1508387 },  // Keese
+    { 1135865826u, 0, 102, 0, -3009, 545, -2695, 1638435 },  // Keese_Ice_AllDay
+    { 1138226578u, 0, 173, 5, -190, 195, -860, 69837 },  // Moriblin_Senior
+    { 1139672194u, 0, 100, 10, 3944, 167, -2706, 4136 },  // Bokoblin_Middle
+    { 1151077216u, 0, 153, 8, -495, 194, 3680, 4104 },  // Bokoblin_Junior
+    { 1153700649u, 0, 208, 10, 4775, 199, -3572, 1507363 },  // Keese_AllDay
+    { 1154195335u, 0, 103, 0, -3594, 370, -2712, 1639459 },  // Keese_Ice
+    { 1155619029u, 0, 128, 0, -882, 340, -3593, 2230432 },  // Octarock_Desert
+    { 1163152111u, 0, 227, 11, 2659, 204, -80, 135176 },  // Lizalfos_Junior
+    { 1165217239u, 0, 227, 11, 2712, 203, -65, 1703971 },  // Keese_Electric_AllDay
+    { 1165739025u, 0, 265, 10, 3379, 524, -1555, 2555986 },  // Guardian_C
+    { 1166428344u, 0, 225, 15, -2, -4, -36, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 1167117503u, 0, 26, 13, 3089, 268, 3150, 4136 },  // Bokoblin_Middle
+    { 1172815045u, 0, 29, 6, -928, 273, 2303, 463880 },  // Bokoblin_Bone_Junior
+    { 1173855322u, 0, 279, 8, 902, 116, 2702, 1048613 },  // Chuchu_Electric_Middle
+    { 1176263695u, 0, 264, 9, 2173, 330, -1488, 1573923 },  // Keese_Fire
+    { 1177836096u, 0, 123, 10, 4687, 103, -2155, 2293797 },  // Octarock
+    { 1180660342u, 0, 263, 8, -394, 143, 3123, 1508387 },  // Keese
+    { 1190835183u, 0, 186, 5, -101, 133, -416, 2359376 },  // Guardian_A
+    { 1198221392u, 0, 82, 11, 4656, 298, -1126, 1508386 },  // Keese_Swarm
+    { 1199028694u, 0, 190, 4, 808, 207, -1473, 463880 },  // Bokoblin_Bone_Junior
+    { 1201046820u, 0, 227, 11, 2728, 208, -33, 1703971 },  // Keese_Electric_AllDay
+    { 1205242466u, 0, 163, 9, 1265, 439, -2277, 1508387 },  // Keese
+    { 1207153239u, 0, 42, 11, 1479, 115, -390, 135181 },  // Lizalfos_Junior
+    { 1219994204u, 0, 12, 5, -865, 134, 988, 1508387 },  // Keese
+    { 1233253507u, 0, 67, 1, -4251, 86, -2187, 2293797 },  // Octarock
+    { 1246630497u, 0, 21, 3, -1699, 207, 2692, 135180 },  // Lizalfos_Junior
+    { 1248430057u, 0, 138, 7, 928, 117, 1212, 4104 },  // Bokoblin_Junior
+    { 1258242981u, 0, 235, 11, 921, 198, -404, 1507363 },  // Keese_AllDay
+    { 1258322447u, 0, 208, 10, 4654, 156, -3621, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1263357705u, 0, 33, 12, 2247, 139, 1542, 1507363 },  // Keese_AllDay
+    { 1266903253u, 0, 56, 6, -7, 38, -13, 2629888 },  // Guardian_Mini_Baby
+    { 1267769360u, 0, 126, 11, 4518, 161, 237, 1507363 },  // Keese_AllDay
+    { 1280645090u, 0, 238, 14, -1945, 226, 532, 463880 },  // Bokoblin_Bone_Junior
+    { 1286343175u, 0, 264, 9, 2158, 354, -1499, 1573923 },  // Keese_Fire
+    { 1287285078u, 0, 264, 9, 2264, 268, -1483, 1573922 },  // Keese_Fire
+    { 1287559097u, 0, 189, 5, 256, 142, -914, 1901584 },  // Giant_Bone
+    { 1289452563u, 0, 138, 7, 957, 115, 1327, 4109 },  // Bokoblin_Junior
+    { 1294194296u, 0, 21, 3, -1645, 152, 2543, 135180 },  // Lizalfos_Junior
+    { 1294616395u, 0, 84, 8, -648, 237, 3071, 4104 },  // Bokoblin_Junior
+    { 1294826328u, 0, 57, 12, 3219, 166, 2643, 1507363 },  // Keese_AllDay
+    { 1296050365u, 0, 138, 7, 927, 119, 1141, 4104 },  // Bokoblin_Junior
+    { 1305063122u, 0, 2, 11, 3251, 526, -933, 135176 },  // Lizalfos_Junior
+    { 1320807407u, 0, 55, 14, -3188, 213, -201, 4136 },  // Bokoblin_Middle
+    { 1322934198u, 0, 274, 11, 1474, 114, -39, 135181 },  // Lizalfos_Junior
+    { 1327904397u, 0, 74, 14, -2298, 453, 330, 1840136 },  // Lizalfos_Bone_Junior
+    { 1329210538u, 0, 3, 10, 3372, 475, -1432, 2555986 },  // Guardian_C
+    { 1339947119u, 0, 170, 7, -185, 133, 2206, 1508387 },  // Keese
+    { 1340964342u, 0, 209, 8, 1109, 101, 3791, 135213 },  // Lizalfos_Middle
+    { 1342135723u, 0, 216, 5, -1344, 115, 770, 4141 },  // Bokoblin_Middle
+    { 1347313845u, 0, 3, 10, 3625, 195, -1603, 2359376 },  // Guardian_A
+    { 1349980722u, 0, 10, 5, -254, 130, -334, 2359376 },  // Guardian_A
+    { 1355641488u, 0, 73, 5, 413, 168, 705, 4104 },  // Bokoblin_Junior
+    { 1360093965u, 0, 190, 4, 790, 204, -1476, 463880 },  // Bokoblin_Bone_Junior
+    { 1360983144u, 0, 93, 10, 4158, 388, -1006, 4136 },  // Bokoblin_Middle
+    { 1363657073u, 0, 74, 14, -2556, 303, 493, 1840136 },  // Lizalfos_Bone_Junior
+    { 1372356658u, 0, 43, 9, 2373, 508, -1999, 2032208 },  // Golem_Fire
+    { 1373908271u, 0, 242, 11, 2626, 210, -234, 135433 },  // Lizalfos_Guard_Junior
+    { 1376003649u, 0, 35, 11, 3627, 309, 318, 135208 },  // Lizalfos_Middle
+    { 1378501193u, 0, 237, 2, -4207, 792, 689, 2230432 },  // Octarock_Desert
+    { 1378881157u, 0, 267, 12, 2560, 187, 2219, 1507363 },  // Keese_AllDay
+    { 1386907804u, 0, 222, 10, 4016, 160, -2356, 463880 },  // Bokoblin_Bone_Junior
+    { 1387514970u, 0, 88, 5, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 1388604117u, 0, 208, 10, 4715, 156, -3630, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1392761261u, 0, 169, 1, -3486, 288, -2085, 1639459 },  // Keese_Ice
+    { 1396251553u, 0, 93, 11, 3864, 592, -603, 720912 },  // Lynel_Junior_Mountain
+    { 1398978899u, 0, 178, 5, -454, 225, -859, 2490704 },  // Guardian_B
+    { 1399276135u, 0, 264, 9, 2150, 360, -1508, 1573923 },  // Keese_Fire
+    { 1400345945u, 0, 83, 9, 1646, 433, -1890, 1573411 },  // Keese_Fire_AllDay
+    { 1403815529u, 0, 73, 5, 392, 174, 637, 4104 },  // Bokoblin_Junior
+    { 1405792760u, 0, 86, 11, 2260, 120, -266, 135208 },  // Lizalfos_Middle
+    { 1410780922u, 0, 222, 10, 3637, 122, -2570, 2555986 },  // Guardian_C
+    { 1428723325u, 0, 279, 8, 916, 119, 2876, 135213 },  // Lizalfos_Middle
+    { 1429678381u, 0, 198, 7, 1406, 229, 1205, 2359376 },  // Guardian_A
+    { 1430838647u, 0, 54, 3, -3812, 413, 1521, 2818056 },  // Assassin_Shooter_Junior
+    { 1440102021u, 0, 124, 13, 2433, 327, 2787, 459784 },  // Bokoblin_Bone_Junior
+    { 1450825465u, 0, 262, 7, 1187, 254, 1643, 1966096 },  // Golem_Junior
+    { 1452814699u, 0, 77, 13, 1769, 389, 2808, 1703971 },  // Keese_Electric_AllDay
+    { 1457318060u, 0, 155, 10, 3479, 210, -2258, 1508387 },  // Keese
+    { 1457374293u, 0, 83, 9, 1642, 432, -1893, 1573411 },  // Keese_Fire_AllDay
+    { 1457730130u, 0, 156, 5, -424, 127, 1124, 459784 },  // Bokoblin_Bone_Junior
+    { 1458275381u, 0, 81, 6, -1304, 318, 2086, 1639458 },  // Keese_Ice
+    { 1460989990u, 0, 176, 5, -40, 198, -818, 2490704 },  // Guardian_B
+    { 1466630772u, 0, 153, 8, -420, 174, 3794, 4136 },  // Bokoblin_Middle
+    { 1469234556u, 0, 177, 5, -40, 260, -960, 2556114 },  // Guardian_C
+    { 1470145664u, 0, 126, 11, 3948, 146, 413, 1508387 },  // Keese
+    { 1481502521u, 0, 195, 3, -3764, 136, 2546, 1840136 },  // Lizalfos_Bone_Junior
+    { 1483199075u, 0, 225, 15, 4, -12, 5, 2629888 },  // Guardian_Mini_Baby_Dark
+    { 1501359208u, 0, 268, 13, 1292, 188, 3154, 2293797 },  // Octarock
+    { 1503606483u, 0, 195, 3, -3763, 137, 2536, 1840136 },  // Lizalfos_Bone_Junior
+    { 1504712451u, 0, 74, 14, -2563, 304, 497, 1840136 },  // Lizalfos_Bone_Junior
+    { 1504925224u, 0, 83, 9, 1633, 433, -1884, 1573411 },  // Keese_Fire_AllDay
+    { 1506956104u, 0, 69, 1, -14, -34, -7, 2629888 },  // Guardian_Mini_Baby
+    { 1511851059u, 0, 177, 5, -146, 128, -960, 1310885 },  // Golem_Little
+    { 1514696366u, 0, 127, 4, -1160, 23, -2620, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1516711804u, 0, 50, 3, -45, 144, 13, 2629888 },  // Guardian_Mini_Baby
+    { 1519366603u, 0, 268, 13, 1302, 188, 3198, 2293797 },  // Octarock
+    { 1520705379u, 0, 102, 0, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 1525637263u, 0, 39, 14, -2187, 311, 167, 1774600 },  // Moriblin_Bone_Junior
+    { 1531013771u, 0, 26, 13, 2792, 195, 3204, 1508387 },  // Keese
+    { 1532176960u, 0, 224, 15, 1, -0, -17, 2629888 },  // Guardian_Mini_Baby_Dark
+    { 1532614312u, 0, 74, 14, -2348, 306, 179, 1774600 },  // Moriblin_Bone_Junior
+    { 1537103879u, 0, 175, 5, -253, 192, -840, 69837 },  // Moriblin_Senior
+    { 1539531052u, 0, 56, 6, -656, 172, 1521, 463880 },  // Bokoblin_Bone_Junior
+    { 1543401762u, 0, 264, 9, 2396, 255, -1633, 2359376 },  // Guardian_A
+    { 1545237730u, 0, 164, 13, 1138, 107, 3674, 4168 },  // Bokoblin_Senior
+    { 1550472069u, 0, 141, 8, 519, 154, 3343, 4136 },  // Bokoblin_Middle
+    { 1551668948u, 0, 115, 2, -4080, 791, 708, 2230432 },  // Octarock_Desert
+    { 1563464172u, 0, 51, 7, 1438, 207, 785, 4104 },  // Bokoblin_Junior
+    { 1567912123u, 0, 123, 10, 4668, 103, -2275, 2293797 },  // Octarock
+    { 1573377874u, 0, 264, 9, 2107, 336, -1374, 1573923 },  // Keese_Fire
+    { 1577003372u, 0, 271, 8, 568, 106, 3948, 2359376 },  // Guardian_A
+    { 1583393853u, 0, 227, 11, 2729, 208, -30, 1703971 },  // Keese_Electric_AllDay
+    { 1596668682u, 0, 74, 14, -2629, 326, 613, 459784 },  // Bokoblin_Bone_Junior
+    { 1597086243u, 0, 2, 11, 3270, 535, -989, 135176 },  // Lizalfos_Junior
+    { 1603298937u, 0, 274, 11, 1439, 115, -36, 135181 },  // Lizalfos_Junior
+    { 1604675775u, 0, 101, 2, -4359, 625, 1017, 2230432 },  // Octarock_Desert
+    { 1609545747u, 0, 68, 0, -2680, 487, -2399, 1508387 },  // Keese
+    { 1611635534u, 0, 52, 13, 3352, 282, 3242, 1508387 },  // Keese
+    { 1618174821u, 0, 58, 5, 6, 8, -34, 2695432 },  // Guardian_Mini_Junior
+    { 1621163733u, 0, 227, 11, 2818, 185, 51, 131080 },  // Lizalfos_Junior
+    { 1628494291u, 0, 173, 5, -152, 211, -899, 135373 },  // Lizalfos_Senior
+    { 1634164865u, 0, 24, 14, -1321, 139, -513, 1507363 },  // Keese_AllDay
+    { 1636855218u, 0, 93, 11, 4624, 359, -639, 2293797 },  // Octarock
+    { 1642347852u, 0, 100, 10, 3840, 155, -2804, 4136 },  // Bokoblin_Middle
+    { 1646003120u, 0, 101, 2, -4447, 637, 1097, 1508387 },  // Keese
+    { 1646276122u, 0, 213, 10, 3884, 354, -957, 4136 },  // Bokoblin_Middle
+    { 1656243848u, 0, 126, 11, 4147, 103, 566, 2293797 },  // Octarock
+    { 1667370476u, 0, 111, 4, -247, 247, -2173, 1840136 },  // Lizalfos_Bone_Junior
+    { 1671622314u, 0, 145, 13, 2057, 109, 3696, 2230432 },  // Octarock_Desert
+    { 1677477271u, 0, 23, 3, -10, 8, 42, 2629888 },  // Guardian_Mini_Baby
+    { 1680616240u, 0, 242, 11, 2468, 130, -209, 131080 },  // Lizalfos_Junior
+    { 1681368831u, 0, 123, 10, 4012, 124, -2164, 463880 },  // Bokoblin_Bone_Junior
+    { 1684538706u, 0, 126, 11, 4163, 103, 507, 2293797 },  // Octarock
+    { 1684711544u, 0, 152, 0, -3074, 478, -2918, 2097232 },  // Golem_Ice
+    { 1688324317u, 0, 115, 2, -3802, 760, 866, 266284 },  // Lizalfos_Ice
+    { 1692288152u, 0, 246, 0, -1590, 349, -2853, 4168 },  // Bokoblin_Senior
+    { 1693900535u, 0, 65, 11, -2, 9, -46, 2629888 },  // Guardian_Mini_Baby
+    { 1696615707u, 0, 37, 0, 16, 0, 24, 2695432 },  // Guardian_Mini_Junior
+    { 1698864303u, 0, 34, 7, 1940, 144, 2396, 1901584 },  // Giant_Bone
+    { 1704283284u, 0, 227, 11, 2906, 254, -90, 135176 },  // Lizalfos_Junior
+    { 1706237799u, 0, 235, 5, 535, 170, -726, 1507363 },  // Keese_AllDay
+    { 1708573951u, 0, 227, 11, 2890, 248, -84, 135181 },  // Lizalfos_Junior
+    { 1712688420u, 0, 71, 1, -2953, 311, -1692, 1508387 },  // Keese
+    { 1714130641u, 0, 175, 5, -167, 129, -754, 2425040 },  // Guardian_A_Fixed_Moss
+    { 1721655973u, 0, 74, 14, -2217, 372, 584, 1901584 },  // Giant_Bone
+    { 1722172746u, 0, 123, 10, 4488, 106, -2284, 4136 },  // Bokoblin_Middle
+    { 1729595208u, 0, 59, 7, -316, 127, 1887, 459784 },  // Bokoblin_Bone_Junior
+    { 1730908603u, 0, 95, 5, 966, 188, -671, 1840136 },  // Lizalfos_Bone_Junior
+    { 1732119069u, 0, 123, 10, 4498, 106, -2290, 4361 },  // Bokoblin_Guard_Junior
+    { 1734022564u, 0, 95, 5, 723, 195, -908, 1573922 },  // Keese_Fire
+    { 1735350880u, 0, 200, 0, -4442, 396, -3377, 1508387 },  // Keese
+    { 1736524803u, 0, 11, 5, -115, 128, -100, 2359376 },  // Guardian_A
+    { 1744222214u, 0, 200, 0, -4048, 301, -3216, 1508387 },  // Keese
+    { 1746021691u, 0, 128, 0, -941, 333, -3627, 463880 },  // Bokoblin_Bone_Junior
+    { 1749371295u, 0, 230, 5, 166, 129, 282, 463880 },  // Bokoblin_Bone_Junior
+    { 1751792522u, 0, 263, 8, 55, 103, 3175, 2293797 },  // Octarock
+    { 1762986740u, 0, 187, 5, -546, 128, 534, 4104 },  // Bokoblin_Junior
+    { 1766637772u, 0, 93, 11, 4187, 456, -521, 135176 },  // Lizalfos_Junior
+    { 1769420262u, 0, 61, 2, -3078, 679, 1616, 1638435 },  // Keese_Ice_AllDay
+    { 1772714139u, 0, 122, 4, 215, 280, -3213, 917509 },  // Chuchu_Fire_Junior
+    { 1790138682u, 0, 158, 3, -1637, 86, 2066, 4136 },  // Bokoblin_Middle
+    { 1792291780u, 0, 208, 10, 4670, 156, -3670, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1793702270u, 0, 101, 2, -4457, 617, 1022, 2230432 },  // Octarock_Desert
+    { 1795667543u, 0, 175, 5, -292, 172, -727, 2425040 },  // Guardian_A_Fixed_Moss
+    { 1797016280u, 0, 190, 4, 811, 218, -1522, 4173 },  // Bokoblin_Senior
+    { 1804304434u, 0, 223, 15, 8, 131, -4, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 1805737410u, 0, 74, 14, -2623, 326, 615, 459784 },  // Bokoblin_Bone_Junior
+    { 1805862402u, 0, 176, 5, -15, 209, -741, 2556114 },  // Guardian_C
+    { 1819240334u, 0, 235, 11, 919, 197, -414, 1507363 },  // Keese_AllDay
+    { 1820487938u, 0, 174, 5, -382, 223, -825, 2490704 },  // Guardian_B
+    { 1825809252u, 0, 269, 14, -1778, 253, -715, 135213 },  // Lizalfos_Middle
+    { 1828415426u, 0, 227, 11, 2931, 254, -86, 135176 },  // Lizalfos_Junior
+    { 1831683864u, 0, 10, 5, -310, 131, -272, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1832139775u, 0, 61, 2, -2735, 623, 1425, 1639459 },  // Keese_Ice
+    { 1833120021u, 0, 93, 11, 4209, 461, -529, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1847558585u, 0, 177, 5, -92, 258, -1009, 2490704 },  // Guardian_B
+    { 1854848864u, 0, 74, 14, -1984, 260, 514, 463880 },  // Bokoblin_Bone_Junior
+    { 1857268230u, 0, 70, 8, -25, 0, 16, 2629888 },  // Guardian_Mini_Baby
+    { 1860818910u, 0, 104, 0, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 1866749864u, 0, 95, 5, 957, 191, -642, 1840136 },  // Lizalfos_Bone_Junior
+    { 1868928329u, 0, 89, 5, -629, 129, -254, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1887892887u, 0, 192, 5, 171, 131, -476, 2424912 },  // Guardian_A_Fixed_Moss
+    { 1894349074u, 0, 57, 12, 3187, 180, 2054, 1508386 },  // Keese
+    { 1897317715u, 0, 74, 14, -2324, 295, 761, 1774600 },  // Moriblin_Bone_Junior
+    { 1901107858u, 0, 180, 5, -4, 142, -1096, 2425040 },  // Guardian_A_Fixed_Moss
+    { 1907800642u, 0, 39, 14, -1953, 312, 419, 1840141 },  // Lizalfos_Bone_Junior
+    { 1909203692u, 0, 83, 9, 1816, 384, -1562, 201261 },  // Lizalfos_Fire
+    { 1911264226u, 0, 264, 9, 2069, 404, -1450, 1573923 },  // Keese_Fire
+    { 1912092088u, 0, 24, 14, -1323, 139, -510, 1507363 },  // Keese_AllDay
+    { 1917343809u, 0, 121, 4, 772, 277, -2311, 2293797 },  // Octarock
+    { 1919386742u, 0, 257, 2, -3798, 355, 1756, 2230432 },  // Octarock_Desert
+    { 1923775474u, 0, 74, 14, -2203, 414, 280, 463880 },  // Bokoblin_Bone_Junior
+    { 1924033738u, 0, 242, 11, 2620, 208, -265, 135433 },  // Lizalfos_Guard_Junior
+    { 1931794335u, 0, 44, 9, -27, 0, -20, 2629888 },  // Guardian_Mini_Baby
+    { 1938033767u, 0, 195, 3, -3934, 163, 2331, 1703971 },  // Keese_Electric_AllDay
+    { 1939322068u, 0, 262, 7, 863, 121, 1691, 1508387 },  // Keese
+    { 1943962273u, 0, 177, 5, -137, 127, -956, 1966293 },  // Golem_Senior
+    { 1947791879u, 0, 235, 11, 921, 198, -407, 1507363 },  // Keese_AllDay
+    { 1952837341u, 0, 118, 3, -1732, 177, 3353, 463880 },  // Bokoblin_Bone_Junior
+    { 1960568416u, 0, 50, 3, -3186, 157, 2168, 131084 },  // Lizalfos_Junior
+    { 1960688318u, 0, 66, 13, 1477, 103, 3900, 2293797 },  // Octarock
+    { 1963028406u, 0, 122, 4, 362, 293, -3041, 1507362 },  // Keese_Swarm_AllDay
+    { 1964134430u, 0, 266, 11, 1921, 112, -102, 2293797 },  // Octarock
+    { 1970661977u, 0, 227, 11, 2732, 208, -29, 1703971 },  // Keese_Electric_AllDay
+    { 1981635416u, 0, 220, 5, 195, 210, -1164, 2555986 },  // Guardian_C
+    { 1982589834u, 0, 210, 4, -1866, 5, -1883, 4168 },  // Bokoblin_Senior
+    { 1983585774u, 0, 82, 11, 4641, 285, -1258, 2555986 },  // Guardian_C
+    { 1990468811u, 0, 141, 8, 458, 155, 3326, 4136 },  // Bokoblin_Middle
+    { 1993787485u, 0, 210, 4, -1770, 212, -1732, 69709 },  // Moriblin_Senior
+    { 1994007080u, 0, 79, 3, -4253, 172, 1971, 131084 },  // Lizalfos_Junior
+    { 1997460802u, 0, 0, 7, 616, 112, 1701, 2293797 },  // Octarock
+    { 2003319377u, 0, 53, 1, -3637, 247, -1668, 1508386 },  // Keese
+    { 2004731866u, 0, 17, 9, 2160, 240, -1296, 1573923 },  // Keese_Fire
+    { 2009332164u, 0, 201, 7, 1466, 204, 1329, 1966096 },  // Golem_Junior
+    { 2010459207u, 0, 61, 2, -3406, 633, 1144, 1639459 },  // Keese_Ice
+    { 2011691989u, 0, 144, 0, -3685, 343, -3822, 1639459 },  // Keese_Ice
+    { 2015083349u, 0, 122, 4, 485, 280, -3076, 458765 },  // Bokoblin_Bone_Junior_AllDay
+    { 2036635130u, 0, 185, 5, -215, 232, -1136, 2425040 },  // Guardian_A_Fixed_Moss
+    { 2041897679u, 0, 97, 13, 3722, 106, 3815, 45 },  // Bokoblin_Middle
+    { 2046803644u, 0, 241, 1, -3800, 339, -384, 1508387 },  // Keese
+    { 2048386092u, 0, 14, 13, 4588, 129, 3513, 2230432 },  // Octarock_Desert
+    { 2057283343u, 0, 91, 10, 3939, 349, -1196, 4168 },  // Bokoblin_Senior
+    { 2062214693u, 0, 123, 10, 4603, 105, -2115, 131117 },  // Lizalfos_Middle
+    { 2065166989u, 0, 188, 14, -1334, 198, -841, 4168 },  // Bokoblin_Senior
+    { 2066088197u, 0, 2, 11, 3166, 527, -956, 131112 },  // Lizalfos_Middle
+    { 2067739586u, 0, 35, 11, 3618, 310, 310, 135176 },  // Lizalfos_Junior
+    { 2072151722u, 0, 208, 10, 4773, 199, -3572, 1507363 },  // Keese_AllDay
+    { 2073400203u, 0, 180, 5, -150, 276, -1034, 2490704 },  // Guardian_B
+    { 2078709021u, 0, 75, 1, 40, 26, 33, 2695432 },  // Guardian_Mini_Junior
+    { 2078718606u, 0, 94, 14, -2664, 115, 378, 2230437 },  // Octarock_Desert
+    { 2080410037u, 0, 46, 9, 1336, 507, -3043, 2032208 },  // Golem_Fire
+    { 2083797768u, 0, 39, 14, -1950, 312, 414, 1840141 },  // Lizalfos_Bone_Junior
+    { 2094718154u, 0, 264, 9, 2166, 341, -1477, 1573923 },  // Keese_Fire
+    { 2098083749u, 0, 127, 4, -872, 271, -2419, 4136 },  // Bokoblin_Middle
+    { 2098935366u, 0, 267, 12, 2812, 207, 2260, 1508387 },  // Keese
+    { 2099244869u, 0, 179, 5, -274, 261, -887, 2425040 },  // Guardian_A_Fixed_Moss
+    { 2100520590u, 0, 262, 7, 973, 115, 1380, 4109 },  // Bokoblin_Junior
+    { 2102508880u, 0, 37, 0, -1916, 363, -3074, 1638435 },  // Keese_Ice_AllDay
+    { 2108018285u, 0, 227, 11, 2812, 186, 48, 131080 },  // Lizalfos_Junior
+    { 2110680702u, 0, 225, 15, -21, 12, 9, 2629888 },  // Guardian_Mini_Baby_Dark
+    { 2112489205u, 0, 83, 9, 1796, 394, -1747, 2032208 },  // Golem_Fire
+    { 2114283371u, 0, 209, 8, 1069, 101, 3856, 131117 },  // Lizalfos_Middle
+    { 2116637744u, 0, 183, 4, -186, 275, -1375, 2555986 },  // Guardian_C
+    { 2119665199u, 0, 37, 0, -1910, 366, -3077, 1638435 },  // Keese_Ice_AllDay
+    { 2119697256u, 0, 30, 3, 2, -3, -39, 2629888 },  // Guardian_Mini_Baby
+    { 2126640931u, 0, 265, 10, 3243, 518, -1519, 2424912 },  // Guardian_A_Fixed_Moss
+    { 2129812044u, 0, 21, 3, -1679, 93, 2370, 1508387 },  // Keese
+    { 2134978500u, 0, 86, 9, 2122, 103, -624, 1508387 },  // Keese
+    { 2136066511u, 0, 123, 10, 4761, 104, -2142, 131117 },  // Lizalfos_Middle
+    { 2152768212u, 0, 279, 8, 907, 116, 2698, 1048581 },  // Chuchu_Electric_Junior
+    { 2156798233u, 0, 208, 10, 4582, 199, -3628, 1507363 },  // Keese_AllDay
+    { 2158573956u, 0, 69, 1, -3776, 249, -2164, 4168 },  // Bokoblin_Senior
+    { 2167448643u, 0, 209, 8, 824, 151, 3540, 2230432 },  // Octarock_Desert
+    { 2170931494u, 0, 264, 9, 2077, 366, -1394, 1573923 },  // Keese_Fire
+    { 2173104293u, 0, 170, 7, -178, 133, 2206, 1508387 },  // Keese
+    { 2183425501u, 0, 102, 0, -3010, 546, -2695, 1638435 },  // Keese_Ice_AllDay
+    { 2184700903u, 0, 164, 8, 796, 142, 3391, 2230432 },  // Octarock_Desert
+    { 2191726037u, 0, 253, 5, 379, 120, -700, 1507363 },  // Keese_AllDay
+    { 2194509452u, 0, 118, 3, -1945, 227, 3183, 1703971 },  // Keese_Electric_AllDay
+    { 2211571776u, 0, 267, 12, 2561, 182, 2201, 1507363 },  // Keese_AllDay
+    { 2219770993u, 0, 87, 8, 657, 162, 3168, 463880 },  // Bokoblin_Bone_Junior
+    { 2220778917u, 0, 77, 13, 1568, 248, 2780, 4168 },  // Bokoblin_Senior
+    { 2227521077u, 0, 279, 8, 902, 119, 2871, 135213 },  // Lizalfos_Middle
+    { 2238321069u, 0, 77, 13, 1771, 390, 2806, 1703971 },  // Keese_Electric_AllDay
+    { 2241197830u, 0, 31, 4, -1020, 209, -1721, 4168 },  // Bokoblin_Senior
+    { 2244505969u, 0, 264, 9, 2105, 413, -1556, 1573923 },  // Keese_Fire
+    { 2245019489u, 0, 268, 13, 1491, 165, 3333, 2230432 },  // Octarock_Desert
+    { 2249200231u, 0, 265, 10, 3210, 423, -1502, 2555986 },  // Guardian_C
+    { 2253033478u, 0, 61, 2, -3083, 677, 1611, 1638435 },  // Keese_Ice_AllDay
+    { 2256881913u, 0, 95, 5, 652, 180, -916, 1573922 },  // Keese_Fire
+    { 2263108288u, 0, 101, 2, -4561, 621, 740, 1508387 },  // Keese
+    { 2272759695u, 0, 118, 3, -1945, 227, 3185, 1703971 },  // Keese_Electric_AllDay
+    { 2276697612u, 0, 54, 3, -3753, 431, 1409, 2818056 },  // Assassin_Shooter_Junior
+    { 2278665654u, 0, 263, 8, -389, 143, 3126, 1508387 },  // Keese
+    { 2278677267u, 0, 171, 5, -201, 198, -685, 2425040 },  // Guardian_A_Fixed_Moss
+    { 2281631889u, 0, 63, 0, -2969, 352, -3519, 4168 },  // Bokoblin_Senior
+    { 2290789136u, 0, 268, 13, 1306, 188, 3165, 2293797 },  // Octarock
+    { 2291678401u, 0, 212, 11, 3845, 591, -601, 720912 },  // Lynel_Junior_Mountain
+    { 2291847006u, 0, 227, 11, 2859, 271, -186, 2293797 },  // Octarock
+    { 2293343495u, 0, 265, 10, 3333, 477, -1602, 2555986 },  // Guardian_C
+    { 2299577936u, 0, 58, 5, -65, 4, -38, 2695432 },  // Guardian_Mini_Junior
+    { 2300175972u, 0, 59, 7, -324, 126, 1916, 459784 },  // Bokoblin_Bone_Junior
+    { 2307556360u, 0, 242, 11, 2552, 133, -315, 2293797 },  // Octarock
+    { 2314194073u, 0, 48, 2, -2575, 676, 1569, 2230432 },  // Octarock_Desert
+    { 2315392512u, 0, 91, 10, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 2318275515u, 0, 71, 1, -2977, 315, -1695, 1508387 },  // Keese
+    { 2321048357u, 0, 216, 5, -1362, 115, 766, 77 },  // Bokoblin_Senior
+    { 2325055349u, 0, 220, 5, 430, 133, -1092, 2359376 },  // Guardian_A
+    { 2327009806u, 0, 59, 6, -464, 178, 1986, 463880 },  // Bokoblin_Bone_Junior
+    { 2328048419u, 0, 138, 7, 1277, 220, 1185, 2359376 },  // Guardian_A
+    { 2329449824u, 0, 260, 5, -882, 133, 284, 2424912 },  // Guardian_A_Fixed_Moss
+    { 2329875645u, 0, 190, 4, 808, 205, -1461, 463880 },  // Bokoblin_Bone_Junior
+    { 2352190641u, 0, 96, 8, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 2356207998u, 0, 262, 7, 971, 115, 1347, 45 },  // Bokoblin_Middle
+    { 2360887076u, 0, 14, 13, 4565, 123, 3528, 459784 },  // Bokoblin_Bone_Junior
+    { 2363409195u, 0, 77, 13, 1595, 212, 3189, 2293797 },  // Octarock
+    { 2363895513u, 0, 2, 11, 3126, 536, -858, 1704994 },  // Keese_Electric
+    { 2367737901u, 0, 221, 7, -177, 133, 1772, 1966128 },  // Golem_Middle
+    { 2370383102u, 0, 264, 9, 2118, 426, -1566, 1573923 },  // Keese_Fire
+    { 2370419682u, 0, 123, 10, 4475, 103, -2222, 2293797 },  // Octarock
+    { 2371846756u, 0, 188, 14, -1331, 198, -832, 4168 },  // Bokoblin_Senior
+    { 2372371592u, 0, 33, 12, 2245, 141, 1544, 1507363 },  // Keese_AllDay
+    { 2373028017u, 0, 208, 10, 4720, 156, -3665, 2359376 },  // Guardian_A_Moss
+    { 2374781961u, 0, 101, 2, -4493, 618, 915, 2230432 },  // Octarock_Desert
+    { 2377042535u, 0, 94, 14, -2666, 115, 448, 135213 },  // Lizalfos_Middle
+    { 2379919319u, 0, 253, 5, 398, 115, -641, 1310757 },  // Golem_Little
+    { 2387814319u, 0, 59, 7, -187, 137, 2182, 1508387 },  // Keese
+    { 2394648416u, 0, 29, 6, -933, 273, 2310, 463880 },  // Bokoblin_Bone_Junior
+    { 2402333550u, 0, 115, 2, -3798, 762, 900, 266284 },  // Lizalfos_Ice
+    { 2403637001u, 0, 57, 12, 3217, 166, 2642, 1507363 },  // Keese_AllDay
+    { 2404963998u, 0, 188, 14, -1341, 198, -837, 4168 },  // Bokoblin_Senior
+    { 2406259671u, 0, 61, 2, -2753, 619, 1408, 1639459 },  // Keese_Ice
+    { 2411995658u, 0, 242, 11, 2430, 112, -220, 2293797 },  // Octarock
+    { 2412278222u, 0, 122, 4, 296, 288, -3081, 1507362 },  // Keese_Swarm_AllDay
+    { 2413062540u, 0, 9, 1, -4017, 362, -1976, 1508387 },  // Keese
+    { 2423834846u, 0, 227, 11, 2695, 208, -215, 131112 },  // Lizalfos_Middle
+    { 2428658775u, 0, 75, 1, 10, 26, -27, 2629888 },  // Guardian_Mini_Baby
+    { 2431283690u, 0, 37, 0, -1847, 351, -3118, 4168 },  // Bokoblin_Senior
+    { 2437477210u, 0, 95, 5, 792, 203, -716, 1639458 },  // Keese_Ice
+    { 2446549569u, 0, 272, 10, 3697, 195, -1706, 2424912 },  // Guardian_A_Fixed_Moss
+    { 2449254871u, 0, 122, 4, 443, 280, -3038, 458765 },  // Bokoblin_Bone_Junior_AllDay
+    { 2450204935u, 0, 208, 10, 4655, 195, -3678, 2359376 },  // Guardian_A_Moss
+    { 2452163153u, 0, 14, 13, 4506, 107, 3610, 459784 },  // Bokoblin_Bone_Junior
+    { 2452286406u, 0, 227, 11, 2906, 248, -78, 135213 },  // Lizalfos_Middle
+    { 2455625785u, 0, 54, 2, -3805, 603, 1205, 1966160 },  // Golem_Senior
+    { 2456557744u, 0, 37, 0, -1913, 363, -3078, 1638435 },  // Keese_Ice_AllDay
+    { 2457667199u, 0, 123, 10, 4545, 106, -2030, 65581 },  // Moriblin_Middle
+    { 2458715757u, 0, 169, 1, -3469, 292, -2070, 1639459 },  // Keese_Ice
+    { 2461044916u, 0, 47, 5, 677, 159, 608, 1507363 },  // Keese_AllDay
+    { 2462310465u, 0, 227, 11, 2889, 272, -126, 135433 },  // Lizalfos_Guard_Junior
+    { 2465499500u, 0, 230, 5, 155, 129, 264, 4136 },  // Bokoblin_Middle
+    { 2466735693u, 0, 242, 11, 2635, 317, -565, 135176 },  // Lizalfos_Junior
+    { 2469227234u, 0, 264, 9, 2103, 395, -1496, 1573923 },  // Keese_Fire
+    { 2476529532u, 0, 143, 8, 384, 117, 2963, 1114149 },  // Octarock_Forest
+    { 2476865048u, 0, 46, 9, -54, 30, 41, 2695432 },  // Guardian_Mini_Junior
+    { 2479341154u, 0, 5, 10, 4698, 107, -2996, 2359376 },  // Guardian_A_Sand
+    { 2479542683u, 0, 208, 10, 4668, 248, -3623, 2555986 },  // Guardian_C
+    { 2485240059u, 0, 189, 5, 188, 128, -852, 2359376 },  // Guardian_A
+    { 2488014025u, 0, 230, 5, 378, 146, 132, 1507363 },  // Keese_AllDay
+    { 2495032935u, 0, 126, 11, 4159, 103, 549, 2293797 },  // Octarock
+    { 2495496055u, 0, 107, 9, 2719, 348, -3306, 1508387 },  // Keese
+    { 2501865443u, 0, 232, 8, 950, 153, 3291, 2230432 },  // Octarock_Desert
+    { 2509580232u, 0, 14, 13, 4689, 103, 3581, 2293797 },  // Octarock
+    { 2512658467u, 0, 241, 1, -3817, 343, -367, 1508387 },  // Keese
+    { 2515284034u, 0, 85, 8, -634, 246, 3457, 463880 },  // Bokoblin_Bone_Junior
+    { 2519547405u, 0, 123, 10, 4147, 130, -2225, 1901584 },  // Giant_Bone
+    { 2519628608u, 0, 126, 11, 3945, 146, 410, 1508387 },  // Keese
+    { 2525011593u, 0, 94, 14, -2830, 133, 396, 1507363 },  // Keese_AllDay
+    { 2528741463u, 0, 94, 14, -2686, 115, 458, 135213 },  // Lizalfos_Middle
+    { 2530932938u, 0, 149, 1, -3248, 292, -1078, 1966160 },  // Golem_Senior
+    { 2537013573u, 0, 76, 3, -3719, 138, 2664, 2230304 },  // Octarock_Desert
+    { 2537408284u, 0, 130, 0, -3702, 347, -3841, 1639459 },  // Keese_Ice
+    { 2539282896u, 0, 190, 4, 833, 217, -1489, 463880 },  // Bokoblin_Bone_Junior
+    { 2540234944u, 0, 187, 5, -254, 125, 562, 2359376 },  // Guardian_A
+    { 2541954314u, 0, 73, 5, 394, 171, 680, 2359376 },  // Guardian_A
+    { 2544652103u, 0, 141, 8, 435, 157, 3348, 4136 },  // Bokoblin_Middle
+    { 2548336985u, 0, 138, 7, 1090, 115, 1024, 131085 },  // Lizalfos_Junior
+    { 2550863018u, 0, 39, 14, -2089, 112, 88, 2293797 },  // Octarock
+    { 2555201904u, 0, 256, 1, -3523, 307, -1064, 459784 },  // Bokoblin_Bone_Junior
+    { 2557205703u, 0, 273, 1, -3555, 297, -624, 2555986 },  // Guardian_C
+    { 2560693750u, 0, 77, 13, 1765, 388, 2809, 1703971 },  // Keese_Electric_AllDay
+    { 2560697258u, 0, 74, 14, -2248, 222, 884, 463880 },  // Bokoblin_Bone_Junior
+    { 2562751637u, 0, 47, 5, 681, 159, 604, 1507363 },  // Keese_AllDay
+    { 2569750155u, 0, 242, 11, 2392, 120, -196, 131080 },  // Lizalfos_Junior
+    { 2570574981u, 0, 57, 12, 3205, 165, 2653, 1507363 },  // Keese_AllDay
+    { 2573622141u, 0, 228, 1, -3419, 236, -1767, 1508386 },  // Keese
+    { 2577887622u, 0, 34, 13, 2136, 373, 2612, 1703971 },  // Keese_Electric_AllDay
+    { 2579319404u, 0, 164, 13, 1138, 109, 3658, 4136 },  // Bokoblin_Middle
+    { 2584719279u, 0, 238, 14, -1943, 225, 536, 463880 },  // Bokoblin_Bone_Junior
+    { 2588026829u, 0, 93, 10, 4155, 387, -1017, 4168 },  // Bokoblin_Senior
+    { 2588373674u, 0, 44, 9, -5, 0, -20, 2629888 },  // Guardian_Mini_Baby
+    { 2588488396u, 0, 156, 5, -435, 127, 1118, 459784 },  // Bokoblin_Bone_Junior
+    { 2590863314u, 0, 268, 13, 1289, 188, 3211, 2293797 },  // Octarock
+    { 2595847882u, 0, 48, 2, -2570, 674, 1580, 2230432 },  // Octarock_Desert
+    { 2598032933u, 0, 266, 11, 1910, 105, -73, 135181 },  // Lizalfos_Junior
+    { 2601926201u, 0, 102, 0, -3002, 540, -2699, 1638435 },  // Keese_Ice_AllDay
+    { 2603013512u, 0, 50, 3, -51, 144, 18, 2629888 },  // Guardian_Mini_Baby
+    { 2604187106u, 0, 177, 5, -32, 245, -909, 2490704 },  // Guardian_B
+    { 2612203402u, 0, 226, 15, 0, -3, 62, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 2612981944u, 0, 176, 5, 19, 171, -877, 2490704 },  // Guardian_B
+    { 2639843687u, 0, 169, 1, -3491, 288, -2081, 1639459 },  // Keese_Ice
+    { 2643409954u, 0, 211, 5, -703, 152, -649, 2555986 },  // Guardian_C
+    { 2656111645u, 0, 220, 4, 390, 214, -1434, 4136 },  // Bokoblin_Middle
+    { 2656454134u, 0, 37, 0, -1830, 355, -3175, 1508387 },  // Keese
+    { 2656576667u, 0, 61, 2, -2804, 627, 1563, 2818056 },  // Assassin_Shooter_Junior
+    { 2662748311u, 0, 77, 13, 1767, 391, 2805, 1703971 },  // Keese_Electric_AllDay
+    { 2662885233u, 0, 123, 10, 4561, 103, -2049, 131117 },  // Lizalfos_Middle
+    { 2667393210u, 0, 121, 4, 787, 277, -2321, 2293797 },  // Octarock
+    { 2690367941u, 0, 5, 10, 4195, 307, -3282, 1508387 },  // Keese
+    { 2696503062u, 0, 253, 5, 391, 121, -694, 1507363 },  // Keese_AllDay
+    { 2697466486u, 0, 269, 14, -1752, 255, -757, 331821 },  // Lizalfos_Electric
+    { 2700810178u, 0, 10, 5, -255, 125, -193, 2359376 },  // Guardian_A
+    { 2701290359u, 0, 37, 0, -1874, 353, -3083, 4168 },  // Bokoblin_Senior
+    { 2703454877u, 0, 153, 8, -424, 174, 3785, 4136 },  // Bokoblin_Middle
+    { 2708071169u, 0, 196, 11, 996, 154, -23, 4361 },  // Bokoblin_Guard_Junior
+    { 2709603470u, 0, 52, 13, 3353, 282, 3238, 1508387 },  // Keese
+    { 2710276379u, 0, 35, 11, 3379, 121, 663, 1774600 },  // Moriblin_Bone_Junior
+    { 2717979786u, 0, 126, 11, 4599, 126, 420, 1774600 },  // Moriblin_Bone_Junior
+    { 2723432956u, 0, 94, 14, -2832, 134, 391, 1507363 },  // Keese_AllDay
+    { 2724363349u, 0, 141, 8, 478, 154, 3315, 4136 },  // Bokoblin_Middle
+    { 2729804071u, 0, 105, 5, -106, 150, -1155, 2425040 },  // Guardian_A_Fixed_Moss
+    { 2730661306u, 0, 148, 0, -2031, 347, -2384, 4168 },  // Bokoblin_Senior
+    { 2734324001u, 0, 74, 14, -2476, 319, 776, 1774600 },  // Moriblin_Bone_Junior
+    { 2737055335u, 0, 153, 8, -413, 174, 3789, 4136 },  // Bokoblin_Middle
+    { 2752619342u, 0, 103, 0, -3587, 366, -2736, 1639459 },  // Keese_Ice
+    { 2763213354u, 0, 94, 14, -3138, 317, 73, 1966160 },  // Golem_Senior
+    { 2763767725u, 0, 50, 3, -3228, 130, 2241, 1508387 },  // Keese
+    { 2772275816u, 0, 192, 5, 71, 135, -104, 2359376 },  // Guardian_A
+    { 2772297089u, 0, 74, 14, -2442, 304, 686, 463880 },  // Bokoblin_Bone_Junior
+    { 2778550403u, 0, 75, 14, -3925, 161, -95, 1508387 },  // Keese
+    { 2783692253u, 0, 115, 2, -3516, 717, 910, 2230432 },  // Octarock_Desert
+    { 2786679204u, 0, 158, 3, -1647, 86, 2073, 4136 },  // Bokoblin_Middle
+    { 2787107504u, 0, 93, 11, 4199, 461, -506, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2790700629u, 0, 154, 3, -3748, 126, 3561, 2230304 },  // Octarock_Desert
+    { 2791380456u, 0, 214, 11, 3540, 532, -811, 135433 },  // Lizalfos_Guard_Junior
+    { 2795938130u, 0, 176, 5, -147, 210, -816, 69837 },  // Moriblin_Senior
+    { 2801940971u, 0, 118, 3, -1946, 227, 3182, 1703971 },  // Keese_Electric_AllDay
+    { 2802402972u, 0, 174, 5, -388, 148, -723, 2556114 },  // Guardian_C
+    { 2803629851u, 0, 121, 4, 810, 280, -2368, 917509 },  // Chuchu_Fire_Junior
+    { 2804447324u, 0, 57, 12, 3209, 165, 2651, 1507363 },  // Keese_AllDay
+    { 2806735651u, 0, 21, 3, -1782, 263, 2629, 2230432 },  // Octarock_Desert
+    { 2807888259u, 0, 43, 9, 1793, 436, -1972, 1573411 },  // Keese_Fire_AllDay
+    { 2810773673u, 0, 29, 8, -863, 241, 2754, 4104 },  // Bokoblin_Junior
+    { 2812793057u, 0, 39, 14, -2028, 395, 290, 463880 },  // Bokoblin_Bone_Junior
+    { 2815854988u, 0, 85, 8, -1062, 275, 3772, 1901584 },  // Giant_Bone
+    { 2820358009u, 0, 42, 9, 1805, 207, -764, 1508387 },  // Keese
+    { 2824010685u, 0, 268, 13, 1321, 218, 3270, 1507362 },  // Keese_Swarm_AllDay
+    { 2824562574u, 0, 128, 0, -1045, 326, -3550, 463880 },  // Bokoblin_Bone_Junior
+    { 2827830463u, 0, 48, 3, -2278, 294, 1979, 1966128 },  // Golem_Middle
+    { 2834749676u, 0, 77, 13, 1768, 388, 2811, 1703971 },  // Keese_Electric_AllDay
+    { 2840888026u, 0, 114, 4, -268, 247, -2182, 1774600 },  // Moriblin_Bone_Junior
+    { 2843540927u, 0, 213, 10, 3895, 354, -957, 4168 },  // Bokoblin_Senior
+    { 2845352289u, 0, 101, 2, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 2851504962u, 0, 84, 8, -298, 90, 2509, 135181 },  // Lizalfos_Junior
+    { 2860617295u, 0, 177, 5, -210, 294, -968, 2490704 },  // Guardian_B
+    { 2864246505u, 0, 100, 10, 3835, 154, -2794, 4168 },  // Bokoblin_Senior
+    { 2874660024u, 0, 127, 4, -862, 273, -2410, 4168 },  // Bokoblin_Senior
+    { 2875989112u, 0, 242, 11, 2456, 141, -282, 131080 },  // Lizalfos_Junior
+    { 2880189162u, 0, 59, 6, -636, 174, 1906, 1508387 },  // Keese
+    { 2884441341u, 0, 163, 9, 1248, 435, -2295, 1508387 },  // Keese
+    { 2885807471u, 0, 119, 0, -2642, 444, -2080, 1840136 },  // Lizalfos_Bone_Junior
+    { 2890904939u, 0, 93, 11, 4654, 333, -710, 1508386 },  // Keese_Swarm
+    { 2900500761u, 0, 82, 11, 4624, 304, -954, 2555986 },  // Guardian_C
+    { 2903909885u, 0, 264, 9, 2194, 321, -1446, 1573923 },  // Keese_Fire
+    { 2904374750u, 0, 13, 11, 1322, 115, 310, 4141 },  // Bokoblin_Middle
+    { 2919713469u, 0, 127, 4, -1297, 48, -2448, 2424912 },  // Guardian_A_Fixed_Moss
+    { 2924566726u, 0, 74, 14, -2207, 311, 659, 463880 },  // Bokoblin_Bone_Junior
+    { 2944571197u, 0, 246, 0, -1600, 349, -2847, 4168 },  // Bokoblin_Senior
+    { 2947563014u, 0, 61, 2, -2812, 625, 1546, 2818056 },  // Assassin_Shooter_Junior
+    { 2962544063u, 0, 79, 3, -4252, 177, 1968, 131084 },  // Lizalfos_Junior
+    { 2963464826u, 0, 61, 2, -2747, 619, 1405, 1639459 },  // Keese_Ice
+    { 2964438853u, 0, 84, 8, -419, 95, 2556, 2230432 },  // Octarock_Desert
+    { 2973686139u, 0, 73, 5, 409, 171, 642, 4104 },  // Bokoblin_Junior
+    { 2974080467u, 0, 153, 8, 100, 111, 3371, 1901584 },  // Giant_Bone
+    { 2979690737u, 0, 47, 5, 679, 159, 606, 1507363 },  // Keese_AllDay
+    { 2981110549u, 0, 95, 5, 806, 210, -688, 1639458 },  // Keese_Ice
+    { 2994951342u, 0, 181, 5, -456, 196, -1088, 2556114 },  // Guardian_C
+    { 2997871486u, 0, 264, 9, 2210, 304, -1452, 1573922 },  // Keese_Fire
+    { 3006446906u, 0, 84, 8, -404, 90, 2604, 135181 },  // Lizalfos_Junior
+    { 3009274147u, 0, 31, 4, -1080, 247, -1498, 4168 },  // Bokoblin_Senior
+    { 3010857459u, 0, 253, 5, 394, 115, -715, 4397 },  // Bokoblin_Guard_Middle
+    { 3028504591u, 0, 102, 0, -3001, 539, -2700, 1638435 },  // Keese_Ice_AllDay
+    { 3033257757u, 0, 115, 2, -3667, 718, 841, 2230432 },  // Octarock_Desert
+    { 3053900901u, 0, 155, 10, 3457, 214, -2247, 1508387 },  // Keese
+    { 3058885632u, 0, 127, 4, -862, 275, -2425, 4136 },  // Bokoblin_Middle
+    { 3059465361u, 0, 54, 3, -3748, 431, 1415, 2818056 },  // Assassin_Shooter_Junior
+    { 3060564958u, 0, 215, 3, -1890, 267, 3779, 2359376 },  // Guardian_A_Sand
+    { 3061645066u, 0, 166, 7, 2287, 116, 1757, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3063852857u, 0, 84, 8, -373, 90, 2538, 135181 },  // Lizalfos_Junior
+    { 3065994546u, 0, 223, 15, -30, 100, 1, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 3069779400u, 0, 227, 11, 2812, 186, 42, 131080 },  // Lizalfos_Junior
+    { 3071761527u, 0, 127, 4, -1188, 21, -2572, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3072382342u, 0, 5, 10, 4197, 307, -3286, 1508387 },  // Keese
+    { 3074396949u, 0, 177, 5, -56, 203, -1047, 2490704 },  // Guardian_B
+    { 3098676163u, 0, 110, 3, -4833, 133, 2800, 2164816 },  // Sandworm
+    { 3100188597u, 0, 67, 0, -4038, 196, -2628, 1508387 },  // Keese
+    { 3102428621u, 0, 122, 4, 263, 284, -3148, 1507362 },  // Keese_Swarm_AllDay
+    { 3102841606u, 0, 55, 14, -3195, 212, -208, 4136 },  // Bokoblin_Middle
+    { 3124135445u, 0, 21, 3, -1839, 258, 2715, 135180 },  // Lizalfos_Junior
+    { 3126798942u, 0, 74, 14, -2627, 327, 619, 459784 },  // Bokoblin_Bone_Junior
+    { 3128398704u, 0, 51, 11, 1483, 115, 404, 135181 },  // Lizalfos_Junior
+    { 3129523435u, 0, 138, 7, 1374, 234, 977, 4104 },  // Bokoblin_Junior
+    { 3131113819u, 0, 106, 3, -1494, 379, 3000, 2424912 },  // Guardian_A_Fixed_Sand
+    { 3131719936u, 0, 27, 7, 91, 121, 1640, 463880 },  // Bokoblin_Bone_Junior
+    { 3132222466u, 0, 35, 11, 3617, 310, 316, 135176 },  // Lizalfos_Junior
+    { 3132578758u, 0, 184, 5, -362, 295, -1011, 2556114 },  // Guardian_C
+    { 3136716464u, 0, 242, 11, 2602, 207, -228, 135433 },  // Lizalfos_Guard_Junior
+    { 3136737276u, 0, 55, 14, -3183, 213, -208, 4136 },  // Bokoblin_Middle
+    { 3139097096u, 0, 93, 11, 4180, 461, -501, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3140496781u, 0, 89, 5, -475, 133, -279, 2359376 },  // Guardian_A
+    { 3147011390u, 0, 83, 9, 1630, 434, -1877, 1573411 },  // Keese_Fire_AllDay
+    { 3147519554u, 0, 26, 13, 2811, 191, 3189, 1508387 },  // Keese
+    { 3148904888u, 0, 216, 5, -1354, 115, 764, 4365 },  // Bokoblin_Guard_Junior
+    { 3162464960u, 0, 230, 5, 75, 128, 291, 4136 },  // Bokoblin_Middle
+    { 3163581242u, 0, 251, 13, 2951, 103, 3797, 2293797 },  // Octarock
+    { 3163941254u, 0, 267, 12, 2807, 207, 2265, 1508387 },  // Keese
+    { 3170101341u, 0, 118, 3, -1860, 177, 3468, 1840136 },  // Lizalfos_Bone_Junior
+    { 3170725204u, 0, 24, 14, -1320, 139, -515, 1507363 },  // Keese_AllDay
+    { 3180486693u, 0, 43, 9, 2142, 559, -2178, 2032208 },  // Golem_Fire
+    { 3182476913u, 0, 138, 7, 874, 130, 1224, 4104 },  // Bokoblin_Junior
+    { 3185103097u, 0, 126, 11, 4516, 161, 239, 1507363 },  // Keese_AllDay
+    { 3187317260u, 0, 178, 5, -472, 189, -945, 2490704 },  // Guardian_B
+    { 3187588578u, 0, 235, 5, 544, 172, -724, 1507363 },  // Keese_AllDay
+    { 3201775889u, 0, 194, 4, -1274, 213, -2114, 1901584 },  // Giant_Bone
+    { 3204025425u, 0, 227, 11, 2858, 187, 86, 131080 },  // Lizalfos_Junior
+    { 3207466233u, 0, 195, 3, -3934, 164, 2332, 1703971 },  // Keese_Electric_AllDay
+    { 3207719296u, 0, 95, 5, 901, 194, -799, 463880 },  // Bokoblin_Bone_Junior
+    { 3207893704u, 0, 128, 0, -963, 330, -3640, 463880 },  // Bokoblin_Bone_Junior
+    { 3212608908u, 0, 21, 3, -1676, 93, 2367, 1508387 },  // Keese
+    { 3222881940u, 0, 58, 5, 22, 8, -34, 2695432 },  // Guardian_Mini_Junior
+    { 3226114990u, 0, 230, 5, 70, 127, 278, 463880 },  // Bokoblin_Bone_Junior
+    { 3231674089u, 0, 186, 5, -220, 127, -432, 2359376 },  // Guardian_A
+    { 3232244706u, 0, 74, 14, -2250, 222, 891, 463880 },  // Bokoblin_Bone_Junior
+    { 3236177636u, 0, 26, 13, 2814, 191, 3195, 1508387 },  // Keese
+    { 3237221213u, 0, 153, 8, -427, 175, 3794, 4136 },  // Bokoblin_Middle
+    { 3243334676u, 0, 20, 9, 2488, 175, -916, 1508387 },  // Keese
+    { 3247244978u, 0, 74, 14, -2292, 416, 521, 459784 },  // Bokoblin_Bone_Junior
+    { 3247965845u, 0, 155, 10, 3459, 214, -2240, 1508387 },  // Keese
+    { 3251855747u, 0, 99, 1, -3442, 321, -547, 2555986 },  // Guardian_C
+    { 3258627224u, 0, 94, 14, -2834, 134, 389, 1507363 },  // Keese_AllDay
+    { 3259018571u, 0, 123, 10, 4002, 124, -2158, 463880 },  // Bokoblin_Bone_Junior
+    { 3261508514u, 0, 114, 4, -257, 248, -2214, 1774600 },  // Moriblin_Bone_Junior
+    { 3263320643u, 0, 94, 14, -2833, 131, 404, 1507363 },  // Keese_AllDay
+    { 3263906570u, 0, 86, 9, 2124, 103, -620, 1508387 },  // Keese
+    { 3268536806u, 0, 121, 4, 779, 290, -2337, 1507363 },  // Keese_AllDay
+    { 3273877672u, 0, 158, 2, -1896, 201, 2045, 1966128 },  // Golem_Middle
+    { 3274665976u, 0, 181, 14, -852, 224, -1372, 4168 },  // Bokoblin_Senior
+    { 3277457876u, 0, 242, 11, 2654, 323, -586, 135208 },  // Lizalfos_Middle
+    { 3285708974u, 0, 87, 8, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 3288645779u, 0, 179, 5, -357, 223, -862, 2490704 },  // Guardian_B
+    { 3294180755u, 0, 29, 8, -853, 237, 2764, 4136 },  // Bokoblin_Middle
+    { 3306807660u, 0, 153, 8, -364, 131, 3554, 1508387 },  // Keese
+    { 3311262831u, 0, 95, 5, 989, 153, -862, 1840136 },  // Lizalfos_Bone_Junior
+    { 3319860032u, 0, 123, 10, 4749, 106, -2262, 4365 },  // Bokoblin_Guard_Junior
+    { 3321348326u, 0, 54, 3, -3850, 394, 1468, 2818056 },  // Assassin_Shooter_Junior
+    { 3322871439u, 0, 242, 11, 2624, 322, -598, 135433 },  // Lizalfos_Guard_Junior
+    { 3334538678u, 0, 99, 1, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 3334995480u, 0, 8, 8, 997, 110, 2676, 135213 },  // Lizalfos_Middle
+    { 3340033859u, 0, 74, 14, -2190, 312, 666, 463880 },  // Bokoblin_Bone_Junior
+    { 3342504389u, 0, 2, 11, 3164, 533, -902, 1704994 },  // Keese_Electric
+    { 3346995733u, 0, 135, 3, -2334, 237, 2987, 2359376 },  // Guardian_A_Sand
+    { 3348421845u, 0, 89, 5, -723, 124, -216, 2359376 },  // Guardian_A
+    { 3350013125u, 0, 204, 12, 3251, 269, 1332, 786453 },  // Giant_Junior
+    { 3353289918u, 0, 267, 12, 2557, 179, 2214, 1507363 },  // Keese_AllDay
+    { 3356047293u, 0, 215, 3, -1745, 177, 3562, 1774600 },  // Moriblin_Bone_Junior
+    { 3358111828u, 0, 259, 4, 887, 255, -1653, 135213 },  // Lizalfos_Middle
+    { 3366391559u, 0, 121, 4, 750, 289, -2349, 1507363 },  // Keese_AllDay
+    { 3386132984u, 0, 114, 4, -241, 247, -2199, 463880 },  // Bokoblin_Bone_Junior
+    { 3400152372u, 0, 269, 14, -1722, 255, -792, 655405 },  // Wizzrobe_Electric
+    { 3402023080u, 0, 65, 11, -8, 11, -116, 2629888 },  // Guardian_Mini_Baby
+    { 3409164188u, 0, 196, 11, 1126, 181, -122, 4136 },  // Bokoblin_Middle
+    { 3418993317u, 0, 208, 10, 4559, 195, -3632, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3420864576u, 0, 35, 11, 3622, 309, 320, 135176 },  // Lizalfos_Junior
+    { 3427969758u, 0, 264, 9, 2204, 322, -1470, 1573923 },  // Keese_Fire
+    { 3432346220u, 0, 269, 14, -1699, 253, -834, 135213 },  // Lizalfos_Middle
+    { 3434213699u, 0, 140, 13, 1360, 106, 3624, 2230432 },  // Octarock_Desert
+    { 3435919254u, 0, 242, 11, 2602, 317, -542, 135433 },  // Lizalfos_Guard_Junior
+    { 3436653711u, 0, 230, 5, 381, 147, 136, 1507363 },  // Keese_AllDay
+    { 3442587267u, 0, 21, 3, -1836, 264, 2707, 135180 },  // Lizalfos_Junior
+    { 3443127069u, 0, 121, 4, 728, 289, -2343, 1507363 },  // Keese_AllDay
+    { 3443957340u, 0, 179, 5, -312, 216, -911, 2490704 },  // Guardian_B
+    { 3451116351u, 0, 267, 12, 2634, 234, 2415, 1638435 },  // Keese_Ice_AllDay
+    { 3452000395u, 0, 235, 5, 558, 166, -706, 463880 },  // Bokoblin_Bone_Junior
+    { 3453452167u, 0, 127, 4, -1116, 29, -2584, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3455651653u, 0, 120, 10, 4777, 199, -3742, 1507363 },  // Keese_AllDay
+    { 3458554846u, 0, 54, 2, -3956, 530, 1272, 4168 },  // Bokoblin_Senior
+    { 3458921750u, 0, 91, 10, 3681, 196, -1512, 2359376 },  // Guardian_A
+    { 3464001476u, 0, 93, 11, 4188, 456, -530, 135176 },  // Lizalfos_Junior
+    { 3466938473u, 0, 22, 9, -23, 0, 22, 2695432 },  // Guardian_Mini_Junior
+    { 3468909086u, 0, 93, 10, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 3477252292u, 0, 80, 9, 1932, 604, -2260, 1573411 },  // Keese_Fire_AllDay
+    { 3491255872u, 0, 20, 9, 1868, 196, -859, 1507363 },  // Keese_AllDay
+    { 3495747646u, 0, 210, 4, -1876, 5, -1889, 4168 },  // Bokoblin_Senior
+    { 3498955801u, 0, 31, 14, -1070, 242, -1488, 4168 },  // Bokoblin_Senior
+    { 3499254875u, 0, 121, 9, 1242, 435, -2293, 1508387 },  // Keese
+    { 3499550191u, 0, 36, 7, 1282, 525, 1948, 463880 },  // Bokoblin_Bone_Junior
+    { 3506329393u, 0, 61, 2, -2730, 623, 1422, 1639459 },  // Keese_Ice
+    { 3508831506u, 0, 95, 5, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 3512058973u, 0, 12, 5, -871, 134, 987, 1508387 },  // Keese
+    { 3515525301u, 0, 70, 8, 25, 0, 38, 2695432 },  // Guardian_Mini_Junior
+    { 3521477102u, 0, 227, 11, 2723, 198, -267, 131080 },  // Lizalfos_Junior
+    { 3524430644u, 0, 93, 11, 4197, 459, -518, 1508387 },  // Keese
+    { 3528705780u, 0, 208, 10, 4584, 199, -3628, 1507363 },  // Keese_AllDay
+    { 3529277436u, 0, 235, 11, 921, 196, -416, 1507363 },  // Keese_AllDay
+    { 3529818719u, 0, 98, 12, 4558, 105, 2465, 1966133 },  // Golem_Middle
+    { 3531684574u, 0, 20, 9, 2485, 175, -918, 1508387 },  // Keese
+    { 3533861494u, 0, 251, 13, 3006, 101, 3846, 131085 },  // Lizalfos_Junior
+    { 3534493673u, 0, 89, 5, -634, 163, -414, 2555986 },  // Guardian_C
+    { 3538536935u, 0, 240, 3, -4191, 127, 3797, 2164816 },  // Sandworm
+    { 3554407044u, 0, 231, 0, -1092, 421, -3338, 2424912 },  // Guardian_A_Fixed_Snow
+    { 3559217329u, 0, 21, 3, -1579, 264, 2708, 2359376 },  // Guardian_A_Sand
+    { 3559982419u, 0, 10, 5, -160, 132, -242, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3566377174u, 0, 120, 10, 4780, 199, -3742, 1507363 },  // Keese_AllDay
+    { 3569739054u, 0, 110, 3, -4556, 137, 3256, 2164816 },  // Sandworm
+    { 3569838413u, 0, 127, 4, -1241, 36, -2537, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3571001843u, 0, 95, 5, 972, 158, -862, 1840136 },  // Lizalfos_Bone_Junior
+    { 3580077126u, 0, 51, 11, 1277, 134, 674, 1508387 },  // Keese
+    { 3581273636u, 0, 34, 13, 2131, 373, 2612, 1703971 },  // Keese_Electric_AllDay
+    { 3598885493u, 0, 215, 3, -1976, 260, 3697, 2424912 },  // Guardian_A_Fixed_Sand
+    { 3605751469u, 0, 108, 14, -2177, 322, -1585, 1966128 },  // Golem_Middle
+    { 3610208070u, 0, 15, 6, -1088, 179, 1663, 1966096 },  // Golem_Junior
+    { 3618267228u, 0, 115, 2, -3912, 593, 1180, 2230432 },  // Octarock_Desert
+    { 3620187322u, 0, 164, 8, 951, 130, 3549, 2230432 },  // Octarock_Desert
+    { 3620972374u, 0, 267, 12, 2637, 233, 2407, 1638435 },  // Keese_Ice_AllDay
+    { 3624992618u, 0, 118, 3, -1860, 177, 3372, 463880 },  // Bokoblin_Bone_Junior
+    { 3630970289u, 0, 156, 5, -430, 128, 1111, 459784 },  // Bokoblin_Bone_Junior
+    { 3632614239u, 0, 2, 11, 3210, 528, -929, 135176 },  // Lizalfos_Junior
+    { 3632635303u, 0, 105, 5, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 3632637867u, 0, 60, 0, -1946, 345, -2642, 4168 },  // Bokoblin_Senior
+    { 3642276231u, 0, 227, 11, 2902, 271, -125, 135208 },  // Lizalfos_Middle
+    { 3643210438u, 0, 55, 14, -3194, 213, -199, 4136 },  // Bokoblin_Middle
+    { 3650877381u, 0, 182, 5, -335, 240, -962, 2490704 },  // Guardian_B
+    { 3654284807u, 0, 67, 0, -4074, 86, -2472, 2293797 },  // Octarock
+    { 3674212029u, 0, 43, 9, 1795, 435, -1970, 1573411 },  // Keese_Fire_AllDay
+    { 3688513041u, 0, 166, 12, 2528, 242, 1904, 1966096 },  // Golem_Junior
+    { 3690642414u, 0, 192, 5, -27, 131, -245, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3692795368u, 0, 256, 1, -3501, 305, -1065, 459784 },  // Bokoblin_Bone_Junior
+    { 3700264996u, 0, 112, 13, 2079, 110, 3451, 1901584 },  // Giant_Bone
+    { 3704018134u, 0, 93, 11, 4180, 456, -526, 135208 },  // Lizalfos_Middle
+    { 3704988843u, 0, 43, 9, 1792, 434, -1976, 1573411 },  // Keese_Fire_AllDay
+    { 3706236091u, 0, 213, 10, 3929, 348, -1190, 4136 },  // Bokoblin_Middle
+    { 3707116099u, 0, 192, 5, 70, 131, -277, 2359376 },  // Guardian_A
+    { 3707687090u, 0, 278, 13, 3273, 133, 3410, 1966096 },  // Golem_Junior
+    { 3714119993u, 0, 188, 14, -1339, 198, -850, 4168 },  // Bokoblin_Senior
+    { 3714755784u, 0, 19, 1, -4391, 220, -1923, 1508387 },  // Keese
+    { 3717726412u, 0, 66, 13, 1444, 103, 3804, 2293797 },  // Octarock
+    { 3728023081u, 0, 156, 5, -289, 127, 1256, 45 },  // Bokoblin_Middle
+    { 3732935511u, 0, 12, 5, -875, 130, 963, 1508387 },  // Keese
+    { 3741008651u, 0, 121, 4, 797, 277, -2306, 2293797 },  // Octarock
+    { 3742700185u, 0, 274, 11, 1221, 183, -167, 4136 },  // Bokoblin_Middle
+    { 3743474201u, 0, 264, 9, 2224, 302, -1482, 1573922 },  // Keese_Fire
+    { 3747349295u, 0, 181, 5, -358, 128, -1125, 2425040 },  // Guardian_A_Fixed_Moss
+    { 3748582376u, 0, 103, 0, -3582, 366, -2732, 1639459 },  // Keese_Ice
+    { 3750575467u, 0, 61, 2, -3405, 633, 1150, 1639459 },  // Keese_Ice
+    { 3753710711u, 0, 263, 8, -403, 139, 3145, 1508387 },  // Keese
+    { 3764670475u, 0, 123, 10, 4757, 106, -2253, 4141 },  // Bokoblin_Middle
+    { 3768784364u, 0, 130, 0, -3708, 347, -3838, 1639459 },  // Keese_Ice
+    { 3774681053u, 0, 193, 5, -515, 133, -478, 2359504 },  // Guardian_A
+    { 3779129363u, 0, 266, 11, 2256, 220, -128, 131084 },  // Lizalfos_Junior
+    { 3780796169u, 0, 100, 10, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 3785990873u, 0, 251, 13, 3023, 103, 3754, 2293797 },  // Octarock
+    { 3792533217u, 0, 173, 5, -146, 247, -851, 2490704 },  // Guardian_B
+    { 3792560744u, 0, 267, 12, 2571, 203, 1973, 4104 },  // Bokoblin_Junior
+    { 3797611219u, 0, 241, 1, -3820, 343, -373, 1508387 },  // Keese
+    { 3800503521u, 0, 65, 5, 394, 151, 244, 2359376 },  // Guardian_A
+    { 3801274938u, 0, 120, 10, 4780, 199, -3743, 1507363 },  // Keese_AllDay
+    { 3806156227u, 0, 35, 11, 3623, 310, 308, 135176 },  // Lizalfos_Junior
+    { 3807051988u, 0, 153, 8, -485, 195, 3674, 4136 },  // Bokoblin_Middle
+    { 3808424870u, 0, 263, 8, -22, 191, 2933, 135213 },  // Lizalfos_Middle
+    { 3809547592u, 0, 92, 2, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 3810979949u, 0, 192, 5, 168, 133, -371, 2359376 },  // Guardian_A
+    { 3812413946u, 0, 156, 5, -515, 127, 1182, 1966128 },  // Golem_Middle
+    { 3816422059u, 0, 122, 4, 485, 280, -3051, 458765 },  // Bokoblin_Bone_Junior_AllDay
+    { 3817875409u, 0, 66, 13, 1392, 107, 3728, 1966096 },  // Golem_Junior
+    { 3820953329u, 0, 114, 4, -263, 248, -2231, 463880 },  // Bokoblin_Bone_Junior
+    { 3823617803u, 0, 26, 13, 3082, 270, 3159, 4136 },  // Bokoblin_Middle
+    { 3838720580u, 0, 54, 2, -4157, 534, 1289, 4168 },  // Bokoblin_Senior
+    { 3841544263u, 0, 267, 12, 2835, 211, 2268, 1508387 },  // Keese
+    { 3852013366u, 0, 100, 10, 3934, 165, -2713, 4168 },  // Bokoblin_Senior
+    { 3853620530u, 0, 227, 11, 2651, 204, -80, 135176 },  // Lizalfos_Junior
+    { 3856977829u, 0, 95, 5, 728, 183, -787, 1774600 },  // Moriblin_Bone_Junior
+    { 3857227235u, 0, 84, 8, -275, 90, 2657, 135181 },  // Lizalfos_Junior
+    { 3862084975u, 0, 103, 0, -3668, 455, -3157, 2359376 },  // Guardian_A_Snow
+    { 3869714669u, 0, 137, 5, -769, 153, -804, 1966160 },  // Golem_Senior
+    { 3873221297u, 0, 36, 7, 1257, 356, 2177, 1966096 },  // Golem_Junior
+    { 3873814184u, 0, 262, 7, 986, 118, 1387, 1508387 },  // Keese
+    { 3874812223u, 0, 37, 0, -1909, 364, -3079, 1638435 },  // Keese_Ice_AllDay
+    { 3876762746u, 0, 264, 9, 2280, 262, -1500, 1573922 },  // Keese_Fire
+    { 3878168362u, 0, 127, 4, -1166, 23, -2539, 2424912 },  // Guardian_A_Fixed_Moss
+    { 3894850368u, 0, 164, 8, 932, 129, 3476, 2230432 },  // Octarock_Desert
+    { 3894925922u, 0, 242, 11, 2596, 202, -245, 135433 },  // Lizalfos_Guard_Junior
+    { 3900382371u, 0, 54, 2, -4312, 418, 1447, 1966128 },  // Golem_Middle
+    { 3903097138u, 0, 177, 5, -154, 288, -993, 2490704 },  // Guardian_B
+    { 3905745732u, 0, 2, 11, 3204, 528, -931, 135208 },  // Lizalfos_Middle
+    { 3905871963u, 0, 55, 14, -3178, 215, -195, 4136 },  // Bokoblin_Middle
+    { 3916617587u, 0, 260, 5, -784, 122, 631, 2359376 },  // Guardian_A
+    { 3919214146u, 0, 209, 8, 1064, 101, 3820, 135213 },  // Lizalfos_Middle
+    { 3922237190u, 0, 37, 0, -1831, 355, -3171, 1508387 },  // Keese
+    { 3923428249u, 0, 190, 4, 817, 207, -1467, 463880 },  // Bokoblin_Bone_Junior
+    { 3923781800u, 0, 57, 12, 3189, 179, 2050, 1508386 },  // Keese
+    { 3924724382u, 0, 74, 14, -2007, 259, 510, 463880 },  // Bokoblin_Bone_Junior
+    { 3930646341u, 0, 2, 11, 3158, 530, -868, 1704994 },  // Keese_Electric
+    { 3938239830u, 0, 253, 5, 394, 121, -695, 1507363 },  // Keese_AllDay
+    { 3940637790u, 0, 235, 11, 918, 197, -411, 1507363 },  // Keese_AllDay
+    { 3945224292u, 0, 115, 2, -3611, 662, 1035, 2424912 },  // Guardian_A_Fixed_Snow
+    { 3948760319u, 0, 84, 8, -638, 236, 3065, 4104 },  // Bokoblin_Junior
+    { 3948785183u, 0, 215, 3, -1842, 177, 3562, 1774600 },  // Moriblin_Bone_Junior
+    { 3954664609u, 0, 46, 9, 62, 32, -10, 2629888 },  // Guardian_Mini_Baby
+    { 3956753339u, 0, 93, 11, 4199, 461, -546, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3959459280u, 0, 114, 4, -277, 247, -2199, 1840136 },  // Lizalfos_Bone_Junior
+    { 3961580955u, 0, 123, 10, 4546, 103, -2280, 131117 },  // Lizalfos_Middle
+    { 3968394148u, 0, 188, 14, -1327, 198, -840, 4168 },  // Bokoblin_Senior
+    { 3973216837u, 0, 259, 4, 955, 255, -1670, 327981 },  // Lizalfos_Electric_ForestTower
+    { 3978421397u, 0, 128, 0, -993, 328, -3627, 463880 },  // Bokoblin_Bone_Junior
+    { 3980550772u, 0, 82, 11, 4649, 285, -1402, 2555986 },  // Guardian_C
+    { 3983798585u, 0, 74, 14, -2000, 259, 520, 463880 },  // Bokoblin_Bone_Junior
+    { 3991382948u, 0, 126, 11, 4519, 161, 233, 1507363 },  // Keese_AllDay
+    { 3998003908u, 0, 81, 6, -1365, 259, 1919, 1639458 },  // Keese_Ice
+    { 3999362027u, 0, 53, 1, -3640, 247, -1672, 1508386 },  // Keese
+    { 4003102219u, 0, 126, 11, 4119, 103, 558, 2293797 },  // Octarock
+    { 4006047341u, 0, 115, 2, -3635, 598, 960, 1508387 },  // Keese
+    { 4006920142u, 0, 222, 10, 3694, 125, -2511, 2555986 },  // Guardian_C
+    { 4007690024u, 0, 257, 2, -3559, 558, 1560, 2097232 },  // Golem_Ice
+    { 4008315791u, 0, 93, 11, 4190, 456, -525, 135176 },  // Lizalfos_Junior
+    { 4008616997u, 0, 34, 13, 2134, 372, 2607, 1703971 },  // Keese_Electric_AllDay
+    { 4018050043u, 0, 39, 14, -2030, 394, 302, 1840136 },  // Lizalfos_Bone_Junior
+    { 4018075896u, 0, 235, 5, 541, 172, -724, 1507363 },  // Keese_AllDay
+    { 4031280149u, 0, 1, 11, 3012, 485, -840, 135208 },  // Lizalfos_Middle
+    { 4033255927u, 0, 0, 7, 618, 112, 1711, 2293797 },  // Octarock
+    { 4033716144u, 0, 123, 10, 4552, 103, -2049, 2293797 },  // Octarock
+    { 4034365112u, 0, 42, 9, 1801, 203, -740, 1508387 },  // Keese
+    { 4045146560u, 0, 153, 8, -413, 175, 3802, 4136 },  // Bokoblin_Middle
+    { 4047310890u, 0, 37, 0, -1845, 349, -3094, 4168 },  // Bokoblin_Senior
+    { 4048065864u, 0, 25, 11, 3477, 548, -715, 1840136 },  // Lizalfos_Bone_Junior
+    { 4060806309u, 0, 137, 5, -703, 120, -802, 2359376 },  // Guardian_A
+    { 4062528233u, 0, 103, 0, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 4063176549u, 0, 235, 5, 536, 171, -726, 1507363 },  // Keese_AllDay
+    { 4072094124u, 0, 264, 9, 2129, 305, -1340, 1573923 },  // Keese_Fire
+    { 4073879945u, 0, 61, 2, -3083, 675, 1615, 1638435 },  // Keese_Ice_AllDay
+    { 4076192124u, 0, 267, 12, 2557, 183, 2211, 1507363 },  // Keese_AllDay
+    { 4080286428u, 0, 95, 5, 822, 220, -724, 1639458 },  // Keese_Ice
+    { 4081276934u, 0, 23, 3, -22, 8, 42, 2629888 },  // Guardian_Mini_Baby
+    { 4082001926u, 0, 267, 12, 2558, 182, 2205, 1507363 },  // Keese_AllDay
+    { 4084210840u, 0, 173, 5, -188, 247, -866, 2490704 },  // Guardian_B
+    { 4085320988u, 0, 72, 4, 1271, 125, -1117, 2293797 },  // Octarock
+    { 4087740554u, 0, 37, 0, -2145, 491, -3083, 2097232 },  // Golem_Ice
+    { 4088634583u, 0, 260, 5, -857, 129, 404, 2424912 },  // Guardian_A_Fixed_Moss
+    { 4088737287u, 0, 54, 2, -4167, 534, 1295, 4136 },  // Bokoblin_Middle
+    { 4095766286u, 0, 244, 14, -2823, 353, -693, 1508387 },  // Keese
+    { 4097205930u, 0, 145, 13, 1691, 165, 3336, 1966096 },  // Golem_Junior
+    { 4099617698u, 0, 186, 5, -98, 133, -348, 2424912 },  // Guardian_A_Fixed_Moss
+    { 4106962537u, 0, 212, 10, 3753, 349, -890, 1840136 },  // Lizalfos_Bone_Junior
+    { 4107394772u, 0, 126, 11, 3977, 242, 244, 1840136 },  // Lizalfos_Bone_Junior
+    { 4108157736u, 0, 222, 10, 4006, 156, -2350, 463880 },  // Bokoblin_Bone_Junior
+    { 4108664323u, 0, 79, 3, -4257, 173, 1971, 131084 },  // Lizalfos_Junior
+    { 4112159848u, 0, 183, 5, -251, 184, -1205, 2490704 },  // Guardian_B
+    { 4117946208u, 0, 171, 5, -254, 185, -652, 2556114 },  // Guardian_C
+    { 4118134137u, 0, 264, 9, 2118, 426, -1566, 1573923 },  // Keese_Fire
+    { 4126301143u, 0, 77, 13, 1773, 388, 2808, 1703971 },  // Keese_Electric_AllDay
+    { 4128719056u, 0, 227, 11, 2907, 249, -24, 131080 },  // Lizalfos_Junior
+    { 4131047753u, 0, 76, 3, -3763, 137, 2598, 1840136 },  // Lizalfos_Bone_Junior
+    { 4143112243u, 0, 44, 9, 2146, 536, -3012, 2032208 },  // Golem_Fire
+    { 4144892842u, 0, 156, 5, -296, 127, 1264, 45 },  // Bokoblin_Middle
+    { 4155008795u, 0, 54, 2, -3966, 530, 1278, 4136 },  // Bokoblin_Middle
+    { 4163836043u, 0, 124, 13, 2426, 327, 2792, 459784 },  // Bokoblin_Bone_Junior
+    { 4164932033u, 0, 274, 11, 1727, 125, -98, 1507363 },  // Keese_AllDay
+    { 4165647228u, 0, 9, 1, -4014, 362, -1972, 1508387 },  // Keese
+    { 4167221250u, 0, 267, 12, 2572, 178, 2210, 1507363 },  // Keese_AllDay
+    { 4169505790u, 0, 173, 5, -203, 195, -908, 135373 },  // Lizalfos_Senior
+    { 4169926085u, 0, 223, 15, 7, 131, 6, 2695432 },  // Guardian_Mini_Junior_Dark
+    { 4170457441u, 0, 106, 3, -1437, 477, 3716, 2424912 },  // Guardian_A_Fixed_Snow
+    { 4175956209u, 0, 262, 7, 981, 115, 1347, 45 },  // Bokoblin_Middle
+    { 4189079613u, 0, 23, 3, -16, 8, 34, 2629888 },  // Guardian_Mini_Baby
+    { 4191682534u, 0, 29, 6, -1146, 328, 2150, 1639458 },  // Keese_Ice
+    { 4193943826u, 0, 227, 11, 2848, 241, -128, 131080 },  // Lizalfos_Junior
+    { 4194134535u, 0, 79, 3, -4197, 151, 2047, 2230432 },  // Octarock_Desert
+    { 4209173229u, 0, 50, 3, -24, 132, 41, 2629888 },  // Guardian_Mini_Baby
+    { 4209505592u, 0, 269, 14, -1778, 253, -829, 135213 },  // Lizalfos_Middle
+    { 4213135951u, 0, 260, 5, -839, 176, 70, 2359376 },  // Guardian_A
+    { 4215773784u, 0, 51, 7, 1432, 209, 795, 4104 },  // Bokoblin_Junior
+    { 4217072000u, 0, 17, 9, 2150, 239, -1284, 1573923 },  // Keese_Fire
+    { 4225218943u, 0, 90, 5, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 4234397911u, 0, 262, 7, 705, 138, 1472, 1966096 },  // Golem_Junior
+    { 4234851141u, 0, 95, 5, 714, 190, -918, 1573922 },  // Keese_Fire
+    { 4237208898u, 0, 104, 0, -4260, 327, -3777, 1901584 },  // Giant_Bone
+    { 4240119762u, 0, 41, 4, 611, 275, -2218, 1507363 },  // Keese_AllDay
+    { 4253104423u, 0, 220, 4, 400, 213, -1425, 4168 },  // Bokoblin_Senior
+    { 4254590299u, 0, 95, 5, 719, 179, -742, 1774600 },  // Moriblin_Bone_Junior
+    { 4255007088u, 0, 123, 10, 4650, 104, -2213, 131117 },  // Lizalfos_Middle
+    { 4256219467u, 0, 71, 1, -2974, 315, -1701, 1508387 },  // Keese
+    { 4256459416u, 0, 56, 6, -661, 172, 1528, 463880 },  // Bokoblin_Bone_Junior
+    { 4259292662u, 0, 230, 5, -175, 125, 152, 2359376 },  // Guardian_A
+    { 4262983366u, 0, 58, 5, -58, 4, -34, 2695432 },  // Guardian_Mini_Junior
+    { 4263433970u, 0, 59, 7, -340, 125, 1901, 459784 },  // Bokoblin_Bone_Junior
+    { 4265953918u, 0, 50, 3, -3190, 143, 2170, 131084 },  // Lizalfos_Junior
+    { 4266584972u, 0, 76, 3, -4105, 151, 2773, 2230304 },  // Octarock_Desert
+    { 4266961270u, 0, 67, 0, 6, -32, -1, 2629888 },  // Guardian_Mini_Baby
+    { 4266966794u, 0, 114, 4, -274, 247, -2214, 463880 },  // Bokoblin_Bone_Junior
+    { 4276001173u, 0, 95, 5, 621, 189, -759, 1704995 },  // Keese_Electric
+    { 4278722594u, 0, 267, 12, 2567, 185, 2204, 1507363 },  // Keese_AllDay
+    { 4288665010u, 0, 61, 2, -3324, 695, 1002, 2230432 },  // Octarock_Desert
+    { 4292844913u, 0, 172, 5, -340, 216, -1091, 2490704 },  // Guardian_B
+    { 4293459935u, 0, 235, 11, 921, 198, -413, 1507363 },  // Keese_AllDay
+    { 5990461u, 0, 270, 4, -3599, 300, -3118, 2695432 },  // Guardian_Mini_Junior
+    { 19219012u, 0, 270, 4, -4522, 314, -3595, 12553 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 55729667u, 0, 270, 4, -3359, 323, -2037, 2498896 },  // Guardian_B
+    { 59486163u, 0, 270, 4, -3596, 300, -3875, 12584 },  // Bokoblin_Middle
+    { 75300787u, 0, 142, 6, -22, -3, 6, 2629888 },  // Guardian_Mini_Baby
+    { 80844072u, 0, 29, 6, -1229, 362, 2232, 266280 },  // Lizalfos_Ice
+    { 97128967u, 0, 270, 4, -4244, 301, -2683, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 121023524u, 0, 270, 4, -3344, 300, -3099, 2629888 },  // Guardian_Mini_Baby
+    { 128431222u, 0, 270, 4, -4150, 300, -3856, 860416 },  // Chuchu_Junior
+    { 133290624u, 0, 270, 4, -3433, 300, -2027, 12552 },  // Bokoblin_Junior
+    { 139596165u, 0, 270, 4, -4460, 300, -2014, 2433104 },  // Guardian_A_Fixed_Moss
+    { 148282207u, 0, 270, 4, -4500, 300, -2239, 729136 },  // Lynel_Middle
+    { 173392836u, 0, 270, 4, -4501, 300, -2704, 1908752 },  // Giant_Bone_AllDay
+    { 188016384u, 0, 270, 4, -4500, 294, -3100, 2695368 },  // Guardian_Mini_Senior
+    { 210614366u, 0, 270, 4, -4526, 333, -3344, 12552 },  // Bokoblin_Junior
+    { 214379543u, 0, 270, 4, -4159, 300, -2739, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 221775837u, 0, 270, 4, -4510, 309, -2899, 1581347 },  // Keese_Fire_AllDay
+    { 231918048u, 0, 270, 4, -3354, 300, -2705, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 239572651u, 0, 270, 4, -3844, 300, -2246, 8488 },  // Bokoblin_Middle
+    { 243985572u, 0, 270, 4, -4495, 323, -3381, 12552 },  // Bokoblin_Junior
+    { 248724009u, 0, 270, 4, -3864, 300, -2730, 1057088 },  // Chuchu_Electric_Senior
+    { 267775485u, 0, 270, 4, -4171, 328, -3342, 12552 },  // Bokoblin_Junior
+    { 277374830u, 0, 133, 6, 0, 1, 48, 2695464 },  // Guardian_Mini_Middle_DetachLineBeam
+    { 322787571u, 0, 142, 6, 100, 11, -26, 2695432 },  // Guardian_Mini_Junior_DetachLineBeam
+    { 352151020u, 0, 142, 6, 10, -3, 10, 2629888 },  // Guardian_Mini_Baby
+    { 378885091u, 0, 270, 4, -3637, 306, -3579, 139564 },  // Lizalfos_Middle
+    { 380426225u, 0, 270, 4, -4165, 300, -3833, 925984 },  // Chuchu_Fire_Middle
+    { 392220592u, 0, 59, 6, -546, 184, 1862, 135433 },  // Lizalfos_Guard_Junior
+    { 396262437u, 0, 29, 6, -900, 181, 2253, 1507362 },  // Keese_Swarm_AllDay
+    { 398666979u, 0, 270, 4, -3851, 300, -2718, 1057088 },  // Chuchu_Electric_Senior
+    { 407182387u, 0, 270, 4, -3446, 300, -2019, 12552 },  // Bokoblin_Junior
+    { 418190687u, 0, 270, 4, -3714, 320, -2029, 2564178 },  // Guardian_C
+    { 421414577u, 0, 270, 4, -3355, 303, -3625, 2302245 },  // Octarock
+    { 458827803u, 0, 270, 4, -3819, 300, -2713, 1778952 },  // Moriblin_Bone_Junior
+    { 550632616u, 0, 81, 6, -1246, 356, 2174, 983104 },  // Chuchu_Ice_Senior
+    { 570137918u, 0, 56, 6, -984, 199, 1643, 4361 },  // Bokoblin_Guard_Junior
+    { 575634755u, 0, 270, 4, -3418, 300, -2025, 12552 },  // Bokoblin_Junior
+    { 602266139u, 0, 270, 4, -4496, 323, -3364, 12553 },  // Bokoblin_Guard_Junior_Ambush
+    { 605669213u, 0, 81, 6, -1342, 353, 2272, 983072 },  // Chuchu_Ice_Middle
+    { 612842970u, 0, 77, 13, 1796, 180, 3193, 135437 },  // Lizalfos_Junior
+    { 623988554u, 0, 270, 4, -3631, 306, -3591, 1057088 },  // Chuchu_Electric_Senior
+    { 629989137u, 0, 270, 4, -3829, 300, -2915, 12584 },  // Bokoblin_Middle
+    { 641591931u, 0, 252, 6, -756, 190, 2166, 4104 },  // Bokoblin_Junior
+    { 665210248u, 0, 270, 4, -3333, 303, -3586, 2302245 },  // Octarock
+    { 686607516u, 0, 81, 6, -1398, 316, 2007, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 695342366u, 0, 270, 4, -3578, 304, -2688, 1712418 },  // Keese_Electric_AllDay
+    { 706821037u, 0, 56, 6, -968, 188, 1591, 4104 },  // Bokoblin_Junior
+    { 726310483u, 0, 270, 4, -4135, 301, -3833, 925984 },  // Chuchu_Fire_Middle
+    { 730820286u, 0, 270, 4, -4373, 305, -3866, 12553 },  // Bokoblin_Guard_Junior
+    { 732702802u, 0, 270, 4, -3350, 300, -3850, 1974288 },  // Golem_Junior
+    { 743998754u, 0, 270, 4, -3583, 299, -2245, 991520 },  // Chuchu_Ice_Middle
+    { 785844733u, 0, 270, 4, -4527, 309, -2477, 1188128 },  // Octarock_Stone
+    { 800331796u, 0, 151, 14, -2660, 337, -896, 135437 },  // Lizalfos_Junior
+    { 828224922u, 0, 270, 4, -3610, 309, -2239, 12584 },  // Bokoblin_Middle
+    { 833843872u, 0, 270, 4, -3570, 300, -3129, 2695432 },  // Guardian_Mini_Junior
+    { 837643629u, 0, 270, 4, -3826, 314, -3868, 12584 },  // Bokoblin_Middle
+    { 844656885u, 0, 270, 4, -4500, 300, -2040, 2433104 },  // Guardian_A_Fixed_Moss
+    { 845395278u, 0, 270, 4, -3602, 300, -3881, 12584 },  // Bokoblin_Middle
+    { 846222648u, 0, 270, 4, -3826, 320, -3320, 12552 },  // Bokoblin_Junior
+    { 855470103u, 0, 59, 6, -526, 186, 1890, 2424912 },  // Guardian_A_Fixed_Moss
+    { 874645658u, 0, 270, 4, -4241, 301, -2669, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 899133649u, 0, 56, 6, -956, 187, 1598, 4104 },  // Bokoblin_Junior
+    { 910514622u, 0, 212, 11, 3698, 329, -883, 135437 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 920565433u, 0, 270, 4, -3357, 300, -3099, 2629888 },  // Guardian_Mini_Baby
+    { 922489664u, 0, 29, 6, -1197, 364, 2263, 1638434 },  // Keese_Ice_AllDay
+    { 928938955u, 0, 270, 4, -4228, 314, -2456, 209196 },  // Lizalfos_Fire
+    { 935714617u, 0, 81, 6, -1384, 318, 1998, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 980184898u, 0, 261, 6, -670, 181, 1784, 8 },  // Bokoblin_Junior
+    { 986866639u, 0, 270, 4, -3058, 332, -2050, 2498896 },  // Guardian_B
+    { 1008818560u, 0, 270, 4, -3608, 307, -3634, 143628 },  // Lizalfos_Junior
+    { 1026504330u, 0, 270, 4, -4165, 300, -2740, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 1042151264u, 0, 270, 4, -4204, 326, -3376, 12584 },  // Bokoblin_Middle
+    { 1045312616u, 0, 29, 6, -1201, 367, 2260, 1638434 },  // Keese_Ice_AllDay
+    { 1057732685u, 0, 29, 6, -965, 194, 2345, 1507362 },  // Keese_Swarm_AllDay
+    { 1089892972u, 0, 29, 8, -1048, 134, 2402, 4360 },  // Bokoblin_Junior
+    { 1124191658u, 0, 29, 6, -1210, 356, 2225, 983040 },  // Chuchu_Ice_Junior
+    { 1137377869u, 0, 252, 6, -682, 192, 1950, 4104 },  // Bokoblin_Junior
+    { 1147346802u, 0, 270, 4, -3839, 300, -2244, 8552 },  // Bokoblin_Dark
+    { 1180494379u, 0, 270, 4, -3837, 300, -2915, 12584 },  // Bokoblin_Middle
+    { 1207782276u, 0, 270, 4, -4224, 300, -2911, 143660 },  // Lizalfos_Middle
+    { 1231095740u, 0, 270, 4, -3859, 300, -2737, 1783048 },  // Moriblin_Bone_Junior
+    { 1289245973u, 0, 252, 6, -646, 190, 2188, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 1289247628u, 0, 29, 6, -1077, 326, 2256, 983040 },  // Chuchu_Ice_Junior
+    { 1291264366u, 0, 270, 4, -4205, 300, -2908, 209196 },  // Lizalfos_Fire
+    { 1294421024u, 0, 270, 4, -3783, 316, -3348, 532776 },  // Wizzrobe_Fire
+    { 1312685095u, 0, 142, 6, 0, 22, -14, 2695432 },  // Guardian_Mini_Junior_Wipe_DetachLineBeam
+    { 1318247557u, 0, 252, 6, -837, 195, 1843, 1507362 },  // Keese_AllDay
+    { 1338072565u, 0, 252, 6, -809, 211, 1920, 1507362 },  // Keese_AllDay
+    { 1342546971u, 0, 252, 6, -1037, 250, 2013, 983072 },  // Chuchu_Ice_Middle
+    { 1370841620u, 0, 270, 4, -3601, 300, -2719, 1848588 },  // Lizalfos_Bone_Junior
+    { 1394437603u, 0, 270, 4, -4505, 312, -3654, 12584 },  // Bokoblin_Middle
+    { 1436018559u, 0, 270, 4, -3870, 310, -3080, 2629888 },  // Guardian_Mini_Baby
+    { 1460194115u, 0, 270, 4, -4192, 326, -3376, 12552 },  // Bokoblin_Junior
+    { 1460262777u, 0, 270, 4, -3331, 300, -3087, 2629888 },  // Guardian_Mini_Baby
+    { 1473719602u, 0, 59, 6, -550, 184, 1880, 131144 },  // Lizalfos_Senior
+    { 1487756818u, 0, 270, 4, -3830, 302, -3322, 12552 },  // Bokoblin_Junior
+    { 1510445978u, 0, 270, 4, -4253, 301, -2044, 2367568 },  // Guardian_A
+    { 1532782160u, 0, 81, 6, -1288, 319, 2080, 1638434 },  // Keese_Ice_AllDay
+    { 1548594885u, 0, 270, 4, -4397, 308, -3853, 12553 },  // Bokoblin_Guard_Junior
+    { 1549225368u, 0, 270, 4, -4498, 328, -3658, 78152 },  // Moriblin_Senior
+    { 1550048722u, 0, 2, 11, 3176, 541, -925, 2490704 },  // Guardian_B_Clean
+    { 1551265163u, 0, 270, 4, -3586, 299, -2230, 991520 },  // Chuchu_Ice_Middle
+    { 1552440872u, 0, 270, 4, -4165, 300, -3863, 925984 },  // Chuchu_Fire_Middle
+    { 1595995997u, 0, 132, 9, 4, 6, -49, 2629888 },  // Guardian_Mini_Baby
+    { 1609969362u, 0, 81, 6, -1298, 319, 2066, 1638434 },  // Keese_Ice_AllDay
+    { 1616738441u, 0, 270, 4, -3611, 300, -2720, 1848588 },  // Lizalfos_Bone_Junior
+    { 1641158192u, 0, 270, 4, -3836, 310, -3873, 12552 },  // Bokoblin_Junior
+    { 1660254078u, 0, 270, 4, -4500, 312, -3651, 12552 },  // Bokoblin_Junior
+    { 1666280366u, 0, 29, 6, -1234, 359, 2247, 983104 },  // Chuchu_Ice_Senior
+    { 1669867293u, 0, 270, 4, -3351, 300, -2457, 2039888 },  // Golem_Fire
+    { 1679651783u, 0, 270, 4, -4235, 301, -2687, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 1684141149u, 0, 133, 6, 24, -10, -40, 2629888 },  // Guardian_Mini_Baby
+    { 1686109666u, 0, 270, 4, -3830, 310, -3080, 2629888 },  // Guardian_Mini_Baby
+    { 1709332493u, 0, 270, 4, -4479, 306, -2926, 1581346 },  // Keese_Fire_AllDay
+    { 1719811928u, 0, 270, 4, -4135, 300, -3863, 925984 },  // Chuchu_Fire_Middle
+    { 1738786478u, 0, 119, 0, -2737, 375, -1967, 135437 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 1767425600u, 0, 133, 6, 17, -14, -8, 2629888 },  // Guardian_Mini_Baby
+    { 1810257339u, 0, 270, 4, -3627, 306, -3580, 139564 },  // Lizalfos_Middle
+    { 1812966703u, 0, 261, 6, -791, 197, 1727, 852000 },  // Chuchu_Middle
+    { 1814664382u, 0, 270, 4, -4518, 300, -2909, 1057056 },  // Chuchu_Electric_Middle
+    { 1831034516u, 0, 252, 6, -653, 190, 2192, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 1835025589u, 0, 270, 4, -4139, 300, -3848, 925952 },  // Chuchu_Fire_Junior
+    { 1845804999u, 0, 132, 9, 20, 4, -61, 2629888 },  // Guardian_Mini_Baby
+    { 1848346668u, 0, 1, 11, 3064, 562, -954, 2555986 },  // Guardian_C_Clean
+    { 1854979353u, 0, 252, 6, -748, 189, 2150, 4104 },  // Bokoblin_Junior
+    { 1871174728u, 0, 270, 4, -3444, 300, -2024, 12552 },  // Bokoblin_Junior
+    { 1872971899u, 0, 56, 6, -964, 188, 1589, 4168 },  // Bokoblin_Senior
+    { 1879072025u, 0, 270, 4, -3872, 335, -3844, 12553 },  // Bokoblin_Guard_Junior_Ambush
+    { 1895229974u, 0, 270, 4, -3073, 323, -1995, 2564178 },  // Guardian_C
+    { 1896830638u, 0, 81, 6, -1234, 369, 2204, 589896 },  // Wizzrobe_Ice_Senior
+    { 1932916481u, 0, 270, 4, -3852, 307, -3602, 143657 },  // Lizalfos_Guard_Middle
+    { 1946794493u, 0, 142, 6, 10, 35, -10, 2564434 },  // Guardian_C_Clean
+    { 1967057286u, 0, 270, 4, -4209, 300, -3108, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 1968731723u, 0, 270, 4, -3599, 316, -2458, 405832 },  // Moriblin_Senior_Volcano
+    { 1999865549u, 0, 270, 4, -3370, 300, -3114, 2629888 },  // Guardian_Mini_Baby
+    { 2007603243u, 0, 270, 4, -3835, 299, -2472, 209196 },  // Lizalfos_Fire
+    { 2011116073u, 0, 270, 4, -3402, 301, -2023, 12552 },  // Bokoblin_Junior
+    { 2013366801u, 0, 270, 4, -3342, 301, -2208, 1450272 },  // Golem_Little_Ice
+    { 2034860870u, 0, 2, 11, 3216, 570, -890, 2555986 },  // Guardian_C_Clean
+    { 2059752448u, 0, 270, 4, -3854, 320, -3850, 12553 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2104267058u, 0, 270, 4, -3828, 299, -2475, 405832 },  // Moriblin_Senior_Volcano
+    { 2109811747u, 0, 59, 6, -545, 184, 1870, 131144 },  // Lizalfos_Senior
+    { 2116069978u, 0, 270, 4, -3594, 300, -2907, 2433104 },  // Guardian_A_Fixed_Moss
+    { 2117518451u, 0, 270, 4, -4632, 300, -3872, 8456 },  // Bokoblin_Junior
+    { 2120842754u, 0, 270, 4, -3835, 300, -2247, 8488 },  // Bokoblin_Middle
+    { 2140197374u, 0, 270, 4, -4540, 299, -1983, 2433104 },  // Guardian_A_Fixed_Moss
+    { 2143711343u, 0, 142, 6, -10, -3, -0, 2629888 },  // Guardian_Mini_Baby
+    { 2157699647u, 0, 6, 7, 1639, 115, 2042, 4365 },  // Bokoblin_Junior
+    { 2175453082u, 0, 81, 6, -1419, 306, 2076, 983104 },  // Chuchu_Ice_Senior
+    { 2179066050u, 0, 270, 4, -3825, 299, -2468, 209196 },  // Lizalfos_Fire
+    { 2186966282u, 0, 270, 4, -4218, 300, -2922, 143660 },  // Lizalfos_Middle
+    { 2198865570u, 0, 270, 4, -3625, 326, -2477, 405832 },  // Moriblin_Senior_Volcano
+    { 2206056164u, 0, 270, 4, -4228, 330, -3352, 12552 },  // Bokoblin_Junior
+    { 2214319269u, 0, 270, 4, -3833, 300, -2917, 12616 },  // Bokoblin_Senior
+    { 2245273807u, 0, 56, 6, -764, 170, 1556, 331821 },  // Lizalfos_Electric
+    { 2290900596u, 0, 270, 4, -4623, 300, -3867, 8456 },  // Bokoblin_Junior
+    { 2301250553u, 0, 270, 4, -4510, 300, -1960, 2433104 },  // Guardian_A_Fixed_Moss
+    { 2302834303u, 0, 18, 11, 3136, 240, 181, 135437 },  // Lizalfos_Junior
+    { 2326222515u, 0, 270, 4, -4486, 310, -2478, 1384736 },  // Golem_Little_Fire
+    { 2330690088u, 0, 270, 4, -3873, 300, -2453, 532808 },  // Wizzrobe_Fire_Senior
+    { 2336155376u, 0, 29, 6, -1032, 287, 2164, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 2361801010u, 0, 270, 4, -3847, 301, -2731, 1783048 },  // Moriblin_Bone_Junior
+    { 2366002857u, 0, 270, 4, -3376, 300, -2238, 12616 },  // Bokoblin_Senior
+    { 2373891178u, 0, 252, 6, -816, 190, 2139, 4136 },  // Bokoblin_Middle
+    { 2374098089u, 0, 81, 6, -1416, 305, 2069, 983040 },  // Chuchu_Ice_Junior
+    { 2403323095u, 0, 270, 4, -3869, 300, -2231, 74056 },  // Moriblin_Senior
+    { 2405663079u, 0, 270, 4, -4150, 304, -3600, 794672 },  // Giant_Middle
+    { 2419120625u, 0, 270, 4, -3822, 306, -3100, 2695432 },  // Guardian_Mini_Junior
+    { 2431854881u, 0, 252, 6, -841, 196, 1847, 1507362 },  // Keese_AllDay
+    { 2435412095u, 0, 270, 4, -4178, 317, -2426, 209196 },  // Lizalfos_Fire
+    { 2444235907u, 0, 270, 4, -4491, 311, -2459, 1384736 },  // Golem_Little_Fire
+    { 2455044910u, 0, 270, 4, -4236, 300, -2678, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 2455133014u, 0, 29, 6, -1094, 323, 2178, 1638434 },  // Keese_Ice_AllDay
+    { 2464348397u, 0, 29, 6, -1029, 292, 2214, 1638434 },  // Keese_Ice_AllDay
+    { 2467561810u, 0, 25, 11, 3118, 558, -829, 2555986 },  // Guardian_C_Clean
+    { 2477880917u, 0, 252, 6, -808, 198, 2108, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2484387578u, 0, 270, 4, -3604, 300, -3872, 12584 },  // Bokoblin_Middle
+    { 2505803514u, 0, 133, 6, 0, -3, 60, 2629888 },  // Guardian_Mini_Baby
+    { 2528793453u, 0, 270, 4, -4482, 314, -3639, 12585 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2534505824u, 0, 270, 4, -4394, 306, -3868, 12552 },  // Bokoblin_Junior
+    { 2536160814u, 0, 270, 4, -3594, 300, -2239, 274732 },  // Lizalfos_Ice
+    { 2542308349u, 0, 261, 6, -583, 175, 1857, 135433 },  // Lizalfos_Guard_Junior
+    { 2542879058u, 0, 270, 4, -3334, 312, -3619, 663848 },  // Wizzrobe_Electric
+    { 2543478489u, 0, 270, 4, -3851, 310, -3873, 12552 },  // Bokoblin_Junior
+    { 2546235668u, 0, 270, 4, -3630, 300, -3085, 2695432 },  // Guardian_Mini_Junior
+    { 2553054293u, 0, 59, 6, -509, 187, 1887, 135433 },  // Lizalfos_Guard_Junior
+    { 2557148372u, 0, 270, 4, -4192, 342, -3352, 12585 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2588793033u, 0, 270, 4, -3341, 300, -2690, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 2596422984u, 0, 29, 6, -1200, 377, 2233, 1638434 },  // Keese_Ice_AllDay
+    { 2604315419u, 0, 270, 4, -3870, 310, -3120, 2629888 },  // Guardian_Mini_Baby
+    { 2606251326u, 0, 270, 4, -4160, 300, -2734, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 2620847712u, 0, 270, 4, -4150, 300, -3837, 925952 },  // Chuchu_Fire_Junior
+    { 2636666805u, 0, 56, 6, -626, 163, 1589, 4365 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 2668152795u, 0, 29, 6, -1195, 353, 2208, 983072 },  // Chuchu_Ice_Middle
+    { 2697030370u, 0, 270, 4, -4184, 324, -2478, 209196 },  // Lizalfos_Fire
+    { 2699982531u, 0, 59, 6, -540, 192, 1892, 131337 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 2705434512u, 0, 270, 4, -3369, 300, -3088, 2629888 },  // Guardian_Mini_Baby
+    { 2710096289u, 0, 270, 4, -3334, 300, -2713, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 2765819885u, 0, 270, 4, -3425, 301, -2015, 12552 },  // Bokoblin_Junior
+    { 2779549592u, 0, 56, 6, -874, 201, 1614, 852000 },  // Chuchu_Middle
+    { 2787670927u, 0, 261, 6, -692, 172, 1677, 917504 },  // Chuchu_Fire_Junior
+    { 2788519301u, 0, 252, 6, -777, 221, 1990, 2424912 },  // Guardian_A_Fixed_Moss
+    { 2788988688u, 0, 270, 4, -4150, 300, -3859, 925952 },  // Chuchu_Fire_Junior
+    { 2807187952u, 0, 270, 4, -4521, 314, -3626, 12585 },  // Bokoblin_Guard_Middle_TreeHouseTop
+    { 2834046538u, 0, 131, 6, -67, 9, 38, 2629888 },  // Guardian_Mini_Baby
+    { 2835212048u, 0, 270, 4, -4506, 323, -3380, 12552 },  // Bokoblin_Junior
+    { 2843928137u, 0, 270, 4, -4170, 328, -3322, 12584 },  // Bokoblin_Middle
+    { 2854684637u, 0, 131, 6, -79, 9, 38, 2629888 },  // Guardian_Mini_Baby
+    { 2857104190u, 0, 142, 6, -10, -3, 10, 2629888 },  // Guardian_Mini_Baby
+    { 2879767124u, 0, 270, 4, -3364, 300, -2694, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 2897381425u, 0, 252, 6, -815, 271, 1975, 1507362 },  // Keese_Swarm_AllDay
+    { 2904612702u, 0, 270, 4, -3591, 319, -2228, 78184 },  // Moriblin_Dark
+    { 2959864704u, 0, 56, 6, -968, 187, 1629, 851968 },  // Chuchu_Junior
+    { 2967198789u, 0, 270, 4, -4161, 300, -3848, 925952 },  // Chuchu_Fire_Junior
+    { 2967750331u, 0, 142, 6, 0, -5, 4, 2498896 },  // Guardian_B_Clean
+    { 2985405034u, 0, 29, 6, -1093, 331, 2254, 983072 },  // Chuchu_Ice_Middle
+    { 3002321673u, 0, 261, 6, -563, 173, 1587, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 3002604607u, 0, 270, 4, -3622, 320, -2453, 405832 },  // Moriblin_Senior_Volcano
+    { 3006758860u, 0, 270, 4, -3553, 316, -2453, 209196 },  // Lizalfos_Fire
+    { 3009239476u, 0, 270, 4, -3348, 300, -2223, 1450272 },  // Golem_Little_Ice
+    { 3010425640u, 0, 261, 6, -569, 173, 1598, 462856 },  // Bokoblin_Bone_Junior_AllDay
+    { 3040193959u, 0, 270, 4, -3862, 310, -2244, 598344 },  // Wizzrobe_Ice_Senior
+    { 3043629014u, 0, 270, 4, -4625, 300, -3873, 8456 },  // Bokoblin_Junior
+    { 3071031257u, 0, 270, 4, -3368, 300, -2238, 12584 },  // Bokoblin_Middle
+    { 3077603964u, 0, 56, 6, -963, 206, 1612, 4200 },  // Bokoblin_Dark
+    { 3083454260u, 0, 270, 4, -3598, 313, -2251, 12584 },  // Bokoblin_Middle
+    { 3118350165u, 0, 270, 4, -3406, 301, -2014, 12552 },  // Bokoblin_Junior
+    { 3122104937u, 0, 270, 4, -4200, 300, -2225, 2105424 },  // Golem_Ice
+    { 3123233469u, 0, 133, 6, 6, -10, -28, 2695464 },  // Guardian_Mini_Middle_DetachLineBeam
+    { 3131589968u, 0, 29, 6, -1224, 360, 2244, 69704 },  // Moriblin_Senior
+    { 3148495283u, 0, 270, 4, -3145, 300, -2038, 2367568 },  // Guardian_A
+    { 3152492066u, 0, 133, 6, 16, -5, 40, 2695432 },  // Guardian_Mini_Junior_DetachLineBeam
+    { 3169733684u, 0, 270, 4, -3370, 300, -2224, 991520 },  // Chuchu_Ice_Middle
+    { 3176024268u, 0, 252, 6, -802, 190, 2124, 196905 },  // Lizalfos_Fire_Guard_Ambush
+    { 3194647116u, 0, 270, 4, -3400, 324, -3380, 2433104 },  // Guardian_A_Fixed_Moss
+    { 3205864279u, 0, 200, 0, -4324, 474, -3480, 69901 },  // Moriblin_Junior
+    { 3210898062u, 0, 270, 4, -3838, 300, -3860, 12552 },  // Bokoblin_Junior
+    { 3220042110u, 0, 29, 6, -1151, 328, 2203, 1638434 },  // Keese_Ice_AllDay
+    { 3241035409u, 0, 216, 5, -1321, 115, 772, 4365 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 3255367254u, 0, 270, 4, -3830, 310, -3120, 2629888 },  // Guardian_Mini_Baby
+    { 3258908224u, 0, 56, 6, -954, 186, 1618, 4136 },  // Bokoblin_Middle
+    { 3261757555u, 0, 270, 4, -4249, 301, -2676, 471304 },  // Bokoblin_Bone_Junior_AllDay
+    { 3272524320u, 0, 270, 4, -4540, 299, -2020, 2433104 },  // Guardian_A_Fixed_Moss
+    { 3281343417u, 0, 270, 4, -4475, 306, -2919, 1581346 },  // Keese_Fire_AllDay
+    { 3284731961u, 0, 81, 6, -1420, 304, 2067, 983072 },  // Chuchu_Ice_Middle
+    { 3296885962u, 0, 270, 4, -4497, 312, -3658, 12552 },  // Bokoblin_Junior
+    { 3308273825u, 0, 56, 6, -982, 188, 1644, 4136 },  // Bokoblin_Middle
+    { 3320096340u, 0, 270, 4, -3569, 300, -3855, 78088 },  // Moriblin_Junior
+    { 3323374617u, 0, 261, 6, -682, 172, 1687, 917568 },  // Chuchu_Fire_Senior
+    { 3324670781u, 0, 270, 4, -3606, 300, -2724, 1848588 },  // Lizalfos_Bone_Junior
+    { 3349486980u, 0, 270, 4, -3847, 319, -3863, 12584 },  // Bokoblin_Middle
+    { 3350822698u, 0, 59, 6, -540, 184, 1882, 131176 },  // Lizalfos_Dark
+    { 3362121203u, 0, 252, 6, -796, 210, 1911, 1507362 },  // Keese_AllDay
+    { 3421764729u, 0, 133, 6, -25, -14, -14, 2629888 },  // Guardian_Mini_Baby
+    { 3448775721u, 0, 29, 6, -1063, 323, 2312, 1638434 },  // Keese_Ice_AllDay
+    { 3475091277u, 0, 270, 4, -3617, 300, -3866, 78088 },  // Moriblin_Junior
+    { 3492843870u, 0, 29, 6, -1028, 287, 2161, 458760 },  // Bokoblin_Bone_Junior_AllDay
+    { 3498361990u, 0, 252, 6, -791, 190, 2134, 65608 },  // Moriblin_Senior
+    { 3499286924u, 0, 81, 6, -1350, 351, 2281, 983040 },  // Chuchu_Ice_Junior
+    { 3503668076u, 0, 29, 6, -1021, 294, 2223, 1638434 },  // Keese_Ice_AllDay
+    { 3510930809u, 0, 270, 4, -3332, 300, -3113, 2629888 },  // Guardian_Mini_Baby
+    { 3516037048u, 0, 81, 6, -1239, 364, 2200, 69704 },  // Moriblin_Senior
+    { 3520836035u, 0, 56, 6, -707, 172, 1545, 1048608 },  // Chuchu_Electric_Middle
+    { 3541684118u, 0, 270, 4, -3445, 301, -2010, 12552 },  // Bokoblin_Junior
+    { 3544834610u, 0, 270, 4, -4191, 300, -3108, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 3551161764u, 0, 270, 4, -4205, 300, -2879, 205100 },  // Lizalfos_Fire
+    { 3557894572u, 0, 132, 9, -8, 6, -61, 2629888 },  // Guardian_Mini_Baby
+    { 3573940731u, 0, 59, 6, -588, 192, 1899, 135433 },  // Lizalfos_Guard_Junior
+    { 3577937077u, 0, 270, 4, -3868, 307, -3603, 143692 },  // Lizalfos_Senior
+    { 3593952231u, 0, 270, 4, -3571, 307, -2717, 1712418 },  // Keese_Electric_AllDay
+    { 3602597398u, 0, 81, 6, -1212, 351, 2191, 983040 },  // Chuchu_Ice_Junior
+    { 3660855167u, 0, 29, 6, -1204, 365, 2256, 1638434 },  // Keese_Ice_AllDay
+    { 3667523954u, 0, 81, 6, -1240, 363, 2191, 69736 },  // Moriblin_Dark
+    { 3671710827u, 0, 270, 4, -4404, 306, -3870, 12552 },  // Bokoblin_Junior
+    { 3675361416u, 0, 252, 6, -812, 232, 1964, 1572899 },  // Keese_Fire_AllDay
+    { 3720177370u, 0, 81, 6, -1237, 364, 2209, 65608 },  // Moriblin_Senior
+    { 3722716533u, 0, 29, 6, -882, 204, 2304, 1507362 },  // Keese_Swarm_AllDay
+    { 3741193877u, 0, 270, 4, -3818, 300, -2697, 1783048 },  // Moriblin_Bone_Junior
+    { 3742246923u, 0, 56, 6, -856, 194, 1688, 851968 },  // Chuchu_Junior
+    { 3791177034u, 0, 252, 6, -732, 192, 2121, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3837491176u, 0, 56, 6, -979, 188, 1608, 4136 },  // Bokoblin_Middle
+    { 3869978581u, 0, 56, 6, -967, 187, 1623, 852000 },  // Chuchu_Middle
+    { 3878288352u, 0, 270, 4, -3350, 300, -2901, 794672 },  // Giant_Middle
+    { 3884172536u, 0, 252, 6, -776, 196, 2133, 135433 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3898937639u, 0, 227, 11, 2815, 184, -13, 135437 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 3905342825u, 0, 131, 6, -73, 11, 28, 2629888 },  // Guardian_Mini_Baby
+    { 3910381286u, 0, 270, 4, -3414, 301, -2013, 12552 },  // Bokoblin_Junior
+    { 3913174827u, 0, 142, 6, 10, -3, -0, 2629888 },  // Guardian_Mini_Baby
+    { 3925713782u, 0, 270, 4, -3852, 307, -3619, 143692 },  // Lizalfos_Senior
+    { 3947906964u, 0, 270, 4, -3818, 320, -3365, 532808 },  // Wizzrobe_Fire_Senior
+    { 3949999987u, 0, 270, 4, -4482, 310, -2441, 925984 },  // Chuchu_Fire_Middle
+    { 3973316133u, 0, 261, 6, -678, 172, 1671, 917504 },  // Chuchu_Fire_Junior
+    { 4011199496u, 0, 270, 4, -3829, 300, -2685, 1778952 },  // Moriblin_Bone_Junior
+    { 4030122309u, 0, 270, 4, -3869, 302, -2917, 532808 },  // Wizzrobe_Fire_Senior
+    { 4046668124u, 0, 56, 6, -964, 211, 1610, 1507362 },  // Keese_Swarm_AllDay
+    { 4051681527u, 0, 270, 4, -4216, 326, -3382, 12552 },  // Bokoblin_Junior
+    { 4054545056u, 0, 133, 6, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 4060409046u, 0, 270, 4, -3418, 300, -2001, 729168 },  // Lynel_Senior
+    { 4068296996u, 0, 270, 4, -4513, 309, -2901, 1581347 },  // Keese_Fire_AllDay
+    { 4091604171u, 0, 270, 4, -3878, 306, -3100, 2695432 },  // Guardian_Mini_Junior
+    { 4095109193u, 0, 252, 6, -754, 189, 2132, 196905 },  // Lizalfos_Fire_Guard_Ambush
+    { 4101766333u, 0, 29, 6, -1193, 356, 2222, 262184 },  // Lizalfos_Ice
+    { 4117390935u, 0, 270, 4, -4492, 321, -3671, 12616 },  // Bokoblin_Senior
+    { 4131598004u, 0, 56, 6, -713, 172, 1545, 1048576 },  // Chuchu_Electric_Junior
+    { 4151612428u, 0, 133, 6, -16, -5, 40, 2695432 },  // Guardian_Mini_Junior_DetachLineBeam
+    { 4154249897u, 0, 6, 7, 1651, 115, 2029, 4365 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4177830736u, 0, 270, 4, -4460, 300, -1978, 2433104 },  // Guardian_A_Fixed_Moss
+    { 4186334990u, 0, 270, 4, -3565, 307, -3625, 143628 },  // Lizalfos_Junior
+    { 4193123081u, 0, 151, 14, -2674, 340, -893, 135437 },  // Lizalfos_Guard_Junior_LongVisibility
+    { 4194395711u, 0, 270, 4, -3616, 309, -2226, 12585 },  // Bokoblin_Guard_Middle
+    { 4196419116u, 0, 270, 4, -4481, 314, -3608, 12553 },  // Bokoblin_Guard_Junior_TreeHouseTop
+    { 4198147441u, 0, 270, 4, -4414, 300, -3861, 925984 },  // Chuchu_Fire_Middle
+    { 4201866831u, 0, 252, 6, -813, 232, 1963, 1572899 },  // Keese_Fire_AllDay
+    { 4207265975u, 0, 270, 4, -4516, 333, -3355, 12552 },  // Bokoblin_Junior
+    { 4218451764u, 0, 270, 4, -4507, 309, -2900, 1581347 },  // Keese_Fire_AllDay
+    { 4236723694u, 0, 133, 6, -23, -8, -2, 2629888 },  // Guardian_Mini_Baby
+    { 4247305728u, 0, 270, 4, -3372, 300, -2246, 12584 },  // Bokoblin_Middle
+    { 4275721638u, 0, 270, 4, -3828, 302, -3318, 12584 },  // Bokoblin_Middle
+    { 4285959998u, 0, 252, 6, -754, 190, 2097, 4136 },  // Bokoblin_Middle
+    { 4293673867u, 0, 29, 6, -1074, 323, 2297, 1638434 },  // Keese_Ice_AllDay
 };
 
-inline constexpr unsigned kPlaceCount = 239;
+inline constexpr unsigned kPlaceCount = 280;
 // Labels in StaticMsg/LocationMarker.msbt.
 inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "AdeyaVillage",
@@ -2812,9 +4196,12 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "AkkareZhai",
     "AkkareZhaiBridge",
     "AncientLabo",
+    "BigBrotherBridge",
     "BigTree",
     "BraveFountain",
     "BrosRock",
+    "CastleTownMark",
+    "CelebrationPark",
     "CentralExchange",
     "ChirakaVillage",
     "Cohorint",
@@ -2830,6 +4217,7 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Dungeon004",
     "Dungeon005",
     "Dungeon006",
+    "Dungeon007",
     "Dungeon008",
     "Dungeon009",
     "Dungeon010",
@@ -2855,6 +4243,7 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Dungeon032",
     "Dungeon033",
     "Dungeon034",
+    "Dungeon035",
     "Dungeon036",
     "Dungeon037",
     "Dungeon038",
@@ -2870,8 +4259,11 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Dungeon050",
     "Dungeon051",
     "Dungeon052",
+    "Dungeon053",
+    "Dungeon054",
     "Dungeon055",
     "Dungeon056",
+    "Dungeon057",
     "Dungeon058",
     "Dungeon059",
     "Dungeon060",
@@ -2887,6 +4279,7 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Dungeon070",
     "Dungeon071",
     "Dungeon072",
+    "Dungeon073",
     "Dungeon074",
     "Dungeon075",
     "Dungeon076",
@@ -2895,11 +4288,15 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Dungeon079",
     "Dungeon080",
     "Dungeon081",
+    "Dungeon082",
     "Dungeon083",
     "Dungeon084",
     "Dungeon085",
     "Dungeon086",
     "Dungeon087",
+    "Dungeon088",
+    "Dungeon089",
+    "Dungeon090",
     "Dungeon091",
     "Dungeon092",
     "Dungeon093",
@@ -2924,22 +4321,30 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Dungeon116",
     "Dungeon117",
     "Dungeon118",
+    "Dungeon122",
+    "Dungeon132",
+    "Dungeon135",
     "EastDam",
     "EastGerudoRuins",
     "EastPostTownRuin",
+    "Execution",
     "EzzuBridge",
     "FaronHatago000",
+    "FaronHatago001",
     "FaronHatago002",
+    "FinalTrial",
     "FironeForestEntrance",
     "FlamingoSpa",
     "FloriaBridge",
     "ForestHatago",
     "FrontGatePosttown",
+    "GameBalling",
     "GameBitalockGolf",
     "GameGutsCriff",
     "GameMarathon",
     "GameShiledSurf",
     "GameYabusame",
+    "GameZarashiRace",
     "GarakishiVillage",
     "GatakaraGarrison",
     "Gerudo",
@@ -2956,6 +4361,8 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "HeburaFossil",
     "HeburaLodge",
     "HyralBridge",
+    "HyruleCastle",
+    "HyruleCastle_Hall_0",
     "HyruleCastle_Hall_1",
     "HyruleCastle_Hall_2",
     "HyruleCastle_Room_0",
@@ -2969,12 +4376,19 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "HyruleCastle_Room_7",
     "HyruleCastle_Room_8",
     "HyruleCastle_Room_9",
+    "HyruleCentralPlace",
+    "HyruleGarrison",
     "HyruleLabo",
+    "HyrulePark",
     "HyrulePlace",
+    "HyruleTemple",
+    "HyruleTower",
+    "HyruleWater",
     "HyruleWestHatago",
     "IceHouse",
     "JogoBridge",
     "JokuBridge",
+    "Kakariko",
     "KaturaCastle",
     "KingfisherSpa",
     "KochuBridge",
@@ -2992,15 +4406,21 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "MinakkareBridgeEast",
     "MinakkareBridgeWest",
     "NantanCastle",
+    "NishojiBridge",
     "NorthHatelHatago",
     "OrdinBridge",
     "OrdinFossil",
     "OsanjoBridge",
     "PostTownRuin",
     "PowerFountain",
+    "RemainsElectric",
+    "RemainsFire",
+    "RemainsWater",
+    "RemainsWind",
     "RirikendoBridge",
     "RitoHatago",
     "RiverSideHatago",
+    "RonronCity",
     "SaihokuCastle",
     "SarjonBridge",
     "ShichijoBridge",
@@ -3008,7 +4428,9 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "ShijoBridge",
     "ShinyarkiVillage",
     "SnowStatue",
+    "SojijiPark",
     "SotonkaBridge",
+    "SouthGerudoLegacy",
     "StonePillers",
     "SusukadiBridge",
     "TabantaBridge",
@@ -3038,12 +4460,15 @@ inline constexpr const char* kPlaceLabels[kPlaceCount] = {
     "Tower13",
     "Tower14",
     "Tower15",
+    "Trial of the Sword",
     "TurasuBridge",
+    "UMiiVillage",
     "WeaponCureSpring",
     "WetGarrison",
     "WhiteZora",
     "WiseFountain",
     "XekuBridge",
+    "YashinoLegacy",
     "ZonauLegacy",
 };
 

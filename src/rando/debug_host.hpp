@@ -91,26 +91,30 @@ inline bool OnMapPosition(uintptr_t mgr, const PlainSafeString* name, float* out
     for (int i = 0; i < 3; ++i) { out[i] = g_Spot[i]; out[3 + i] = 0; }      // position, rotation
     return true;
 }
+// Version 1.6.0 looks its manager up itself.
+inline base::Hook<bool(const PlainSafeString* name, float* out, void* resource, void* type)> FindPositionHook;
+inline bool OnFindPosition(const PlainSafeString* name, float* out, void* resource, void* type) {
+    if (!name || !name->top || !out || !Eq(name->top, kSpotName)) return FindPositionHook.original(name, out, resource, type);
+    return OnMapPosition(0, name, out, resource, type);
+}
 
 inline bool Overworld() {
-    const uintptr_t fn = base::At(game::StageInfo_getCurrentMapType);      // ksys::StageInfo::getCurrentMapType() -> const SafeString&
-    const uintptr_t type = fn ? reinterpret_cast<uintptr_t (*)()>(fn)() : 0;
-    const char* s = Plausible(type) ? *reinterpret_cast<const char* const*>(type + 8) : nullptr;
+    const char* s = GameCalls::MapType();
     return s && Eq(s, "MainField");
 }
 
 
 inline bool Move(uintptr_t player, const float (&to)[3], bool first) {
     float mtx[12];
-    for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(player + 0x398 + 4 * i);
+    for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(player + game::in->actor.matrix + 4 * i);
     mtx[3] = to[0]; mtx[7] = to[1]; mtx[11] = to[2];
     return PosHud::impl::SetPlayerMtx(reinterpret_cast<void*>(player), mtx, first);
 }
 
 // The game's own fast travel to any place in the overworld; false: not possible here.
 inline bool Travel(const float (&to)[3]) {
-    const uintptr_t travel = base::At(game::startWarpDemo);
-    if (!MapPositionHook.original || !travel || !Overworld()) return false;
+    const uintptr_t travel = base::At(game::at->startWarpDemo);
+    if ((!MapPositionHook.original && !FindPositionHook.original) || !travel || !Overworld()) return false;
     for (int i = 0; i < 3; ++i) g_Spot[i] = to[i];
     g_Square = Ui::MapSquare(to[0], to[2]);
     base::Log("Warp: fast travel to %d %d %d on %s", static_cast<int>(to[0]), static_cast<int>(to[1]), static_cast<int>(to[2]), g_Square.s);
@@ -238,7 +242,8 @@ inline void OnDraw(base::screen::Size) {
 }  // namespace impl
 
 inline void Init() {
-    impl::MapPositionHook.Set(game::SceneMgr_getMapPosition, impl::OnMapPosition);
+    if (game::running->content == game::Content::k160) impl::FindPositionHook.Set(game::at->SceneMgr_getMapPosition, impl::OnFindPosition);
+    else impl::MapPositionHook.Set(game::at->SceneMgr_getMapPosition, impl::OnMapPosition);
     PosHud::impl::g_OnTick[0] = impl::OnTick;
     base::screen::OnFrame(impl::OnDraw);
 }

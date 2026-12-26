@@ -57,9 +57,9 @@ inline volatile uint32_t g_StatusFrames = 0;
 inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 
 inline uintptr_t TriggerParam() {
-    const uintptr_t mgr = base::Variable<uintptr_t>(game::var_GdtManager);
+    const uintptr_t mgr = base::Variable<uintptr_t>(game::at->var_GdtManager);
     if (!Ptr(mgr)) return 0;
-    const uintptr_t ref = *reinterpret_cast<const uintptr_t*>(mgr + 0xbe0);
+    const uintptr_t ref = *reinterpret_cast<const uintptr_t*>(mgr + game::in->gdt.sets + 8);
     if (!Ptr(ref)) return 0;
     const uintptr_t tp = *reinterpret_cast<const uintptr_t*>(ref);
     return Ptr(tp) ? tp : 0;
@@ -72,8 +72,8 @@ using GetVec3RefFn = float* (*)(void*);
 inline unsigned ReadMarkers(float (*out)[3], unsigned max) {
     const uintptr_t tp = TriggerParam();
     if (!tp) return 0;
-    const int32_t count = *reinterpret_cast<const int32_t*>(tp + 0x108);
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(tp + 0x110);
+    const int32_t count = *reinterpret_cast<const int32_t*>(tp + game::in->flagSet.places);
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(tp + game::in->flagSet.places + 8);
     if (count <= 0 || count > 4096 || !Ptr(list)) return 0;
     for (int32_t i = 0; i < count; ++i) {
         const uintptr_t buf = *reinterpret_cast<const uintptr_t*>(list + 8 * i);
@@ -84,14 +84,14 @@ inline unsigned ReadMarkers(float (*out)[3], unsigned max) {
         void* f0 = *reinterpret_cast<void* const*>(flags);
         if (!Ptr(reinterpret_cast<uintptr_t>(f0))) continue;
         const uintptr_t vt = *reinterpret_cast<const uintptr_t*>(f0);
-        if (!Ptr(vt) || reinterpret_cast<GetHashFn>(*reinterpret_cast<const uintptr_t*>(vt + 0x10))(f0) != kMapIconPosHash)
+        if (!Ptr(vt) || reinterpret_cast<GetHashFn>(*reinterpret_cast<const uintptr_t*>(vt + game::in->flagSet.getHash))(f0) != kMapIconPosHash)
             continue;
         unsigned k = 0;
         for (uint32_t j = 0; j < n && k < max; ++j) {
             void* f = *reinterpret_cast<void* const*>(flags + 8 * j);
             if (!Ptr(reinterpret_cast<uintptr_t>(f))) continue;
             const uintptr_t fvt = *reinterpret_cast<const uintptr_t*>(f);
-            const float* v = reinterpret_cast<GetVec3RefFn>(*reinterpret_cast<const uintptr_t*>(fvt + 0x98))(f);
+            const float* v = reinterpret_cast<GetVec3RefFn>(*reinterpret_cast<const uintptr_t*>(fvt + game::in->flagSet.getPlace))(f);
             if (!v || !(v[0] > -90000.0f) || !Sane(v[0]) || !Sane(v[1]) || !Sane(v[2])) continue;
             out[k][0] = v[0]; out[k][1] = v[1]; out[k][2] = v[2];
             ++k;
@@ -104,10 +104,10 @@ inline unsigned ReadMarkers(float (*out)[3], unsigned max) {
 using PlayerSetMtxFn = void (*)(void* player, const float* mtx34, bool setActorMtx, bool resetPhysics);
 
 inline bool SetPlayerMtx(void* player, const float* mtx, bool reset) {
-    const uintptr_t want = base::At(game::Player_setMtx);  // uking::act::Player::setMtx
+    const uintptr_t want = base::At(game::at->Player_setMtx);  // uking::act::Player::setMtx
     const uintptr_t vt = *reinterpret_cast<const uintptr_t*>(player);
     if (!want || !Ptr(vt)) return false;
-    const uintptr_t fn = *reinterpret_cast<const uintptr_t*>(vt + 85 * 8);
+    const uintptr_t fn = *reinterpret_cast<const uintptr_t*>(vt + game::in->player.setMatrix);
     if (fn != want) return false;
     reinterpret_cast<PlayerSetMtxFn>(fn)(player, mtx, true, reset);
     return true;
@@ -124,9 +124,9 @@ inline void SetStatus(const char* msg) {
 inline void (*g_OnTick[8])(uintptr_t player) = {};
 
 inline void Tick(uintptr_t p) {
-    const float x = *reinterpret_cast<const float*>(p + 0x3a4);
-    const float y = *reinterpret_cast<const float*>(p + 0x3b4);
-    const float z = *reinterpret_cast<const float*>(p + 0x3c4);
+    const float x = *reinterpret_cast<const float*>(p + game::in->actor.matrix + 0x0c);
+    const float y = *reinterpret_cast<const float*>(p + game::in->actor.matrix + 0x1c);
+    const float z = *reinterpret_cast<const float*>(p + game::in->actor.matrix + 0x2c);
     g_Valid = Sane(x) && Sane(y) && Sane(z);
     if (g_Valid) { g_Pos[0] = x; g_Pos[1] = y; g_Pos[2] = z; }
     g_TickSeq = g_TickSeq + 1;
@@ -189,7 +189,7 @@ inline void OnDraw(base::screen::Size size) {
 }  // namespace impl
 
 inline void Init() {
-    impl::PlayerUpdateHook.Set(game::Player_updateMtxFromPhysics, impl::OnPlayerUpdate);
+    impl::PlayerUpdateHook.Set(game::at->Player_updateMtxFromPhysics, impl::OnPlayerUpdate);
     base::screen::OnFrame(impl::OnDraw);
     base::Log("PosHud: player tick + draw callback registered");
 }

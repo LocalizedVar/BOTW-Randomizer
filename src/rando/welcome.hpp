@@ -35,8 +35,8 @@ inline constexpr const char* kLabel = "RandoHi";
 inline constexpr char kMessages[2][32] = {"DemoMsg/Demo007_1:RandoHi0", "DemoMsg/Demo007_1:RandoHi1"};
 // A choice's label is a number of four digits; the game's own go up to 5508. The control code:
 // 0x0e, group 1, type 4 (two choices), 6 bytes: both labels, and which one B picks.
-inline constexpr const char16_t* kThanks = u"Thank you for playing My Randomiser";
-inline constexpr const char16_t* kDiscord = u"Join our discord server .gg/n72CvRQDnC\u000e\u0001\u0004\u0006\u25e5\u25e6\u0100";
+inline constexpr const char16_t* kThanks = u"This Randomizer was made by\nLocalizedVar. Thank you for playing";
+inline constexpr const char16_t* kDiscord = u"discord.gg/n72CvRQDnC\u000e\u0001\u0004\u0006\u25e5\u25e6\u0100";
 static_assert(0x25e5 == 9701 && 0x25e6 == 9702);
 
 inline const char16_t* FindText(const char* label) {

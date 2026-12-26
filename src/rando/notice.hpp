@@ -82,14 +82,14 @@ inline void Show(const char* title, const char* text, uint32_t frames) {
 #if SWITCH_BUILD
 namespace impl {
 inline uintptr_t Screen() {
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
-    if (!Chests::impl::Plausible(list) || *reinterpret_cast<const uint32_t*>(list + 0x28) <= 0x26) return 0;
-    const uintptr_t all = *reinterpret_cast<const uintptr_t*>(list + 0x30);
-    const uintptr_t screen = Chests::impl::Plausible(all) ? *reinterpret_cast<const uintptr_t*>(all + 8 * 0x26) : 0;
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_ScreenMgr));
+    if (!Chests::impl::Plausible(list) || *reinterpret_cast<const uint32_t*>(list + game::in->screenMgr.count) <= game::in->screenMgr.dungeonMessage) return 0;
+    const uintptr_t all = *reinterpret_cast<const uintptr_t*>(list + game::in->screenMgr.screens);
+    const uintptr_t screen = Chests::impl::Plausible(all) ? *reinterpret_cast<const uintptr_t*>(all + 8 * game::in->screenMgr.dungeonMessage) : 0;
     return Chests::impl::Plausible(screen) ? screen : 0;
 }
 inline Str<64> g_Said;
-inline bool Speaking() { const uintptr_t s = Screen(); return s && *reinterpret_cast<const uint32_t*>(s + 0x314) != 3; }
+inline bool Speaking() { const uintptr_t s = Screen(); return s && *reinterpret_cast<const uint32_t*>(s + game::in->dungeonMessage.state) != 3; }
 }  // namespace impl
 
 // Once per frame while Link exists and the game isn't paused.
@@ -112,10 +112,11 @@ inline void Tick() {
     Str<16> name;
     name.Add(kLabel).Ch(static_cast<char>('0' + (n & 1)));
     Write(g_Say[n & 1], g_Messages[n & 1].title.s, g_Messages[n & 1].text.s);
-    const uintptr_t open = base::At(game::UI_openDungeonTitleOrMessage);
+    const uintptr_t open = base::At(game::at->UI_openDungeonTitleOrMessage);
     if (open && MakeString(file, kFile) && MakeString(label, name.s) && MakeString(none, "")) {
         using S = const Chests::impl::PlainSafeString*;
-        reinterpret_cast<void (*)(uintptr_t, S, S, S, S, int)>(open)(0, &file, &label, &none, &none, 0);
+        if (game::running->content == game::Content::k160) reinterpret_cast<void (*)(S, S, S, S, int)>(open)(&file, &label, &none, &none, 0);     // no place for `this` there
+        else reinterpret_cast<void (*)(uintptr_t, S, S, S, S, int)>(open)(0, &file, &label, &none, &none, 0);
     }
     if (impl::Speaking()) {
         s_Seen = n;

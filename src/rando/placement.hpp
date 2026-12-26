@@ -77,6 +77,12 @@ inline constexpr QuestItems kQuestItems = [] {
 }();
 static_assert([] { for (uint16_t i : kQuestItems.item) if (i >= kItemCount) return false; return true; }(), "gen_chest_table.py must know what the quests give");
 
+// Who gives it: the bit of the setting Progression Rewards (Val::From...).
+inline constexpr int RewardGroup(unsigned spot) {
+    return MonkShrine(spot) >= 0 ? Val::FromShrines : IsQuest(spot) ? Val::FromQuests : IsKorok(spot) ? Val::FromKoroks :
+           spot < kFirstChampion ? Val::FromStatues : Val::FromBeasts;
+}
+
 inline constexpr uint16_t SpotVanilla(unsigned spot) {
     if (IsQuest(spot)) return kQuestItems.item[spot - kFirstQuest];
     if (IsKorok(spot)) return kSeedItem;
@@ -96,7 +102,8 @@ inline Str<24> SpotKey(unsigned spot) {
 }
 
 // Rewards that are a number or an ability. Each exists exactly as often as in
-// the original game, whatever the settings; only of the seeds there are fewer. The last four make a
+// the original game, whatever the settings; only of the seeds there are fewer, and of orbs, hearts
+// and vessels if there is no other room (Distribute, `thin`). The last four make a
 // Champion's ability stronger and are only there with the DLC.
 inline constexpr bool IsBoost(unsigned item) {
     for (uint16_t b : kBoosts) if (b == item) return true;
@@ -121,11 +128,19 @@ inline constexpr bool ChestTakesSpecials(const Entry& c) { return !(c.flags & (k
 // Nothing that has to be found is ever in a DLC place (PlaceAbilities, FreeChampionAbilities), so a
 // run can still be won if the DLC is gone one day.
 inline bool HasDlc(const Values& v) { return v[Id::Dlc] != 0; }
-inline bool InWorld(const Entry& c, const Values& v) { return !(c.flags & kDlc) || HasDlc(v); }
+// Not in everyone's game: of the DLC, or later than the version that runs.
+inline bool IsExtra(const Entry& c) { return c.flags & (g_FirstVersion ? kDlc | kLater : kDlc); }
+inline bool InWorld(const Entry& c, const Values& v) { return !IsExtra(c) || HasDlc(v); }
 inline bool InPool(const Entry& c, const Values& v) { return !(c.flags & (kMaster | kTrial)) && InWorld(c, v); }
 inline bool SpotInWorld(unsigned spot, const Values& v) { return !IsDlcSpot(spot) || HasDlc(v); }
+// Does it give something else than usual?
+inline bool SpotPicked(unsigned spot, const Values& v) { return (v[Id::Progression] & RewardGroup(spot)) && SpotInWorld(spot, v); }
 inline bool IsDlcItem(unsigned item) {
     for (uint16_t i : kDlcItems) if (i == item) return true;
+    return false;
+}
+inline bool IsUnknownItem(unsigned item) {           // to the version that runs
+    if (g_FirstVersion) for (uint16_t i : kLaterItems) if (i == item) return true;
     return false;
 }
 
@@ -158,7 +173,7 @@ inline bool SpotTakes(unsigned spot, unsigned item) {
 
 // The Divine Beasts are a win condition and rewards are random: each Champion gives
 // their soul. Their abilities are out there like every other special item.
-inline bool GivesSouls(const Values& v) { return (v[Id::WinConditions] & Val::WinBeasts) && v[Id::Progression] != Val::RewardVanilla; }
+inline bool GivesSouls(const Values& v) { return (v[Id::WinConditions] & Val::WinBeasts) && (v[Id::Progression] & Val::FromBeasts); }
 
 // ---- room for weapons, bows and shields ------------------------------------
 
@@ -169,6 +184,21 @@ inline int SlotStart(const Values& v, unsigned kind) { return v[Id::InventorySlo
 inline int SlotsUseful(const Values& v, unsigned kind) { return kSlotKinds[kind].most - SlotStart(v, kind); }
 inline int SlotsToFind(const Values& v, unsigned kind) { return SlotsUseful(v, kind) * 7 / 5; }      // 40% more
 inline constexpr unsigned kMostSlots = 80;
+
+// Ores, food and monster parts, but none of the rare ones (weight 1: diamonds,
+// dragon parts, star fragments, ...).
+inline bool IsCommon(unsigned item) {
+    if (item >= kItemCount || !StartsWith(kItemNames[item], "Item_")) return false;
+    for (const Filler& f : kFillers) if (f.item == item) return f.weight > 1;
+    return true;
+}
+// Nobody misses one of these: common things, arrows, and money but for gold rupees.
+inline bool IsPlenty(unsigned item) {
+    const char* n = kItemNames[item];
+    if (StartsWith(n, "PutRupee_")) return !Eq(n, "PutRupee_Gold");
+    return IsCommon(item) || StartsWith(n, "Obj_ArrowBundle") || StartsWith(n, "Obj_FireArrow") || StartsWith(n, "Obj_IceArrow") ||
+           StartsWith(n, "Obj_ElectricArrow") || StartsWith(n, "Obj_BombArrow");
+}
 
 inline void VanillaPlacement(Placement& out) {
     for (unsigned i = 0; i < kChestCount; ++i) out.item[i] = kChests[i].item;
@@ -181,6 +211,10 @@ inline void VanillaPlacement(Placement& out) {
 // gives what the Paraglider pushed out of its chest. Random: everyone rolls.
 // Chests Vanilla with random events: the events keep the usual rewards among
 // themselves and roll the rest.
+//
+// Only the rewards picked in the settings take part; the others stay kNoItem, the usual. Koroks bring
+// more places than things. Without them and with Chests Vanilla there would only be the usual rewards
+// to go round, so every third orb, heart and vessel makes way for a rolled item.
 inline void ShuffleGroup(const Values& vals, uint64_t seed, uint16_t group, const char* stream, Placement& out) {
     if (!HasDlc(vals) || vals[Id::Chests] == Val::ChestsVanilla) return;
     const bool roll = vals[Id::Chests] == Val::ChestsRandom;
@@ -250,13 +284,18 @@ inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
         s_Bag[n++] = it;
     }
     const unsigned chests = places;
-    if (vals[Id::Progression] != Val::RewardVanilla) {
+    if (vals[Id::Progression]) {
+        const bool koroks = (vals[Id::Progression] & Val::FromKoroks) != 0, thin = !koroks && mode == Val::ChestsVanilla;
+        unsigned nth[3] = {};
         for (unsigned s = 0; s < kSpotCount; ++s) {
-            if (!SpotInWorld(s, vals)) continue;
+            if (!SpotPicked(s, vals)) continue;
             if (GivesSouls(vals) && s >= kFirstChampion && s < kFirstHeart) out.spot[s] = static_cast<uint16_t>(kFirstSoul + s - kFirstChampion);
             else s_Place[places++] = static_cast<uint16_t>(kChestCount + s);
             const uint16_t was = SpotVanilla(s);
             if (IsSpecial(was)) {
+                bool less = false;
+                for (unsigned k = 0; thin && k < 3; ++k) if (was == kSpecials[k]) less = ++nth[k] % 3 == 0;
+                if (less) continue;
                 if (!IsKorok(s) || s < kFirstKorok + kSeedCount) s_Special[specials++] = was;
                 continue;
             }
@@ -264,10 +303,18 @@ inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
             for (unsigned k = 0; roll && k < n && !seen; ++k) seen = s_Bag[k] == was;
             if (!seen) s_Bag[n++] = was;
         }
-        for (unsigned k = 0; k < kSlotCount; ++k)
+        // Only the Divine Beasts, and four of their eight places are for souls: the hearts are gone then.
+        for (unsigned k = specials; thin && specials > places && k-- > 0;) if (s_Special[k] == kHeartItem) s_Special[k] = s_Special[--specials];
+        for (unsigned k = 0; koroks && k < kSlotCount; ++k)
             for (int i = SlotsToFind(vals, k); i > 0; --i) s_Special[specials++] = static_cast<uint16_t>(kFirstSlot + k);
         // Fewer seeds than Koroks, and no money for a quest: that can leave the bag short of items.
         if (!roll) while (n < places - specials) s_Bag[n++] = filler();
+        // Without Koroks it can be too full, as Champions with a soul to give take nothing else.
+        SplitMix64 spare = Stream(seed, "chests/spare");
+        while (!roll && n > places - specials) {
+            const unsigned k = spare.Below(n);
+            if (IsPlenty(s_Bag[k])) s_Bag[k] = s_Bag[--n];
+        }
     }
     if (places) {
         SplitMix64 rng = Stream(seed, "chests/main");
@@ -337,7 +384,7 @@ inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
         out.oldMan = displaced;
         return;
     }
-    auto gift = [&](unsigned i) { return IsInventoryItem(i) && !NeedsStandIn(i) && (HasDlc(vals) || !IsDlcItem(i)); };
+    auto gift = [&](unsigned i) { return IsInventoryItem(i) && !NeedsStandIn(i) && (HasDlc(vals) || !IsDlcItem(i)) && !IsUnknownItem(i); };
     unsigned gifts = 0;
     for (unsigned i = 0; i < kItemCount; ++i) gifts += gift(i);
     unsigned g = Stream(seed, "old_man").Below(gifts);
@@ -345,13 +392,6 @@ inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
         if (gift(i) && g-- == 0) { out.oldMan = static_cast<uint16_t>(i); break; }
 }
 
-// Ores, food and monster parts, but none of the rare ones (weight 1: diamonds,
-// dragon parts, star fragments, ...).
-inline bool IsCommon(unsigned item) {
-    if (item >= kItemCount || !StartsWith(kItemNames[item], "Item_")) return false;
-    for (const Filler& f : kFillers) if (f.item == item) return f.weight > 1;
-    return true;
-}
 // Any chest that `fits`, -1: none.
 template <typename F> int AnyChest(SplitMix64& rng, F&& fits) {
     unsigned n = 0;
@@ -360,13 +400,6 @@ template <typename F> int AnyChest(SplitMix64& rng, F&& fits) {
     for (unsigned i = 0; n && i < kChestCount; ++i) if (fits(i) && k-- == 0) return static_cast<int>(i);
     return -1;
 }
-// Nobody misses one of these: common things, arrows, and money but for gold rupees.
-inline bool IsPlenty(unsigned item) {
-    const char* n = kItemNames[item];
-    if (StartsWith(n, "PutRupee_")) return !Eq(n, "PutRupee_Gold");
-    return IsCommon(item) || StartsWith(n, "Obj_ArrowBundle") || StartsWith(n, "Obj_FireArrow") || StartsWith(n, "Obj_IceArrow") ||
-           StartsWith(n, "Obj_ElectricArrow") || StartsWith(n, "Obj_BombArrow");
-}
 // A chest whose content can make way for something that must exist: one of those, or gear that lies in
 // another chest as well.
 inline int CommonChest(SplitMix64& rng, const Placement& out) {
@@ -374,64 +407,72 @@ inline int CommonChest(SplitMix64& rng, const Placement& out) {
     static bool s_Plenty[kItemCount], s_Known = false;
     if (!s_Known) { for (unsigned i = 0; i < kItemCount; ++i) s_Plenty[i] = IsPlenty(i); s_Known = true; }
     for (uint16_t& n : s_Count) n = 0;
-    for (unsigned i = 0; i < kChestCount; ++i) if (!(kChests[i].flags & kDlc)) ++s_Count[out.item[i]];
+    for (unsigned i = 0; i < kChestCount; ++i) if (!IsExtra(kChests[i])) ++s_Count[out.item[i]];
     return AnyChest(rng, [&](unsigned i) {
         const uint16_t it = out.item[i];
-        return ChestTakesSpecials(kChests[i]) && !(kChests[i].flags & kDlc) && (s_Plenty[it] || (s_Count[it] > 1 && IsGear(it)));
+        return ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && (s_Plenty[it] || (s_Count[it] > 1 && IsGear(it)));
     });
 }
 
 // The Champions' abilities are a win condition: none may be the prize of a Goddess
 // Statue. The last trades take nearly every Spirit Orb there is, and not all of those
 // can be reached. Nor that of a side quest, which may take the whole story or money. It trades
-// places with what a monk has.
+// places with what a monk has, or if monks give the usual, with a Champion's or a Divine Beast's.
 // Win condition or not, none is ever in a place of the DLC.
 inline void FreeChampionAbilities(const Values& vals, uint64_t seed, Placement& out) {
-    if (vals[Id::Progression] == Val::RewardVanilla) return;
+    if (!(vals[Id::Progression] & Val::FromBeasts)) return;
     auto ability = [](uint16_t item) { for (unsigned i = 3; i < 7; ++i) if (item == kSpecials[i]) return true; return false; };
     SplitMix64 rng = Stream(seed, "win/champions");
     auto free = [&](uint16_t& at) {
         if (!ability(at)) return;
-        unsigned monk = rng.Below(kMonkCount);
-        while (ability(out.spot[monk])) monk = rng.Below(kMonkCount);
-        const uint16_t t = out.spot[monk]; out.spot[monk] = at; at = t;
+        const bool monks = (vals[Id::Progression] & Val::FromShrines) != 0;
+        const unsigned from = monks ? 0 : kFirstChampion, count = monks ? kMonkCount : kFirstKorok - kFirstChampion;
+        unsigned to = from + rng.Below(count);
+        while (ability(out.spot[to]) || IsSoul(out.spot[to])) to = from + rng.Below(count);
+        const uint16_t t = out.spot[to]; out.spot[to] = at; at = t;
     };
     if (vals[Id::WinConditions] & Val::WinChampions) {
         for (unsigned s = kFirstStatue; s < kFirstChampion; ++s) free(out.spot[s]);
         for (unsigned s = kFirstQuest; s < kFirstBallad; ++s) free(out.spot[s]);
     }
     for (unsigned s = kFirstDlcMonk; s < kSpotCount; ++s) if (IsDlcSpot(s)) free(out.spot[s]);
-    for (unsigned i = 0; i < kChestCount; ++i) if (kChests[i].flags & kDlc) free(out.item[i]);
+    for (unsigned i = 0; i < kChestCount; ++i) if (IsExtra(kChests[i])) free(out.item[i]);
 }
 
 // The Master Sword in its pedestal takes 13 hearts. So that nobody has to look for Koroks to get
 // them, at least kNearHearts Heart Containers are in a chest, or come from a monk, a Champion or a
 // Divine Beast. Those with a Korok, a side quest, a Goddess Statue or in a place of the DLC trade
-// places with seeds.
+// places with seeds, or if there are none about, with something common.
+// With the Goddess Statues as usual there are twenty to be had for orbs.
 inline constexpr unsigned kNearHearts = 15;
 inline bool IsNearSpot(unsigned spot) { return spot < kFirstStatue || (spot >= kFirstChampion && spot < kFirstKorok); }
 inline void SpreadHearts(const Values& vals, uint64_t seed, Placement& out) {
-    if (vals[Id::Progression] == Val::RewardVanilla || vals[Id::MasterSword] != Val::SwordVanilla) return;
+    if (!(vals[Id::Progression] & Val::FromStatues) || vals[Id::MasterSword] != Val::SwordVanilla) return;
     SplitMix64 rng = Stream(seed, "hearts");
     static uint16_t* s_Near[kChestCount + kSpotCount];
     static uint16_t* s_Far[kSpotCount + kChestCount];
     unsigned near = 0, far = 0, have = 0;
-    auto look = [&](uint16_t& at, bool isNear) {
+    const bool seeds = (vals[Id::Progression] & Val::FromKoroks) != 0;
+    auto look = [&](uint16_t& at, bool isNear, bool open) {
         have += isNear && at == kHeartItem;
-        if (isNear ? at == kSeedItem : at == kHeartItem) (isNear ? s_Near[near++] : s_Far[far++]) = &at;
+        if (isNear ? open && (seeds ? at == kSeedItem : IsCommon(at)) : at == kHeartItem) (isNear ? s_Near[near++] : s_Far[far++]) = &at;
     };
-    for (unsigned i = 0; i < kChestCount; ++i) look(out.item[i], !(kChests[i].flags & kDlc));
-    for (unsigned s = 0; s < kSpotCount; ++s) look(out.spot[s], IsNearSpot(s));
+    for (unsigned i = 0; i < kChestCount; ++i)
+        look(out.item[i], !IsExtra(kChests[i]), vals[Id::Chests] != Val::ChestsVanilla && ChestTakesSpecials(kChests[i]) && static_cast<int>(i) != out.paragliderChest);
+    for (unsigned s = 0; s < kSpotCount; ++s) {
+        look(out.spot[s], IsNearSpot(s), true);
+        have += out.spot[s] == kNoItem && IsNearSpot(s) && SpotVanilla(s) == kHeartItem;
+    }
     for (; have < kNearHearts && near && far; ++have) {
         const unsigned a = rng.Below(near), b = rng.Below(far);
-        *s_Near[a] = kHeartItem; *s_Far[b] = kSeedItem;
+        const uint16_t t = *s_Near[a]; *s_Near[a] = *s_Far[b]; *s_Far[b] = t;
         s_Near[a] = s_Near[--near]; s_Far[b] = s_Far[--far];
     }
 }
 
-// Progression as in the original game: the slots are in chests then.
+// Koroks as in the original game: the slots are in chests then.
 inline void AddSlots(const Values& vals, uint64_t seed, Placement& out) {
-    if (vals[Id::Progression] != Val::RewardVanilla || vals[Id::Chests] == Val::ChestsVanilla) return;
+    if ((vals[Id::Progression] & Val::FromKoroks) || vals[Id::Chests] == Val::ChestsVanilla) return;
     SplitMix64 rng = Stream(seed, "slots");
     for (unsigned k = 0; k < kSlotCount; ++k)
         for (int i = SlotsToFind(vals, k); i > 0; --i) if (const int at = CommonChest(rng, out); at >= 0) out.item[at] = static_cast<uint16_t>(kFirstSlot + k);
@@ -442,7 +483,7 @@ inline void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out) 
     if (vals[Id::MasterSword] != Val::SwordChest) return;
     SplitMix64 rng = Stream(seed, "master_sword");
     const int at = AnyChest(rng, [&](unsigned i) {
-        return ChestTakesSpecials(kChests[i]) && !(kChests[i].flags & (kDlc | kFirst)) && static_cast<int>(i) != out.paragliderChest && !IsAbility(out.item[i]);
+        return ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest && !IsAbility(out.item[i]);
     });
     const uint16_t was = out.item[at];
     out.item[at] = kMasterSword;
@@ -460,7 +501,7 @@ inline void AddWeapons(const Values& vals, uint64_t seed, Placement& out) {
     if (out.oldMan < kItemCount) s_There[out.oldMan] = true;
     SplitMix64 rng = Stream(seed, "weapons");
     for (unsigned w = 0; w < kItemCount; ++w) {
-        if (s_There[w] || w == kMasterSword || !StartsWith(kItemNames[w], "Weapon_")) continue;
+        if (s_There[w] || w == kMasterSword || IsUnknownItem(w) || !StartsWith(kItemNames[w], "Weapon_")) continue;
         if (const int at = CommonChest(rng, out); at >= 0) out.item[at] = static_cast<uint16_t>(w);
     }
 }

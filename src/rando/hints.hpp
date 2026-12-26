@@ -83,7 +83,7 @@ inline bool Hidden(const Run& r, unsigned item) {
     if (const uint16_t it = kItems[item].item; IsAbility(it))
         return IsAbilityIn(r.values[Id::LinkAbilities], static_cast<Ability>(it - kFirstAbility), r.logic);
     if (kItems[item].item == kMasterSword) return r.values[Id::MasterSword] == Val::SwordChest;
-    return kItems[item].item == kParagliderItem ? r.placement.paragliderChest >= 0 : r.values[Id::Progression] != Val::RewardVanilla;
+    return kItems[item].item == kParagliderItem ? r.placement.paragliderChest >= 0 : (r.values[Id::Progression] & Val::FromBeasts) != 0;
 }
 
 // Where an item is: a chest or one of placement.hpp's spots.

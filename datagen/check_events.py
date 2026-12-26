@@ -50,9 +50,10 @@ def main():
                 for f in read_bfevfl(raw(data)):
                     events[f['name']] = f['events']
     bad = 0
+    first = open(os.path.join(romfs, 'System', 'Version.txt')).read().strip() == '1.0.0'          # without the DLC's shrines
     for flow, i, key, value in want:
         e = events[flow][int(i)] if flow in events and int(i) < len(events[flow]) else {}
-        if flow not in events and flow.startswith('Demo622') and not have_dlc(romfs):
+        if (first or flow not in events) and (flow.startswith('Demo622') and (first or not have_dlc(romfs)) or flow == 'Demo604_0' and first):
             continue
         ok = e.get('query') == 'HasPorchItem' if key == 'PorchItemName' else e.get('type') == 'subflow' and e.get('entry') in ('GetItemByName', 'GetMatome', 'GetItemByNameMatome')
         if not ok or (e.get('params') or {}).get(key) != value:
@@ -105,9 +106,12 @@ def check_talk(romfs):
     a locked entry leads to one line and nothing else, a scene that can't be cut short to
     one line and its own ending, every other entry to what it did before. Everything that
     is left has to be reachable in the original flow, or the game knows no action for it."""
-    text = open(os.path.join(os.path.dirname(HEADER), 'talk_table.hpp'), encoding='utf-8').read()
+    version = open(os.path.join(romfs, 'System', 'Version.txt')).read().strip()
+    text = open(os.path.join(os.path.dirname(HEADER), 'talk_table_100.hpp' if version == '1.0.0' else 'talk_table.hpp'), encoding='utf-8').read()
     rows = [(r[0],) + tuple(int(v) for v in r[1:7]) + (r[7],)
             for r in re.findall(r'\{"(\w+)", (\d+), (\d+), (\d+), (\d+), (\d+), (\d+), (kTalk|kRide)\}', text)]
+    if version == '1.6.0':                    # talk.hpp knows this one, too
+        rows = [r[:5] + (262,) + r[6:] if r[0] == 'MiniGame_HorseRace' else r for r in rows]
     entries = [(int(a), int(b)) for a, b in re.findall(r'\{(\d+), (\d+)\}', text)]
     assert [r[0] for r in rows] == sorted(r[0] for r in rows) and sum(r[4] for r in rows) == len(entries)
     assert len(rows) == int(re.search(r'kRowCount = (\d+)', text).group(1))

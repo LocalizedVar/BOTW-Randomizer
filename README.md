@@ -1,6 +1,6 @@
 # BOTW Randomizer
 
-A randomizer for The Legend of Zelda: Breath of the Wild (Nintendo Switch, version 1.9.0) that runs inside the game.
+A randomizer for The Legend of Zelda: Breath of the Wild (Nintendo Switch) that runs inside the game.
 Seed and settings are chosen in a menu when a new game is started, and the world is made on the spot. Made for the Eden emulator.
 
 **Closed source.** This repository is private; nothing in it is to be passed on.
@@ -11,7 +11,8 @@ Seed and settings are chosen in a menu when a new game is started, and the world
 2.  Unpack the zip file into `%APPDATA%\eden\load\01007EF00011E000\`. There is then a folder `BOTW Randomizer\exefs` with `subsdk9` and `main.npdm`.
 3.  Start the game. "Randomizer 1.1.1" is in the bottom right corner. New Game opens the menu.
 
-Needs game version 1.9.0. The DLC (3.0) is optional. A save without randomizer data plays as the original game.
+Works with game versions 1.9.0, 1.8.2, 1.8.1, 1.6.0 and 1.0.0; the same files find out which one is running. The DLC (3.0) is optional; 1.0.0 can't use it.
+The same seed gives another world on 1.0.0, because the game has fewer items there. A save without randomizer data plays as the original game.
 
 ## Names of releases
 
@@ -34,6 +35,6 @@ Needs Python 3.12 and devkitA64; the tests need Visual C++ and a dump of the gam
 |---|---|
 | `src/base` | Everything between the randomizer and the console |
 | `src/rando` | The randomizer |
-| `src/game/addresses.hpp` | The places in the game's program that it uses |
+| `src/game` | The places in the game's program and objects that it uses, one table for each version of the game |
 | `datagen` | Makes the tables in `src/rando` from the game's files |
 | `tests` | PC tests |

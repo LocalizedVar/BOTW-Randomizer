@@ -44,7 +44,7 @@ static Parts Read(uint32_t n) {
         const size_t e = text.find("\r\n", p); CHECK(e != std::string::npos);
         const std::string l = text.substr(p, e - p); p = e + 2;
         if (l.empty()) { now = nullptr; continue; }
-        if (l[0] == '#') continue;
+        CHECK(l[0] != '#');
         if (l[0] == '[') { CHECK(!now && l.back() == ']'); now = &parts[l.substr(1, l.size() - 2)]; CHECK(now->empty()); continue; }
         CHECK(now); if (!now) continue;
         now->emplace_back();
@@ -98,34 +98,41 @@ int main(int argc, char** argv) {
     if (!pack.empty()) {
         CHECK(pack.size() < Spoiler::kPackMax);
         CHECK(Names(pack));
+        // 1.0.0 has no names for what the DLC brought: 16 shrines and its gear.
+        const bool old = !g_Names.item[FindItem(Fnv32("Armor_176_Head"))].n;
+        g_FirstVersion = old;
+        unsigned unnamed = 0;
         // The Trial of the Sword's name isn't one of the game's place names: the label is already English.
-        for (unsigned i = 0; i < ChestPlaces::kPlaceCount; ++i) CHECK(g_Names.place[i].n || !strcmp(ChestPlaces::kPlaceLabels[i], "Trial of the Sword"));
+        for (unsigned i = 0; i < ChestPlaces::kPlaceCount; ++i) unnamed += !g_Names.place[i].n && strcmp(ChestPlaces::kPlaceLabels[i], "Trial of the Sword");
+        CHECK(unnamed == (old ? 17u : 0u));
+        printf("%s: %u places without a game name\n", old ? "the game before the DLC" : "the game with the DLC", unnamed);
         for (const auto& v : g_Names.tower) CHECK(v.n);
         unsigned missing = 0;
         for (unsigned i = 0; i < kItemCount; ++i) missing += !IsOwn(i) && !g_Names.item[i].n;
-        CHECK(missing <= 3);
+        CHECK(missing <= (old ? 31u : 3u));
+        auto enemies = [](bool dlc) { unsigned n = 0; for (const auto& s : EnemyTable::kSpawns) n += (dlc || !Enemies::IsDlc(s)) && !(s.kind & EnemyTable::kStays); return n; };
         // Every kind of world: the parts are there when they should be, complete, and only with the game's names.
         uint32_t most = 0;
         for (int k = 0; k < 60; ++k) {
             Values v = DefaultValues();
-            v[Id::Chests] = (int16_t)(k % 3); v[Id::OldMan] = (int16_t)(k % 4); v[Id::Progression] = (int16_t)(k % 2); v[Id::World] = (int16_t)(k / 2 % 3);
+            v[Id::Chests] = (int16_t)(k % 3); v[Id::OldMan] = (int16_t)(k % 4); v[Id::Progression] = k % 2 * Val::FromAll; v[Id::World] = (int16_t)(k / 2 % 3);
             v[Id::EnemySpawns] = (int16_t)(k % 5); v[Id::EnemyDrops] = (int16_t)(k / 3 % 2); v[Id::ShrineEntrances] = (int16_t)(k / 4 % 2); v[Id::BeastEntrances] = (int16_t)(k / 8 % 2);
             v[Id::RandomStats] = (int16_t)(k / 5 % 2); v[Id::StatsDeviation] = (int16_t)(k / 10 % 2);
             v[Id::LinkAbilities] = k / 2 % 2 ? k % 3 ? Val::AbilitiesAll : 0x20003 : 0; v[Id::WinConditions] = k / 3 % 16;
-            v[Id::Shops] = k % 4 != 3; v[Id::MasterSword] = k % 5 == 1; const bool dlc = k % 7 > 2; v[Id::Dlc] = dlc;
-            unsigned there = 0, master = 0; for (const Entry& e : kChests) (e.flags & kMaster ? master : there) += dlc || !(e.flags & kDlc);
+            v[Id::Shops] = k % 4 != 3; v[Id::MasterSword] = k % 5 == 1; const bool dlc = k % 7 > 2 && !old; v[Id::Dlc] = dlc;
+            unsigned there = 0, master = 0; for (const Entry& e : kChests) (e.flags & kMaster ? master : there) += dlc || !IsExtra(e);
             char seed[20]; sprintf(seed, "%d", k); BuildRun(g_Run, v, seed);
             const uint32_t n = Spoiler::Write(g_Run, g_Names, g_Text.data(), (uint32_t)g_Text.size());
             CHECK(n && n < Spoiler::kPackMax * 9 / 10);
             if (n > most) most = n;
             const std::string text(g_Text.data(), n);
-            for (const char* raw : {"Item_", "Weapon_", "Obj_", "Enemy_", "Animal_", "Armor_", "Mannequin_", "Npc_", "PlayerStole", "Location_", "Dungeon0", "Dungeon1"}) CHECK(text.find(raw) == std::string::npos);
+            for (const char* raw : {"Item_", "Weapon_", "Obj_", "Enemy_", "Animal_", "Armor_", "Mannequin_", "Npc_", "PlayerStole", "Location_", "Dungeon0", "Dungeon1"}) if (const auto at = text.find(raw); at != std::string::npos) { printf("%s\n", text.substr(at, 40).c_str()); CHECK(!"a name of the files' own in the log"); }
             Parts p = Read(n);
-            CHECK(p["RUN"][2][1] == seed && Rows(p, "CHESTS") == there && Rows(p, "MASTER MODE CHESTS") == (dlc ? master : 0) && Rows(p, "SETTINGS") == kSettingCount - 5 && Rows(p, "KEYWORDS") == kSectionCount && Rows(p, "KEY ITEMS") == Hints::kItemHints - 1 + (k % 5 == 1) - kAbilityCount + CountFlags(v[Id::LinkAbilities]));
+            CHECK(p["RUN"][2][1] == seed && Rows(p, "CHESTS") == there && Rows(p, "MASTER MODE CHESTS") == (dlc ? master : 0) && Rows(p, "SETTINGS") == kSettingCount - 6 && Rows(p, "KEYWORDS") == kSectionCount && Rows(p, "KEY ITEMS") == Hints::kItemHints - 1 + (k % 5 == 1) - kAbilityCount + CountFlags(v[Id::LinkAbilities]));
             CHECK(Rows(p, "SHOPS") == (k % 4 != 3 ? Shops::kGoodCount : 0));
             CHECK(Rows(p, "KOROKS") == (k % 2 ? KorokTable::kKorokCount : 0));
             CHECK(Rows(p, "REWARDS") == (k % 2 ? kFirstKorok + QuestTable::kSideQuestCount + (dlc ? kDlcMonkCount + kQuestCount - kSideQuestCount : 0) : 0) + (k % 4 ? 1 : 0));
-            CHECK(Rows(p, "ENEMIES") == (k % 5 || k / 3 % 2 ? (dlc ? EnemyTable::kSpawnCount : EnemyTable::kBaseSpawnCount) : 0));
+            CHECK(Rows(p, "ENEMIES") == (k % 5 || k / 3 % 2 ? enemies(dlc) : 0));
             CHECK(Rows(p, "LOOSE ITEMS") == (k / 2 % 3 ? Loose::kSpotCount : 0) && Rows(p, "GROWING THINGS") == (k / 2 % 3 ? Loose::kPatchCount : 0));
             CHECK(Rows(p, "ENTRANCES") == (k / 4 % 2 ? (k / 8 % 2 ? Entrances::kGateCount : kMonkCount) : 0));
             CHECK((Rows(p, "STATS") > 400) == (k / 5 % 2 != 0) && (k / 5 % 2 || !p.count("STATS")));
@@ -135,7 +142,14 @@ int main(int argc, char** argv) {
         for (const auto& v : g_Names.lying) nameless += !v.n;
         for (const auto& e : g_Names.enemy) for (const auto& v : e) nameless += !v.n;
         for (const auto& v : g_Names.drop) nameless += !v.n;
-        for (const auto& v : g_Names.near) CHECK(v.n);
+        for (const Enemies::Species& e : Enemies::kSpecies) for (unsigned rank = 0; rank < 4; ++rank) {        // a name for players, not the game's own
+            static char room[256];
+            Spoiler::Text t(room, sizeof room);
+            Spoiler::EnemyName(t, g_Names, e, rank);
+            const std::string name(room, t.Size());
+            CHECK(!name.empty() && name.find('_') == std::string::npos);
+        }
+        for (unsigned i = 0; i < EnemyTable::kPlaceCount; ++i) CHECK(old || g_Names.near[i].n || !strcmp(EnemyTable::kPlaceLabels[i], "Trial of the Sword"));
         printf("%u enemy, drop or place names missing\n", nameless);
         // Damaged game files: never crash. Half of them inside the unpacked text.
         srand(4);

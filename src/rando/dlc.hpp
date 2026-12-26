@@ -22,9 +22,8 @@ inline constexpr unsigned kNeeded = 0x300;
 inline void Update() {
 #if SWITCH_BUILD
     unsigned version = 0;
-    const uintptr_t at = base::Variable<uintptr_t>(game::slot_AocManager);
-    const uintptr_t mgr = Chests::impl::Plausible(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0;
-    if (Chests::impl::Plausible(mgr)) version = *reinterpret_cast<const uint32_t*>(mgr + 0xd8);
+    const uintptr_t mgr = game::Has(game::at->slot_AocManager) ? GameCalls::Instance(game::at->slot_AocManager) : 0;
+    if (mgr) version = *reinterpret_cast<const uint32_t*>(mgr + game::in->dlc.version);
     static unsigned s_Version = ~0u;
     if (version != s_Version) base::Log("DLC: version %x, %s", version, version >= kNeeded ? "complete" : "not there");
     s_Version = version;

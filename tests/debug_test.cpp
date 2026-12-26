@@ -84,6 +84,7 @@ static void Gifts() {
         const char* n = kItemNames[i];
         const bool out = Eq(n, "KeySmall") || Eq(n, "Obj_Maracas") || Eq(n, "Obj_HintStone") || Eq(n, "Obj_Armor_115_Head") || Eq(n, "Obj_Ability_Jump") || StartsWith(n, "GameRomHorse") ||
                          (n[0] == 'O' && strstr(n, "Arrow"));
+        if (g_Names.ok && !g_Names.item[FindItem(Fnv32("Armor_176_Head"))].n && !there[i] && !g_Names.item[i].n) continue;      // 1.0.0: gear of the DLC
         if (there[i] == out) printf("  %s: %s\n", n, out ? "listed" : "missing");
         CHECK(there[i] != out);
     }
@@ -249,7 +250,7 @@ int main(int argc, char** argv) {
             for (float& c : g_World.pins[0]) c = 50;
             g_World.map.Clear().Add(maps[rand() % 5]);
             for (bool& h : g_World.have) h = false;
-            if (rand() % 20 == 0) { char s[12]; sprintf(s, "%d", rand()); Values v = DefaultValues(); v[Id::Chests] = (int16_t)(rand() % 3); v[Id::OldMan] = (int16_t)(rand() % 4); v[Id::World] = (int16_t)(rand() % 3); v[Id::Progression] = (int16_t)(rand() % 2); v[Id::LinkAbilities] = rand() % (1 << kAbilityCount); BuildRun(g_Run, v, s); }
+            if (rand() % 20 == 0) { char s[12]; sprintf(s, "%d", rand()); Values v = DefaultValues(); v[Id::Chests] = (int16_t)(rand() % 3); v[Id::OldMan] = (int16_t)(rand() % 4); v[Id::World] = (int16_t)(rand() % 3); v[Id::Progression] = rand() % 32; v[Id::LinkAbilities] = rand() % (1 << kAbilityCount); BuildRun(g_Run, v, s); }
             g_Menu.Open(g_World); ++opens;
         }
         if (i % 50 == 0) Shot(nullptr);

@@ -96,22 +96,31 @@ inline Str<24> VersionText(uint32_t v) {
     return s;
 }
 
-// ---- presets file ---------------------------------------------------------
+// ---- preset files ---------------------------------------------------------
 
-inline char g_FileText[kPresetFileMax];
+struct SdCard {
+    bool Read(const char* path, char* to, size_t most, size_t& n) { return base::ReadWhole(path, to, most, n); }
+    bool Write(const char* path, const char* from, size_t n) { return base::WriteWhole(path, from, n); }
+    bool Move(const char* from, const char* to) { return base::MoveFile(from, to); }
+    bool Remove(const char* path) { return base::RemoveFile(path); }
+    void Folder(const char* path) { base::MakeFolder(path); }
+    template <typename F> void List(const char* folder, F&& f) {
+        base::ListFiles(folder, [](void* to, const char* name) { (*static_cast<F*>(to))(name); }, &f);
+    }
+};
 
 inline void LoadPresets() {
-    size_t n = 0;
-    const bool ok = base::ReadWhole(kPresetPath, g_FileText, sizeof(g_FileText) - 1, n);
-    ParsePresets(g_FileText, ok ? static_cast<unsigned>(n) : 0, g_Menu.presets);
-    base::Log("Menu: %u preset(s) read from %s%s", g_Menu.presets.count, kPresetPath, ok ? "" : " (no file yet)");
+    SdCard sd;
+    PresetFiles<SdCard>(sd).Load(g_Menu.presets);
+    base::Log("Menu: %u preset(s) in %s, last used settings %s", g_Menu.presets.count, kPresetFolder, g_Menu.presets.hasLast ? "read" : "not there yet");
 }
 inline void SavePresets() {
-    const unsigned n = WritePresets(g_Menu.presets, g_FileText, sizeof(g_FileText));
-    base::MakeFolder(kFolder);
-    const bool ok = n && base::WriteWhole(kPresetPath, g_FileText, n);
-    if (!ok) g_Menu.Note("Could not save presets to the SD card", true);
-    base::Log("Menu: presets %s (%u bytes)", ok ? "saved" : "NOT saved", n);
+    SdCard sd;
+    const PresetChange c = g_Menu.TakeChange();
+    if (c.kind == PresetChange::None) return;
+    const bool ok = PresetFiles<SdCard>(sd).Follow(c);
+    if (!ok) g_Menu.Note("Could not write to the SD card", true);
+    base::Log("Menu: preset change %u '%s' %s", static_cast<unsigned>(c.kind), c.name, ok ? "done" : "FAILED");
 }
 
 // ---- spoiler log ----------------------------------------------------------
@@ -202,7 +211,7 @@ inline void OnDraw(base::screen::Size) {
         const Ui::Result r = g_Menu.Tick(ReadPad(), Tick());
         const Ui::Sfx s = g_Menu.TakeSound();
         if (s != Ui::Sfx::None) __atomic_store_n(&g_Sound, static_cast<uint32_t>(s), __ATOMIC_RELEASE);
-        if (g_Menu.presetsDirty) { g_Menu.presetsDirty = false; SavePresets(); }
+        SavePresets();
         g_Canvas.Begin(&g_Fonts);
         g_Menu.Draw(g_Canvas);
         Flush();
@@ -231,7 +240,6 @@ inline void OnDraw(base::screen::Size) {
 
 // ---- sounds (game thread) -------------------------------------------------
 
-struct SoundHandle { void* event; uint32_t id; ~SoundHandle() {} };   // returned through x8, as the game's is
 
 // screen: a UI screen to play it through, or 0 for the system sounds only.
 inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
@@ -247,15 +255,10 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
     static bool s_Logged[sizeof(kNames) / sizeof(kNames[0])] = {};
     bool ui = false, sys = false;
     // eui::Screen::invokeSoundLink2Event_ (0xde0888): user = *(*(screen+0xf0) + 8).
-    const uintptr_t link = screen ? *reinterpret_cast<const uintptr_t*>(screen + 0xf0) : 0;
+    const uintptr_t link = screen ? *reinterpret_cast<const uintptr_t*>(screen + game::in->screen.sound) : 0;
     const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + 8) : 0;
-    if (Plausible(user)) ui = base::Call<SoundHandle(uintptr_t, const char*)>(game::emitUiSound)(user, kNames[i].ui).event != nullptr;
-    if (!ui) {
-        const uintptr_t inst = base::Variable<uintptr_t>(game::var_UiSoundMgr);
-        const uintptr_t mgr = Plausible(inst) ? *reinterpret_cast<const uintptr_t*>(inst + 0x40) : 0;
-        const PlainSafeString name = Chests::impl::MakeString(kNames[i].system);
-        if (Plausible(mgr)) sys = base::Call<bool(uintptr_t, const PlainSafeString*, void*)>(game::UiSoundMgr_playSound)(mgr, &name, nullptr);
-    }
+    if (Plausible(user)) ui = GameCalls::EmitSound(user, kNames[i].ui);
+    if (!ui) sys = GameCalls::SystemSound(kNames[i].system);
     if (!s_Logged[i]) {
         s_Logged[i] = true;
         base::Log("Menu: sound '%s' %s", ui ? kNames[i].ui : kNames[i].system, ui ? "ok" : sys ? "ok (system)" : "did not resolve");
@@ -264,45 +267,46 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
 
 // ---- the title screen -----------------------------------------------------
 
-constexpr uint32_t kDoneAt = 0x3650, kSlotAt = 0x3658;       // in the screen; 1.5.0: 0x3638, 0x3640
-
 // The windows New Game is chosen in. After "Yes" the game leaves them open,
 // invisible under the loading screen, still taking the buttons:
 // ScreenSystemWindow00::onButtonDownEnd (0xe59948) returns without closing in
 // mode 7, and ScreenHardMode goes to a state that does nothing. "No" closes
 // them first and then hands control back to the title; Back has to do the same.
 struct NewGameWindow { uint32_t index, result, mayClose; const char* name; };
-inline constexpr NewGameWindow kNewGameWindows[] = {
-    {0x39, 0, 0, "New Game question"},     // its result was already taken by the title
+struct NewGameWindows { NewGameWindow all[2]; };
+inline NewGameWindows AllNewGameWindows() { return {{
+    {game::in->screenMgr.window, 0, 0, "New Game question"},     // its result was already taken by the title
     // Its "No" stores result 7 (0xe14378), read by the title as cancelled. Its close (0xe136e8)
-    // does nothing unless +0x3739 is set: by a finished button press, cleared on every page change.
-    {0x31, 0x371c, 0x3739, "Master Mode window"},
-};
+    // does nothing unless mayClose is set: by a finished button press, cleared on every page change.
+    {game::in->screenMgr.masterMode, game::in->masterMode.result, game::in->masterMode.mayClose, "Master Mode window"},
+}}; }
 inline uintptr_t WindowScreen(uint32_t index) {
-    // As ScreenTitle::onUpdate finds them (0xe5f4a0): ScreenMgr count +0x28, screens +0x30.
-    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
-    if (!Plausible(mgr) || *reinterpret_cast<const uint32_t*>(mgr + 0x28) <= index) return 0;
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + 0x30);
+    // As ScreenTitle::onUpdate finds them (0xe5f4a0): in ScreenMgr's list.
+    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_ScreenMgr));
+    if (!Plausible(mgr) || *reinterpret_cast<const uint32_t*>(mgr + game::in->screenMgr.count) <= index) return 0;
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + game::in->screenMgr.screens);
     const uintptr_t screen = Plausible(list) ? reinterpret_cast<const uintptr_t*>(list)[index] : 0;
     return Plausible(screen) ? screen : 0;
 }
-// eui::Screen +0xfe: 0 closed, 1 opening, 2 open, 3 closing (isOpened 0xf6e08c, isOpening 0xf6e0a4).
-inline uint32_t WindowState(uintptr_t screen) { return *reinterpret_cast<const uint8_t*>(screen + 0xfe); }
+// eui::Screen: 0 closed, 1 opening, 2 open, 3 closing (isOpened 0xf6e08c, isOpening 0xf6e0a4).
+inline uint32_t WindowState(uintptr_t screen) { return *reinterpret_cast<const uint8_t*>(screen + game::in->screen.state); }
 
 inline void CloseNewGameWindows() {
-    for (const NewGameWindow& w : kNewGameWindows) {
+    const NewGameWindows windows = AllNewGameWindows();
+    for (const NewGameWindow& w : windows.all) {
         const uintptr_t screen = WindowScreen(w.index);
         const uint32_t state = screen ? WindowState(screen) : 0;
         if (state != 1 && state != 2) continue;
         if (w.result) *reinterpret_cast<int32_t*>(screen + w.result) = 7;
         if (w.mayClose) *reinterpret_cast<uint8_t*>(screen + w.mayClose) = 1;
-        using CloseFn = void (*)(uintptr_t, int);      // vtable +0x30, called with -1 as for "No"
-        reinterpret_cast<CloseFn>((*reinterpret_cast<const uintptr_t* const*>(screen))[0x30 / 8])(screen, -1);
+        using CloseFn = void (*)(uintptr_t, int);      // called with -1 as for "No"
+        reinterpret_cast<CloseFn>((*reinterpret_cast<const uintptr_t* const*>(screen))[game::in->screen.close / 8])(screen, -1);
         base::Log("Menu: closing the %s (state %u)", w.name, state);
     }
 }
 inline bool NewGameWindowsClosed() {
-    for (const NewGameWindow& w : kNewGameWindows) {
+    const NewGameWindows windows = AllNewGameWindows();
+    for (const NewGameWindow& w : windows.all) {
         const uintptr_t screen = WindowScreen(w.index);
         if (screen && WindowState(screen) != 0) return false;
     }
@@ -365,7 +369,35 @@ inline void OnResetForNewGame(bool hard) {
         g_Menu.Open(Tick());
         StartRun(g_Menu.edit, g_Menu.seed.s);
     }
-    ResetForNewGameHook.original(hard);
+    if (ResetForNewGameHook.original) ResetForNewGameHook.original(hard);
+}
+
+// 1.0.0: onUpdate has the reset in itself, SaveSystem::reset and then "what it does next" = 6 (0x97d1a4). So the
+// first is hooked and the second put back when onUpdate is done. resetSaveSystemForNewGame has both, for Start Game.
+inline base::Hook<void(uintptr_t saves, bool b)> SaveResetHook;
+inline uintptr_t g_Saves = 0;                  // set while the second has to be put back
+inline uint32_t g_SavesNext = 0;
+inline void OnSaveReset(uintptr_t saves, bool b) {
+    if (g_InTitle && !b) {
+        g_Saves = saves;
+        g_SavesNext = *reinterpret_cast<const uint32_t*>(saves + game::in->saves.next);
+        OnResetForNewGame(false);
+        if (g_Caught) return;
+        g_Saves = 0;
+    }
+    SaveResetHook.original(saves, b);
+}
+inline void ResetForNewGame() {
+    if (ResetForNewGameHook.original) ResetForNewGameHook.original(g_HardMode);
+    else base::Call<void()>(game::at->resetSaveSystemForNewGame)();
+}
+// What the title does when it hears "No".
+inline void NewGameCancelled(uintptr_t s) {
+    if (game::Has(game::at->ScreenTitle_newGameCancelled)) { base::Call<void(uintptr_t)>(game::at->ScreenTitle_newGameCancelled)(s); return; }
+    const uintptr_t root = *reinterpret_cast<const uintptr_t*>(s + 0x38);        // 1.0.0 0x97d184: it takes the buttons again
+    if (Plausible(root)) *reinterpret_cast<uint32_t*>(root + 0x38) |= 2;
+    *reinterpret_cast<int32_t*>(s + game::in->title.step) = -1;
+    *reinterpret_cast<int32_t*>(s + game::in->title.stepToo) = -1;
 }
 
 inline base::Hook<void(void* screen)> TitleUpdateHook;
@@ -388,16 +420,16 @@ inline void OnTitleUpdate(void* screen) {
     if (phase == kStart) {
         SetPhase(kClosed);
         StartRun(g_Menu.edit, g_Menu.seed.s);
-        ResetForNewGameHook.original(g_HardMode);
-        *reinterpret_cast<int32_t*>(s + kSlotAt) = 0;
-        *reinterpret_cast<uint8_t*>(s + kDoneAt) = 1;   // seen by the title state before the next onUpdate
+        ResetForNewGame();
+        *reinterpret_cast<int32_t*>(s + game::in->title.slot) = 0;
+        *reinterpret_cast<uint8_t*>(s + game::in->title.done) = 1;   // seen by the title state before the next onUpdate
         return;
     }
     if (phase == kBack) {
         SetPhase(kClosed);
         s_Release = 120;
         CloseNewGameWindows();
-        base::Call<void(void*)>(game::ScreenTitle_newGameCancelled)(screen);
+        NewGameCancelled(s);
         base::Log("Menu: closed, back to the title screen");
     }
     if (s_Release) {                   // no input for the title until the press and the window are gone
@@ -416,8 +448,10 @@ inline void OnTitleUpdate(void* screen) {
     TitleUpdateHook.original(screen);
     g_InTitle = false;
     if (g_Caught) {
-        *reinterpret_cast<uint8_t*>(s + kDoneAt) = 0;
-        *reinterpret_cast<int32_t*>(s + kSlotAt) = -1;
+        if (g_Saves) *reinterpret_cast<uint32_t*>(g_Saves + game::in->saves.next) = g_SavesNext;
+        g_Saves = 0;
+        *reinterpret_cast<uint8_t*>(s + game::in->title.done) = 0;
+        *reinterpret_cast<int32_t*>(s + game::in->title.slot) = -1;
         base::Log("Menu: New Game chosen (master mode %u) - holding it, menu open", g_HardMode ? 1u : 0u);
         OpenMenu();
     }
@@ -427,8 +461,9 @@ inline void OnTitleUpdate(void* screen) {
 
 inline void Init() {
     base::screen::OnFrame(impl::OnDraw);
-    impl::ResetForNewGameHook.Set(game::resetSaveSystemForNewGame, impl::OnResetForNewGame);
-    impl::TitleUpdateHook.Set(game::ScreenTitle_onUpdate, impl::OnTitleUpdate);
+    if (game::Has(game::at->SaveSystem_reset)) impl::SaveResetHook.Set(game::at->SaveSystem_reset, impl::OnSaveReset);
+    else impl::ResetForNewGameHook.Set(game::at->resetSaveSystemForNewGame, impl::OnResetForNewGame);
+    impl::TitleUpdateHook.Set(game::at->ScreenTitle_onUpdate, impl::OnTitleUpdate);
 }
 
 #else

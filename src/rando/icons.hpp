@@ -9,8 +9,8 @@
 //                                            the map are there, the Divine Beasts and the Spirit
 //                                            Orb (kokufuku) among them.
 // The second one is unpacked as a stream that keeps only the bytes wanted: a window of 4 KB
-// is all Yaz0 looks back on. Where they are is fixed for 1.9.0, and a checksum says whether
-// they are right. A picture that can't be had is drawn as a plain shape (tracker.hpp).
+// is all Yaz0 looks back on. Where they are depends on the game's version (game/layout.hpp),
+// and a checksum says whether they are right. A picture that can't be had is drawn as a plain shape (tracker.hpp).
 //
 // Loader::Step() does a little at a time, one call for each drawn picture, so nothing stalls.
 #include <cstdint>
@@ -99,12 +99,13 @@ inline bool ItemIcon(const uint8_t* file, uint32_t n, uint8_t* cell) {
 
 // ---- the symbols ----------------------------------------------------------
 
-struct Wanted { uint32_t at, size, crc; };               // in the unpacked Common.sblarc
+struct Wanted { uint32_t size, crc; };                   // the same in every version of the game
 inline constexpr Wanted kWanted[2] = {
-    {0x13bee00, 0x1000, 0x671214dc},                     // Nt_FadeIconKokufuku_00^d: 64 x 64, a byte a pixel
-    {0x1746600, 0x8000, 0x77e19cfa},                     // Nt_IconSinJuNewMapL_00^s - 03: 120 x 120, BC4
+    {0x1000, 0x671214dc},                                // Nt_FadeIconKokufuku_00^d: 64 x 64, a byte a pixel
+    {0x8000, 0x77e19cfa},                                // Nt_IconSinJuNewMapL_00^s - 03: 120 x 120, BC4
 };
-inline constexpr uint32_t kSymbolBytes = 0x9000, kSymbolEnd = 0x174e600;
+struct Places { uint32_t at[2]; };                       // in the unpacked Common.sblarc, the later one last
+inline constexpr uint32_t kSymbolBytes = 0x9000;
 inline constexpr uint8_t kSymbolOf[4] = {2, 1, 0, 3};    // Medoh, Ruta, Rudania, Naboris
 
 inline uint32_t Bc4(const uint8_t* p, uint32_t i) {
@@ -126,10 +127,10 @@ inline void Symbol(const uint8_t* got, unsigned pic, uint8_t* cell) {        // 
 // Unpacks Yaz0 piece by piece and keeps only what is in kWanted, one after the other.
 class Stream {
 public:
-    void Start(uint8_t* keep) { *this = Stream(); m_Keep = keep; }
+    void Start(uint8_t* keep, const Places& places) { *this = Stream(); m_Keep = keep; m_Places = places; }
     uint32_t Out() const { return m_Out; }
     bool Bad() const { return m_Bad; }
-    bool Done() const { return m_Bad || m_Out >= kSymbolEnd; }
+    bool Done() const { return m_Bad || m_Out >= m_Places.at[1] + kWanted[1].size; }
     void Feed(const uint8_t* p, uint32_t n) {
         for (uint32_t i = 0; i < n && !Done(); ++i) {
             const uint8_t c = p[i];
@@ -161,7 +162,7 @@ private:
     void Emit(uint8_t c) {
         m_Window[m_Out & 4095] = c;
         uint32_t to = 0;
-        for (const Wanted& w : kWanted) { if (m_Out - w.at < w.size) m_Keep[to + m_Out - w.at] = c; to += w.size; }
+        for (int i = 0; i < 2; ++i) { const uint32_t at = m_Out - m_Places.at[i]; if (at < kWanted[i].size) m_Keep[to + at] = c; to += kWanted[i].size; }
         ++m_Out;
     }
     void Copy(uint32_t n) {
@@ -170,6 +171,7 @@ private:
         Next();
     }
     uint8_t* m_Keep = nullptr;
+    Places m_Places = {};
     uint32_t m_Out = 0, m_Back = 0;
     At m_At = Head;
     uint8_t m_Head = 0, m_Bits = 0, m_Left = 0, m_Pair = 0;
@@ -206,7 +208,7 @@ public:
     unsigned Count() const { unsigned n = 0; for (unsigned i = 0; i < kPicCount; ++i) n += Has(i); return n; }
 
     template <class Files, class PutCell>
-    void Step(Files&& files, PutCell&& put) {
+    void Step(Files&& files, PutCell&& put, const Places& places) {
         if (Finished()) return;
         if (const char* item = ItemOf(m_Next)) {
             uint32_t n = 0;
@@ -219,7 +221,7 @@ public:
         static constexpr const char* kPack = "Pack/Bootup.pack";
         if (!m_Size) {                                   // m_Raw is free now: it takes the symbols
             if (!files.Part(kPack, 0, m_File, 0x2000) || !InArchive(m_File, 0x2000, "Layout/Common.sblarc", m_At, m_Size) || !m_Size) return GiveUp();
-            m_Stream.Start(m_Raw);
+            m_Stream.Start(m_Raw, places);
         }
         if (!m_Stream.Done()) {
             const uint32_t n = m_Size < sizeof(m_File) ? m_Size : static_cast<uint32_t>(sizeof(m_File));

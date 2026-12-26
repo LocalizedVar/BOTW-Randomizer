@@ -70,6 +70,10 @@ inline uint64_t HashSection(const Values& v, unsigned section, uint64_t h) {
         // later version leaves the words of older runs as they were.
         const int32_t x = Effective(v, i);
         if (x == kSettings[i].vanilla) continue;
+        if (i == static_cast<unsigned>(Id::Progression) && x == Val::FromAll) {       // all or nothing until 1.1.1: the same words
+            h = Fnv64U32(Fnv64("progression", h), 1);
+            continue;
+        }
         h = Fnv64(kSettings[i].key, h);
         h = Fnv64U32(h, static_cast<uint32_t>(x));
     }
@@ -86,6 +90,7 @@ inline Phrase RaceCode(const Values& v, uint64_t seed, uint32_t logic = kLogicVe
     h = Fnv64U32(h, static_cast<uint32_t>(seed));
     h = Fnv64U32(h, static_cast<uint32_t>(seed >> 32));
     for (unsigned s = 0; s < kSectionCount; ++s) h = HashSection(v, s, h);
+    if (g_FirstVersion) h = Fnv64("1.0.0", h);          // fewer chests: another world for the same seed
     return WordsFor(h, 4);
 }
 

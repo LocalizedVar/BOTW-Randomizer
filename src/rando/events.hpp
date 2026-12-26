@@ -103,12 +103,7 @@ inline constexpr Patch PatchAt(unsigned i) {
 inline int g_Shrine = -1, g_Trade = -1;
 inline int g_Korok = -1;                // the Korok found last, as a spot number
 
-inline const char* MapName() {          // "Dungeon012", "RemainsWater", ...; null if unknown
-    const uintptr_t fn = base::At(game::StageInfo_getCurrentMapName);      // ksys::StageInfo::getCurrentMapName() -> const SafeString&
-    if (!fn) return nullptr;
-    const uintptr_t name = reinterpret_cast<uintptr_t (*)()>(fn)();
-    return Chests::impl::Plausible(name) ? *reinterpret_cast<const char* const*>(name + 8) : nullptr;
-}
+inline const char* MapName() { return GameCalls::MapName(); }     // "Dungeon012", "RemainsWater", ...; null if unknown
 inline int CurrentShrine() {             // the spot of its monk
     const char* s = MapName();
     if (!s || !StartsWith(s, "Dungeon")) return -1;
@@ -117,10 +112,7 @@ inline int CurrentShrine() {             // the spot of its monk
     return d == 10 && !s[d] ? MonkSpot(n) : -1;
 }
 inline int CurrentTrade() {
-    const uintptr_t fn = base::At(game::getS32ByKey);      // ksys::gdt::getS32ByKey(const SafeString&, bool debug)
-    Chests::impl::PlainSafeString key;
-    if (!fn || !Chests::impl::MakeString(key, "Npc_Goddess_UtuwaSum")) return -1;
-    const int sum = reinterpret_cast<int (*)(const Chests::impl::PlainSafeString*, bool)>(fn)(&key, false);
+    const int sum = GameCalls::GetS32("Npc_Goddess_UtuwaSum");
     return sum >= 0 && sum / 4 < static_cast<int>(kStatueCount) ? static_cast<int>(kFirstStatue) + sum / 4 : -1;
 }
 
@@ -259,7 +251,7 @@ inline void PointAll() {
 inline base::Hook<void(uintptr_t ai)> KorokHook;
 inline void OnKorok(uintptr_t ai) {
     if (CurrentRun().active) {
-        const uintptr_t actor = Plausible(ai) ? U64(ai + 8) : 0;
+        const uintptr_t actor = Plausible(ai) ? U64(ai + game::in->ai.actor) : 0;
         const uint32_t hash = Plausible(actor) ? EnemyHooks::impl::MapId(actor) : 0;
         const int spot = FindKorok(hash);
         base::Log("Korok: %u is spot %d", hash, spot);
@@ -287,9 +279,9 @@ inline void Tick() {
 
 inline void Init() {
     impl::BuildNames();
-    impl::ResCastHook.Set(game::ResEventFlowFile_ResCast, impl::OnResCast);
-    impl::UnrelocateHook.Set(game::ResEventFlowFile_Unrelocate, impl::OnUnrelocate);
-    impl::KorokHook.Set(game::HiddenKorokRoot_callHiddenKorokFoundDemo, impl::OnKorok);
+    impl::ResCastHook.Set(game::at->ResEventFlowFile_ResCast, impl::OnResCast);
+    impl::UnrelocateHook.Set(game::at->ResEventFlowFile_Unrelocate, impl::OnUnrelocate);
+    impl::KorokHook.Set(game::at->HiddenKorokRoot_callHiddenKorokFoundDemo, impl::OnKorok);
 }
 
 #else

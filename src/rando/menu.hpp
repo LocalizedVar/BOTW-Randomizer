@@ -2,7 +2,7 @@
 // The New Game settings menu: input in, sounds and triangles out.
 //
 // No game access here. rando/title_menu.hpp feeds it the controller, plays its
-// sounds, reads and writes the preset file and acts on the result;
+// sounds, reads and writes the preset files and acts on the result;
 // tests drives the same code on a PC and renders it to images.
 //
 // Pages: Start, then one per settings section (settings.hpp). A new setting or
@@ -21,8 +21,6 @@ enum class Result : uint8_t { Open, Start, Back };
 class Menu : public Widgets {
 public:
     PresetList presets;
-    bool presetsDirty = false;     // the host writes the file and clears this
-    bool presetsReadOnly = false;  // no SD card: say so instead of losing work
     Values edit = DefaultValues();
     Str<kSeedTextMax + 1> seed;
 
@@ -31,8 +29,9 @@ public:
         if (!m_SeedTyped) RandomSeed(entropy);
         m_Tab = 0; m_Cur[0] = kRowStart; m_Popup = Popup::None; m_List = false; m_Flags = -1;
         ResetInput();
-        if (presetsReadOnly) Note("Presets can't be saved: no SD card", true);
     }
+    // What the host has to do on the SD card, once.
+    PresetChange TakeChange() { const PresetChange c = m_Change; m_Change.kind = PresetChange::None; return c; }
 
     Result Tick(const Pad& now, uint64_t entropy) {
         NextFrame();
@@ -50,7 +49,8 @@ public:
             case Popup::None: if (m_List) PresetPage(p); else if (m_Flags >= 0) FlagsPage(p); else res = Main(p); break;
         }
         if (res == Result::Start) {
-            presets.last = edit; presets.hasLast = true; presetsDirty = true;
+            presets.last = edit; presets.hasLast = true;
+            Change(PresetChange::LastUsed, "");
             m_SeedTyped = false;
             Play(Sfx::Start);
         }
@@ -78,10 +78,16 @@ private:
     enum class Typing : uint8_t { Seed, Save, Rename, Number };
     enum class Ask : uint8_t { Start, Overwrite, Delete };
     static constexpr unsigned kTabs = kSectionCount + 1;
-    static constexpr int kRowStart = 0, kRowSeed = 1, kRowReroll = 2, kRowSave = 3, kRowPresets = 4, kRowDefaults = 5, kStartRows = 6;
+    static constexpr int kRowStart = 0, kRowSeed = 1, kRowReroll = 2, kRowSave = 3, kRowPresets = 4, kStartRows = 5;
     static_assert(kTabs <= kMaxTabs);
 
     // ---- input ------------------------------------------------------------
+
+    void Change(PresetChange::Kind kind, const char* name, const char* before = "") {
+        m_Change.kind = kind; m_Change.values = edit;
+        auto copy = [](char (&to)[kFileNameMax + 1], const char* from) { unsigned i = 0; for (; i < kFileNameMax && from[i]; ++i) to[i] = from[i]; to[i] = '\0'; };
+        copy(m_Change.name, name); copy(m_Change.before, before);
+    }
 
     void RandomSeed(uint64_t entropy) {
         uint64_t v = Mix64(entropy ^ (static_cast<uint64_t>(m_Age) << 32) ^ ++m_Rolls * 0x9E3779B97F4A7C15ull);
@@ -110,7 +116,7 @@ private:
         int i = row;
         if (i < static_cast<int>(nb)) return {b[i].name, b[i].help, &b[i].values, -1};
         i -= static_cast<int>(nb);
-        if (presets.hasLast && i-- == 0) return {"Last Used", "The settings you last started a game with.", &presets.last, -1};
+        if (presets.hasLast && i-- == 0) return {"Last Used", "What you last started a game with.", &presets.last, -1};
         return {presets.items[i].name, "Your preset.", &presets.items[i].values, i};
     }
     static bool Same(const Values& a, const Values& b) {
@@ -167,7 +173,6 @@ private:
             MoveCursor(Pad{}, m_ListCur, m_ListTop, PresetRows());
             Play(Sfx::Decide);
         }
-        if (row == kRowDefaults) { edit = DefaultValues(); Play(Sfx::Decide); Note("Settings reset to Standard"); }
         return Result::Open;
     }
 
@@ -248,13 +253,14 @@ private:
         if (m_Target < 0 || m_Target >= static_cast<int>(presets.count)) return Result::Open;
         if (m_Ask == Ask::Overwrite) {
             presets.items[m_Target].values = edit;
+            Change(PresetChange::Save, presets.items[m_Target].name);
             Note("Preset saved");
         } else {
+            Change(PresetChange::Delete, presets.items[m_Target].name);
             for (unsigned i = static_cast<unsigned>(m_Target); i + 1 < presets.count; ++i) presets.items[i] = presets.items[i + 1];
             --presets.count;
             Note("Preset deleted");
         }
-        presetsDirty = true;
         return Result::Open;
     }
 
@@ -283,17 +289,18 @@ private:
             m_Popup = Popup::None; Play(Sfx::Decide);
             return;
         }
-        for (const char* k = m_Field.s; *k; ++k)            // these would break the file
-            if (*k == '[' || *k == ']') { Note("Names can't contain [ or ]", true); Play(Sfx::Error); return; }
+        if (!FileNameOk(m_Field.s)) { Note("A file can't have that name", true); Play(Sfx::Error); return; }
         unsigned nb; const BuiltinPreset* b = BuiltinPresets(nb);
-        bool taken = Eq(m_Field.s, "Last Used");
-        for (unsigned i = 0; i < nb; ++i) taken = taken || Eq(m_Field.s, b[i].name);
+        bool taken = SameName(m_Field.s, "Last Used");
+        for (unsigned i = 0; i < nb; ++i) taken = taken || SameName(m_Field.s, b[i].name);
         const int same = FindPreset(presets, m_Field.s);
         if (m_Typing == Typing::Rename) taken = taken || (same >= 0 && same != m_Target);
         if (taken) { Note("That name is already used", true); Play(Sfx::Error); return; }
         m_Popup = Popup::None;
         if (m_Typing == Typing::Rename) {
-            if (m_Target >= 0 && m_Target < static_cast<int>(presets.count)) SetPresetName(presets.items[m_Target], m_Field.s);
+            if (m_Target < 0 || m_Target >= static_cast<int>(presets.count)) return;
+            if (!Eq(presets.items[m_Target].name, m_Field.s)) Change(PresetChange::Rename, m_Field.s, presets.items[m_Target].name);
+            SetPresetName(presets.items[m_Target], m_Field.s);
             Note("Preset renamed");
         } else if (same >= 0) {
             m_Target = same; AskFor(Ask::Overwrite);
@@ -301,9 +308,9 @@ private:
         } else {
             Preset& n = presets.items[presets.count++];
             SetPresetName(n, m_Field.s); n.values = edit;
+            Change(PresetChange::Save, n.name);
             Note("Preset saved");
         }
-        presetsDirty = true;
         Play(Sfx::Decide);
     }
 
@@ -390,8 +397,7 @@ private:
 
     void DrawStart(Canvas& c) {
         const Font& f = c.fonts->body;
-        SectionTitle(c, "Pick your settings with L and R, then start your adventure.");
-        const char* names[kStartRows] = {"Start Game", "Seed", "New Random Seed", "New Preset", "Select Preset", "Reset All Settings"};
+        const char* names[kStartRows] = {"Start Game", "Seed", "New Random Seed", "New Preset", "Select Preset"};
         for (int r = 0; r < kStartRows; ++r) {
             const bool on = m_Cur[0] == r;
             const float y = kTop + (r ? 34 : 0) + kRowH * static_cast<float>(r);
@@ -406,28 +412,25 @@ private:
             if (r == kRowSeed) c.Text(f, 608, y + 7, 27, seed.s, Pal::kGold, Align::Right);
         }
         const char* help[kStartRows] = {
-            "Begin a new game with these settings. They are stored in the save and can't be changed later.",
-            "The seed decides where everything goes. Same seed and settings, same world. Letters work too.",
-            "Rolls a new number. Racers should all type in the same seed instead.",
-            "Saves the current settings under a name you type. The seed is not included.",
-            "Pick one of your presets, or a built-in one. You can also rename and delete yours there.",
-            "Puts every setting back to the Standard preset. The seed stays.",
+            "",
+            "Decides where everything goes. Letters work, too.",
+            "Rolls a new number.",
+            "Saves the current settings under a name.",
+            "Load, rename or delete a preset.",
         };
         c.Wrapped(f, 80, kTop + 34 + kRowH * kStartRows + 18, 23, 540, 28, help[m_Cur[0]], Pal::kDim);
 
         Panel(c, 680, kTop, 530, 410);
         c.Text(f, 704, kTop + 14, 21, "Race Code", Pal::kDim);
         c.TextFit(f, 704, kTop + 38, 34, 482, RaceCode(edit, SeedFromText(seed.s)).s, Pal::kGold);
-        c.Wrapped(f, 704, kTop + 80, 20, 482, 24, "Same words, same seed and settings.", Pal::kDim);
-        c.Rule(690, kTop + 108, 510, Pal::kLine);
-        KeywordTable(c, 704, kTop + 126, 482, edit);
+        c.Rule(690, kTop + 90, 510, Pal::kLine);
+        KeywordTable(c, 704, kTop + 110, 482, edit);
     }
 
     void DrawFlags(Canvas& c) {
         const Font& f = c.fonts->body;
         const unsigned u = static_cast<unsigned>(m_Flags);
         const SettingInfo& s = kSettings[u];
-        SectionTitle(c, "Pick as many as you like.");
         const int rows = CountFlags(s.max), top = m_ListTop, cur = m_ListCur < rows ? m_ListCur : rows - 1;
         for (int r = top; r < rows && r < top + kVisible; ++r) {
             const int bit = FlagAt(s, r);
@@ -451,7 +454,7 @@ private:
 
     void DrawPresets(Canvas& c) {
         const Font& f = c.fonts->body;
-        SectionTitle(c, "Select a preset. The seed stays as it is.");
+        SectionTitle(c, "Presets");
         const int rows = PresetRows(), top = m_ListTop, cur = m_ListCur < rows ? m_ListCur : rows - 1;
         for (int r = top; r < rows && r < top + kVisible; ++r) {
             const PresetRef p = PresetAt(r);
@@ -512,7 +515,6 @@ private:
             c.TextFit(f, 640, 294, 34, 620, RaceCode(edit, SeedFromText(seed.s)).s, Pal::kGold, Align::Center);
             Str<48> t; t.Add("Seed ").Add(seed.s);
             c.Text(f, 640, 338, 25, t.s, Pal::kText, Align::Center);
-            c.Text(f, 640, 372, 22, "These settings stay with this save.", Pal::kDim, Align::Center);
         } else {
             const bool del = m_Ask == Ask::Delete;
             yes = del ? "Delete" : "Overwrite";
@@ -538,6 +540,7 @@ private:
     Typing m_Typing = Typing::Seed;
     Ask m_Ask = Ask::Start;
     uint64_t m_Entropy = 0;
+    PresetChange m_Change;
 };
 
 // A short message over the running game (which run was loaded, or a warning).

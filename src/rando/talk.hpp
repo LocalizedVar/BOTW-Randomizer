@@ -39,10 +39,16 @@
 #include "notice.hpp"
 #include "own_items.hpp"
 #include "talk_table.hpp"
+#include "talk_table_100.hpp"
+#include "../game/versions.hpp"
+
+namespace Rando::TalkTable { inline const Table* g_Table = &v190::kTable; }     // the running game's
 
 namespace Rando::Talk {
 
 #if SWITCH_BUILD
+
+inline const void* (*g_OnFile)(const void* set, const char* name, bool talked) = nullptr;      // inlined.hpp: the file the game gets for one it asked for
 
 namespace impl {
 
@@ -73,18 +79,18 @@ inline uint16_t& EntryEvent(const Slot& s, const TalkTable::Entry& e) {
 inline void Turn(Slot& s, bool on) {
     if (s.on == on) return;
     s.on = on;
-    const TalkTable::Row& r = TalkTable::kRows[s.row];
+    const TalkTable::Row& r = TalkTable::g_Table->rows[s.row];
     void* victim = reinterpret_cast<void*>(s.events + kEventSize * r.victim);
     if (on) __builtin_memcpy(victim, s.now, kEventSize);
     for (unsigned i = 0; i < r.count; ++i) {
-        const TalkTable::Entry& e = TalkTable::kEntries[r.first + i];
+        const TalkTable::Entry& e = TalkTable::g_Table->entries[r.first + i];
         EntryEvent(s, e) = on ? r.victim : e.event;
     }
     if (!on) __builtin_memcpy(victim, s.was, kEventSize);
 }
 
 inline bool Want(const Slot& s) {
-    return !s.held && (TalkTable::kRows[s.row].lock == TalkTable::kRide ? g_NoRide && !g_Locked : g_Locked);
+    return !s.held && (TalkTable::g_Table->rows[s.row].lock == TalkTable::kRide ? g_NoRide && !g_Locked : g_Locked);
 }
 // Everything as it should be. Off first: two rows can turn the same entry.
 inline void Settle() {
@@ -105,15 +111,17 @@ inline int ParamIndex(uintptr_t box, const char* key) {
 
 // Fills everything but `file`, `on` and what is in the game's memory.
 inline bool Prepare(Slot& s, uintptr_t fc, unsigned row) {
-    const TalkTable::Row& r = TalkTable::kRows[row];
+    const TalkTable::Row& r = TalkTable::g_Table->rows[row];
     s.flow = fc;
     s.events = U64(fc + 0x30);
     s.entries = U64(fc + 0x40);
     s.row = static_cast<uint16_t>(row);
-    if (*reinterpret_cast<const uint16_t*>(fc + 0x16) != r.events || !Plausible(s.events) || !Plausible(s.entries)) return false;
+    // Of the flows in the table, 1.6.0 has one with an event less at its end, and is the same otherwise.
+    const uint16_t events = game::running->content == game::Content::k160 && Eq(r.flow, "MiniGame_HorseRace") ? 262 : r.events;
+    if (*reinterpret_cast<const uint16_t*>(fc + 0x16) != events || !Plausible(s.events) || !Plausible(s.entries)) return false;
     const uint16_t entries = *reinterpret_cast<const uint16_t*>(fc + 0x18);
     for (unsigned i = 0; i < r.count; ++i) {
-        const TalkTable::Entry& e = TalkTable::kEntries[r.first + i];
+        const TalkTable::Entry& e = TalkTable::g_Table->entries[r.first + i];
         if (e.index >= entries || EntryEvent(s, e) != e.event) return false;
     }
     const uintptr_t victim = s.events + kEventSize * r.victim;
@@ -181,16 +189,16 @@ inline void OnLoad(uintptr_t file) {
         if (!Plausible(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
         const uintptr_t name = U64(fc + 0x20);
         if (!Plausible(name)) continue;
-        unsigned lo = 0, hi = TalkTable::kRowCount;
+        unsigned lo = 0, hi = TalkTable::g_Table->rowCount;
         while (lo < hi) {
             const unsigned mid = (lo + hi) / 2;
-            if (CompareName(name, TalkTable::kRows[mid].flow) > 0) lo = mid + 1; else hi = mid;
+            if (CompareName(name, TalkTable::g_Table->rows[mid].flow) > 0) lo = mid + 1; else hi = mid;
         }
-        for (; lo < TalkTable::kRowCount && CompareName(name, TalkTable::kRows[lo].flow) == 0; ++lo) {
+        for (; lo < TalkTable::g_Table->rowCount && CompareName(name, TalkTable::g_Table->rows[lo].flow) == 0; ++lo) {
             Slot* s = nullptr;
             for (Slot& at : g_Slots) if (!at.file) { s = &at; break; }
-            if (!s) { base::Log("Talk: too many flows loaded - %s left alone", TalkTable::kRows[lo].flow); break; }
-            if (!Prepare(*s, fc, lo)) { base::Log("Talk: %s is not what was expected - left alone", TalkTable::kRows[lo].flow); continue; }
+            if (!s) { base::Log("Talk: too many flows loaded - %s left alone", TalkTable::g_Table->rows[lo].flow); break; }
+            if (!Prepare(*s, fc, lo)) { base::Log("Talk: %s is not what was expected - left alone", TalkTable::g_Table->rows[lo].flow); continue; }
             s->file = file;
             s->on = false;
             s->held = 0;
@@ -238,15 +246,15 @@ inline constexpr char kOurSet = 0;
 inline base::Hook<const void*(uintptr_t mgr, const Chests::impl::PlainSafeString* name)> SetHook;
 inline const void* OnSet(uintptr_t mgr, const Chests::impl::PlainSafeString* name) {
     const char* file = name ? name->top : nullptr;
-    if (file && Eq(file, Notice::kFile)) return &kOurSet;       // notice.hpp's texts are in no file
+    if (file && Eq(file, Notice::kFile)) return g_OnFile ? g_OnFile(nullptr, file, false) : &kOurSet;       // notice.hpp's texts are in no file
     const void* set = SetHook.original(mgr, name);
     if (!set || !file) return set;
     const uintptr_t p = reinterpret_cast<uintptr_t>(set);
-    const int at = StartsWith(file, "EventFlowMsg/") ? FindHash(TalkTable::kFiles, TalkTable::kFileCount, Fnv32(file + 13)) : -1;
+    const int at = StartsWith(file, "EventFlowMsg/") ? FindHash(TalkTable::g_Table->files, TalkTable::g_Table->fileCount, Fnv32(file + 13)) : -1;
     std::atomic<uint64_t>& slot = SetAt(p);
     if (at >= 0) slot.store(p | static_cast<uint64_t>(at + 1) << 48, std::memory_order_relaxed);
     else if ((slot.load(std::memory_order_relaxed) & 0xffffffffffffull) == p) slot.store(0, std::memory_order_relaxed);
-    return set;
+    return g_OnFile ? g_OnFile(set, file, at >= 0) : set;
 }
 
 }  // namespace impl
@@ -264,7 +272,7 @@ inline const char16_t* Answer(const void* set, const char* label) {
     const uintptr_t p = reinterpret_cast<uintptr_t>(set);
     const uint64_t known = impl::SetAt(p).load(std::memory_order_relaxed);
     if ((known & 0xffffffffffffull) != p) return nullptr;
-    const uint32_t file = TalkTable::kFiles[(known >> 48) - 1];
+    const uint32_t file = TalkTable::g_Table->files[(known >> 48) - 1];
     if (file == kSword) return r.values[Id::MasterSword] == Val::SwordChest && StartsWith(label, "Deku_Cancel") ? kDekuSays : nullptr;
     if (r.values[Id::SlotItems]) for (uint32_t h : kHestu) if (h == Fnv32(label, Fnv32(":", file))) return kHestuSays;
     return nullptr;
@@ -276,8 +284,8 @@ inline const char16_t* Instead(const void* set, const char* label, int length) {
     const uintptr_t p = reinterpret_cast<uintptr_t>(set);
     const uint64_t known = impl::SetAt(p).load(std::memory_order_relaxed);
     if ((known & 0xffffffffffffull) != p) return nullptr;
-    const uint32_t h = Fnv32(label, Fnv32(":", TalkTable::kFiles[(known >> 48) - 1]));
-    if (impl::FindHash(TalkTable::kOthers, TalkTable::kOtherCount, h) >= 0) return nullptr;
+    const uint32_t h = Fnv32(label, Fnv32(":", TalkTable::g_Table->files[(known >> 48) - 1]));
+    if (impl::FindHash(TalkTable::g_Table->others, TalkTable::g_Table->otherCount, h) >= 0) return nullptr;
     return length < 14 ? kShortBabble[h % 4] : kBabble[h % kBabbleCount];
 }
 
@@ -293,10 +301,11 @@ inline void SetLocked(bool talk, bool ride) {
 }
 
 inline void Init() {
+    if (game::running->content == game::Content::k100) TalkTable::g_Table = &TalkTable::v100::kTable;
     Events::impl::g_OnLoad[0] = impl::OnLoad;
     Events::impl::g_OnUnload[0] = impl::OnUnload;
-    impl::BuildHook.Set(game::Builder_Build, impl::OnBuild);
-    impl::SetHook.Set(game::MessageMgr_getMessageSet, impl::OnSet);
+    impl::BuildHook.Set(game::at->Builder_Build, impl::OnBuild);
+    impl::SetHook.Set(game::at->MessageMgr_getMessageSet, impl::OnSet);
 }
 
 #else

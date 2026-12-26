@@ -98,7 +98,7 @@ struct GameFiles {
 };
 inline void LoadIcons() {
     if (g_Icons.Finished()) return;
-    g_Icons.Step(GameFiles{}, base::screen::ChangeTexture);
+    g_Icons.Step(GameFiles{}, base::screen::ChangeTexture, {{game::in->symbols.orb, game::in->symbols.beasts}});
     if (g_Icons.Finished()) base::Log("Tracker: %u of %u pictures", g_Icons.Count(), static_cast<unsigned>(Icons::kPicCount) - 1);
 }
 

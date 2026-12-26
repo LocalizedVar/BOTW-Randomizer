@@ -51,7 +51,7 @@ inline std::atomic<int> g_Counting{0};
 inline base::Hook<const char*(uintptr_t preActor)> UnitNameHook;
 inline const char* OnUnitName(uintptr_t preActor) {
     if (g_Counting.load(std::memory_order_relaxed) > 0)
-        if (const char* now = OnCounter(EnemyHooks::impl::ReadHash(preActor + 0x28))) return now;
+        if (const char* now = OnCounter(EnemyHooks::impl::ReadHash(preActor + game::in->mapObject.data))) return now;
     return UnitNameHook.original(preActor);
 }
 inline base::Hook<int(uintptr_t clerk, uintptr_t good, int* all, bool near)> CountHook;
@@ -76,27 +76,31 @@ inline int OnMon(uintptr_t info, const char* name) {
     const int p = r.active && name ? Shops::Price(r.values, r.seed, name, true) : 0;
     return p ? p : MonHook.original(info, name);
 }
+// Of the thing on the counter that is looked at. 0: what the game says.
+inline int PriceOnCounter(uintptr_t accessor) {
+    __atomic_store_n(&Tracker::impl::g_PriceShown, PosHud::impl::g_TickSeq, __ATOMIC_RELAXED);
+    const uintptr_t actor = Active() && Plausible(accessor) ? *reinterpret_cast<const uintptr_t*>(accessor + game::in->ai.actor) : 0;
+    const char* name = Plausible(actor) ? *reinterpret_cast<const char* const*>(actor + game::in->actor.name + 8) : nullptr;
+    const Run& r = CurrentRun();
+    return name ? Shops::Price(r.values, r.seed, name, false) : 0;
+}
 inline base::Hook<int(uintptr_t accessor)> CounterPriceHook;
 inline int OnCounterPrice(uintptr_t accessor) {
-    __atomic_store_n(&Tracker::impl::g_PriceShown, PosHud::impl::g_TickSeq, __ATOMIC_RELAXED);
-    const uintptr_t actor = Active() && Plausible(accessor) ? *reinterpret_cast<const uintptr_t*>(accessor + 8) : 0;
-    const char* name = Plausible(actor) ? *reinterpret_cast<const char* const*>(actor + 0x10) : nullptr;
-    const Run& r = CurrentRun();
-    const int p = name ? Shops::Price(r.values, r.seed, name, false) : 0;
+    const int p = PriceOnCounter(accessor);
     return p ? p : CounterPriceHook.original(accessor);
 }
 
 // Every name of a list, there (new) or back. fill: prices, too.
 inline void Swap(uintptr_t list, const PlainSafeString* seller, bool there, bool mon) {
     const int who = Active() && seller && seller->top ? Shops::FindSeller(seller->top) : -1;
-    const uintptr_t entries = who >= 0 && Plausible(list) ? *reinterpret_cast<const uintptr_t*>(list + 0x10) : 0;
+    const uintptr_t entries = who >= 0 && Plausible(list) ? *reinterpret_cast<const uintptr_t*>(list + game::in->shopList.entries) : 0;
     if (!Plausible(entries)) return;
     const Run& r = CurrentRun();
     Lock lock;
     const Shops::Stock& stock = Shops::Prepare(r.seed);
-    const uint32_t n = *reinterpret_cast<const uint32_t*>(list + 8);
+    const uint32_t n = *reinterpret_cast<const uint32_t*>(list + game::in->shopList.count);
     for (uint32_t i = 0; i < n && i < 64; ++i) {
-        const uintptr_t e = entries + 0x48u * i;
+        const uintptr_t e = entries + game::in->shopList.entry * i;
         const char* name = *reinterpret_cast<const char* const*>(e + 8);
         if (!name) continue;
         const int ware = there ? Shops::Instead(stock, static_cast<unsigned>(who), name) : -1;
@@ -105,7 +109,7 @@ inline void Swap(uintptr_t list, const PlainSafeString* seller, bool there, bool
         static unsigned s_Logged = 0;
         if (there && s_Logged++ < 120) base::Log("Shops: %s has %s for %s", seller->top, now, name);
         Assign(e, now);
-        if (there) *reinterpret_cast<int32_t*>(e + 0x38) = Shops::Price(r.seed, Shops::kWares[ware], mon);
+        if (there) *reinterpret_cast<int32_t*>(e + game::in->shopList.entryPrice) = Shops::Price(r.seed, Shops::kWares[ware], mon);
     }
 }
 inline base::Hook<uint64_t(uintptr_t list, uintptr_t data, const PlainSafeString* seller, const PlainSafeString* table, bool mon)> FillHook;
@@ -127,13 +131,13 @@ inline uint64_t OnKeep(uintptr_t list, const PlainSafeString* seller) {
 
 inline void Init() {
     EnemyHooks::impl::g_OnCounter = impl::OnCounter;
-    impl::UnitNameHook.Set(game::PreActor_getUnitConfigName, impl::OnUnitName);
-    impl::CountHook.Set(game::countGoodsForSale, impl::OnCount);
-    impl::PriceHook.Set(game::getItemBuyingPrice, impl::OnPrice);
-    impl::MonHook.Set(game::getMonsterShopBuyMamo, impl::OnMon);
-    impl::CounterPriceHook.Set(game::getCounterPrice, impl::OnCounterPrice);
-    impl::FillHook.Set(game::ShopList_fill, impl::OnFill);
-    impl::KeepHook.Set(game::ShopList_saveStock, impl::OnKeep);
+    impl::UnitNameHook.Set(game::at->PreActor_getUnitConfigName, impl::OnUnitName);
+    impl::CountHook.Set(game::at->countGoodsForSale, impl::OnCount);
+    impl::PriceHook.Set(game::at->getItemBuyingPrice, impl::OnPrice);
+    impl::MonHook.Set(game::at->getMonsterShopBuyMamo, impl::OnMon);
+    impl::CounterPriceHook.Set(game::at->getCounterPrice, impl::OnCounterPrice);
+    impl::FillHook.Set(game::at->ShopList_fill, impl::OnFill);
+    impl::KeepHook.Set(game::at->ShopList_saveStock, impl::OnKeep);
 }
 
 #else

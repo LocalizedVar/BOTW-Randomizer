@@ -28,7 +28,7 @@ bool Allowed(const char* path) {
 
 }  // namespace
 
-void StartFiles() { ReplaceImport(game::slot_OpenFile, OnGameOpensFile); }
+void StartFiles() { ReplaceImport(game::at->slot_OpenFile, OnGameOpensFile); }
 bool FilesReady() { return __atomic_load_n(&g_State, __ATOMIC_ACQUIRE) == 2; }
 
 bool ReadWhole(const char* path, void* to, size_t most, size_t& size) {
@@ -61,6 +61,20 @@ bool WriteWhole(const char* path, const void* from, size_t size) {
 
 void MakeFolder(const char* path) {
     if (Allowed(path)) nn::fs::CreateDirectory(path);          // fails if it is there already: fine
+}
+
+bool RemoveFile(const char* path) { return Allowed(path) && nn::fs::DeleteFile(path) == 0; }
+bool MoveFile(const char* from, const char* to) { return Allowed(from) && nn::fs::RenameFile(from, to) == 0; }
+
+void ListFiles(const char* folder, void (*each)(void*, const char*), void* context) {
+    nn::fs::DirectoryHandle handle{};
+    if (!Allowed(folder) || nn::fs::OpenDirectory(&handle, folder, nn::fs::kListFiles)) return;
+    static nn::fs::DirectoryEntry s_Entry;             // big, and only one thread lists files at a time
+    for (long n = 0; nn::fs::ReadDirectory(&n, &s_Entry, handle, 1) == 0 && n == 1;) {
+        s_Entry.name[sizeof(s_Entry.name) - 1] = '\0';
+        each(context, s_Entry.name);
+    }
+    nn::fs::CloseDirectory(handle);
 }
 
 }  // namespace base

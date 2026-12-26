@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     // Answers.
     for (int s = 0; s < 60; ++s) for (int mode = 0; mode < 6; ++mode) {
         Values v = DefaultValues();
-        v[Id::Chests] = (int16_t)(s % 3); v[Id::OldMan] = (int16_t)(s % 4); v[Id::Progression] = (int16_t)(mode & 1);
+        v[Id::Chests] = (int16_t)(s % 3); v[Id::OldMan] = (int16_t)(s % 4); v[Id::Progression] = (mode & 1) * Val::FromAll;
         v[Id::ShrineEntrances] = mode >= 2; v[Id::BeastEntrances] = mode >= 4;
         v[Id::LinkAbilities] = s / 3 % 2 ? s % 2 ? Val::AbilitiesAll : 0x5A5A9 & Val::AbilitiesAll : 0; v[Id::WinConditions] = s / 4 % 4;
         char seed[12]; sprintf(seed, "%d", s * 77 + mode);

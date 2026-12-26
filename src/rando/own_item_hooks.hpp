@@ -55,7 +55,7 @@ inline bool Special(const char* name) { const int own = FindOwn(name); return ow
 inline base::Hook<bool(uintptr_t info, void* row, const char* name, bool log)> ActorRowHook;
 inline bool OnActorRow(uintptr_t info, void* row, const char* name, bool log) {
     // The window that shows what was found: there it has the Paraglider's row.
-    const bool shown = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) == base::At(game::return_ScreenMessageGet_onOpenStart);
+    const bool shown = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) == base::At(game::at->return_ScreenMessageGet_onOpenStart);
     return ActorRowHook.original(info, row, shown && Special(name) ? kItemNames[kParagliderItem] : Data(name), log);
 }
 inline base::Hook<bool(uintptr_t info, const char* name, uint32_t tag)> TagHook;
@@ -71,6 +71,16 @@ inline bool OnActorPack(uintptr_t mgr, void* path, void* request, const PlainSaf
     }
     return ActorPackHook.original(mgr, path, request, name, x);
 }
+// Versions 1.0.0 and 1.6.0 make the path themselves, and the others have moved up by one.
+inline base::Hook<bool(uintptr_t mgr, void* request, const PlainSafeString* name, uint32_t x)> FirstActorPackHook;
+inline bool OnFirstActorPack(uintptr_t mgr, void* request, const PlainSafeString* name, uint32_t x) {
+    PlainSafeString model;
+    if (Ours(name) >= 0 && MakeString(model, kItemNames[kSeedItem])) {
+        base::Log("Own items: an object of %s is made", name->top);
+        return FirstActorPackHook.original(mgr, request, &model, x);
+    }
+    return FirstActorPackHook.original(mgr, request, name, x);
+}
 
 // eui::MessageString. The game's has a copy constructor, so it is returned through
 // a pointer in x8; this one must have one too.
@@ -85,32 +95,38 @@ inline const char16_t* Instead(const void* set, const char* label, int length) {
     if (answer) Skip::LetRead(Skip::impl::kLongRead);
     return answer ? answer : Talk::Instead(set, label, length);
 }
-inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook;
-inline MessageString OnFindMessage(const void* set, const char* label) {
+// What is said for a label, null: the game's own text, if it has one (found, of `length` letters).
+inline const char16_t* Say(const void* set, const char* label, bool found, int length) {
     const char16_t* text = FindText(label);
     if (!text) text = Notice::FindText(label);
     if (!text) text = Welcome::FindText(label);
-    if (!text) {
-        const MessageString found = FindMessageHook.original(set, label);
-        if (const char16_t* said = found.text ? Instead(set, label, found.length) : nullptr) {
-            int32_t n = 0;
-            while (said[n]) ++n;
-            static unsigned s_Said = 0;
-            if (s_Said < 60) { ++s_Said; base::Log("Talk: something else for '%s'", label); }
-            return MessageString(said, n);
-        }
-        static unsigned s_Logged = 0;
-        if (!found.text && s_Logged < 200) { ++s_Logged; base::Log("Text: no '%s'", label ? label : "(null)"); }
-        return found;
+    if (text) {
+        if (StartsWith(label, kBabbleLabel) || Welcome::ToBeRead(label)) Skip::LetRead();
+        return text;
     }
-    if (StartsWith(label, kBabbleLabel) || Welcome::ToBeRead(label)) Skip::LetRead();
+    static unsigned s_Said = 0, s_Logged = 0;
+    text = found ? Instead(set, label, length) : nullptr;
+    if (text && s_Said < 60) { ++s_Said; base::Log("Talk: something else for '%s'", label); }
+    if (!found && s_Logged < 200) { ++s_Logged; base::Log("Text: no '%s'", label ? label : "(null)"); }
+    return text;
+}
+inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook;
+inline MessageString OnFindMessage(const void* set, const char* label) {
+    const char16_t* text = FindText(label);
+    if (!text && !Notice::FindText(label) && !Welcome::FindText(label)) {
+        const MessageString found = FindMessageHook.original(set, label);        // (its copy does the same)
+        text = Say(set, label, found.text != nullptr, found.length);
+        if (!text) return found;
+    } else {
+        text = Say(set, label, false, 0);
+    }
     int32_t n = 0;
     while (text[n]) ++n;
     return MessageString(text, n);
 }
 
 // makeItemIconPath(name, out, number), makePouchItemIconPath(item, out). An
-// inventory item's name is a SafeString at +0x28.
+// inventory item's name is a SafeString.
 inline base::Hook<void(const PlainSafeString* name, void* out, int n)> IconHook;
 inline void OnIcon(const PlainSafeString* name, void* out, int n) {
     PlainSafeString icon;
@@ -119,8 +135,8 @@ inline void OnIcon(const PlainSafeString* name, void* out, int n) {
 }
 inline base::Hook<void(uintptr_t item, void* out)> PouchIconHook;
 inline void OnPouchIcon(uintptr_t item, void* out) {
-    const uintptr_t make = base::At(game::makeItemIconPath);
-    const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + 0x28)) : -1;
+    const uintptr_t make = base::At(game::at->makeItemIconPath);
+    const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + game::in->pouchItem.name)) : -1;
     PlainSafeString icon;
     if (own < 0 || !MakeString(icon, Own(static_cast<unsigned>(own)).icon)) return PouchIconHook.original(item, out);
     reinterpret_cast<void (*)(const PlainSafeString*, void*, int)>(make)(&icon, out, -1);
@@ -129,13 +145,16 @@ inline void OnPouchIcon(uintptr_t item, void* out) {
 }  // namespace impl
 
 inline void Init() {
-    impl::ActorRowHook.Set(game::InfoData_getActorIter, impl::OnActorRow);
-    impl::TagHook.Set(game::InfoData_hasTag, impl::OnTag);
-    impl::AllocParamHook.Set(game::ActorParamMgr_allocParam, impl::OnAllocParam);
-    impl::ActorPackHook.Set(game::ActorParamMgr_requestLoadActorPack, impl::OnActorPack);
-    impl::FindMessageHook.Set(game::MessageSet_findMessage, impl::OnFindMessage);
-    impl::IconHook.Set(game::makeItemIconPath, impl::OnIcon);
-    impl::PouchIconHook.Set(game::makePouchItemIconPath, impl::OnPouchIcon);
+    impl::ActorRowHook.Set(game::at->InfoData_getActorIter, impl::OnActorRow);
+    impl::TagHook.Set(game::at->InfoData_hasTag, impl::OnTag);
+    impl::AllocParamHook.Set(game::at->ActorParamMgr_allocParam, impl::OnAllocParam);
+    if (game::running->content != game::Content::k180)
+        impl::FirstActorPackHook.Set(game::at->ActorParamMgr_requestLoadActorPack, impl::OnFirstActorPack);
+    else impl::ActorPackHook.Set(game::at->ActorParamMgr_requestLoadActorPack, impl::OnActorPack);
+    if (game::Has(game::at->MessageSet_findMessageToo)) impl::FindMessageHook.Set(game::at->MessageSet_findMessageToo, impl::OnFindMessage);
+    impl::FindMessageHook.Set(game::at->MessageSet_findMessage, impl::OnFindMessage);
+    impl::IconHook.Set(game::at->makeItemIconPath, impl::OnIcon);
+    impl::PouchIconHook.Set(game::at->makePouchItemIconPath, impl::OnPouchIcon);
 }
 
 #else

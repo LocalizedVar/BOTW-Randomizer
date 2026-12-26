@@ -6,7 +6,7 @@
 namespace Rando::ChestTable {
 
 enum : uint16_t { kFixed = 1, kParaglider = 2, kShrine = 4, kBeast = 8, kBreakable = 16, kAbility = 32, kFirst = 64, kWarm = 128, kNeedsArmor = 256,
-                 kDlc = 512, kMaster = 1024, kTrial = 2048 };
+                 kDlc = 512, kMaster = 1024, kTrial = 2048, kLater = 4096 };                       // kLater: not in 1.0.0
 inline constexpr unsigned kItemCount = 481;
 inline constexpr unsigned kChestCount = 1607;
 inline constexpr uint16_t kParagliderItem = 261;
@@ -530,6 +530,8 @@ inline constexpr Filler kFillers[183] = {
 
 // Items that only the DLC has.
 inline constexpr uint16_t kDlcItems[26] = {1, 7, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45, 46, 242, 243, 244, 245};
+// Items that version 1.0.0 of the game doesn't know, those of the DLC among them.
+inline constexpr uint16_t kLaterItems[29] = {23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 242, 243, 244, 245, 452};
 
 inline constexpr uint8_t kNoShrine = 255;
 struct Entry { uint32_t hash; uint16_t item, flags; uint8_t shrine; };
@@ -735,7 +737,7 @@ inline constexpr Entry kChests[kChestCount] = {
     { 469590919u, 247, 2560, 255 },  // A-1_Static (-4530,302,-3571) Obj_ElectricArrow_A_02
     { 471032154u, 238, 32, 255 },  // E-6_Dynamic (-99,119,1581) Obj_ArrowBundle_A_02
     { 472254805u, 434, 32, 255 },  // F-6_Dynamic (424,114,1931) Weapon_Sword_041
-    { 473644037u, 164, 0, 255 },  // E-6_Static (-672,172,1523) Item_Ore_B
+    { 473644037u, 164, 4096, 255 },  // E-6_Static (-672,172,1523) Item_Ore_B
     { 473877286u, 168, 32, 255 },  // E-4_Static (-44,132,-406) Item_Ore_F
     { 477335528u, 263, 32, 255 },  // F-7_Dynamic (591,174,2787) PutRupee_Purple
     { 479936489u, 104, 32, 255 },  // E-4_Dynamic (-182,235,-1170) Item_Enemy_49
@@ -823,7 +825,7 @@ inline constexpr Entry kChests[kChestCount] = {
     { 693233483u, 267, 16, 255 },  // J-3_Dynamic (4693,260,-1402) Weapon_Bow_002
     { 693429994u, 169, 32, 255 },  // G-7_Static (1960,178,2602) Item_Ore_G
     { 695521123u, 164, 1536, 255 },  // D-6_Static (-1593,136,1001) Item_Ore_B
-    { 696414052u, 44, 16, 255 },  // I-1_Static (3636,302,-3520) Armor_185_Upper
+    { 696414052u, 44, 4112, 255 },  // I-1_Static (3636,302,-3520) Armor_185_Upper
     { 696793431u, 265, 32, 255 },  // G-8_Dynamic (1352,195,3266) PutRupee_Silver
     { 699967431u, 263, 36, 53 },  // Dungeon053_Static (-14,-34,-18) PutRupee_Purple
     { 703644996u, 282, 32, 255 },  // F-8_Dynamic (866,140,3337) Weapon_Bow_029
@@ -847,7 +849,7 @@ inline constexpr Entry kChests[kChestCount] = {
     { 753815850u, 263, 0, 255 },  // I-6_Static (3314,209,1936) PutRupee_Purple
     { 755056013u, 248, 16, 255 },  // F-7_Dynamic (205,89,2756) Obj_ElectricArrow_A_03
     { 757198158u, 165, 32, 255 },  // A-8_Dynamic (-4190,140,3082) Item_Ore_C
-    { 759164510u, 240, 0, 255 },  // D-7_Static (-1451,318,2028) Obj_BombArrow_A_02
+    { 759164510u, 240, 4096, 255 },  // D-7_Static (-1451,318,2028) Obj_BombArrow_A_02
     { 766927520u, 165, 32, 255 },  // B-5_Dynamic (-3779,737,871) Item_Ore_C
     { 767501701u, 265, 32, 255 },  // I-5_Dynamic (3633,104,664) PutRupee_Silver
     { 771359327u, 167, 36, 29 },  // Dungeon029_Static (-7,-6,39) Item_Ore_E
@@ -1062,7 +1064,7 @@ inline constexpr Entry kChests[kChestCount] = {
     { 1362194037u, 320, 2560, 255 },  // B-2_Static (-3091,300,-2296) Weapon_Lsword_037
     { 1366576292u, 265, 36, 32 },  // Dungeon032_Static (-48,123,-22) PutRupee_Silver
     { 1367637753u, 273, 32, 255 },  // J-4_Dynamic (4347,397,-865) Weapon_Bow_013
-    { 1367988891u, 43, 16, 255 },  // C-2_Static (-2605,583,-2652) Armor_185_Lower
+    { 1367988891u, 43, 4112, 255 },  // C-2_Static (-2605,583,-2652) Armor_185_Lower
     { 1369310247u, 5, 32, 255 },  // I-4_Dynamic (3466,499,-889) Armor_006_Head
     { 1370307555u, 277, 1552, 255 },  // D-4_Static (-1705,307,-870) Weapon_Bow_017
     { 1378458810u, 316, 1536, 255 },  // I-4_Static (3698,329,-881) Weapon_Lsword_033
@@ -1917,7 +1919,7 @@ inline constexpr Entry kChests[kChestCount] = {
     { 3697504869u, 263, 16, 255 },  // J-8_Dynamic (4084,105,3558) PutRupee_Purple
     { 3701641776u, 264, 32, 255 },  // E-6_Dynamic (-177,113,1685) PutRupee_Red
     { 3705447709u, 262, 36, 54 },  // Dungeon054_Static (-14,2,15) PutRupee_Gold
-    { 3715709569u, 42, 16, 255 },  // E-7_Static (126,93,2711) Armor_185_Head
+    { 3715709569u, 42, 4112, 255 },  // E-7_Static (126,93,2711) Armor_185_Head
     { 3717856843u, 163, 36, 107 },  // Dungeon107_Static (0,6,-4) Item_Ore_A
     { 3719160080u, 262, 32, 255 },  // B-6_Dynamic (-3531,443,1351) PutRupee_Gold
     { 3720073072u, 240, 32, 255 },  // E-4_Dynamic (-70,148,-1098) Obj_BombArrow_A_02
@@ -2075,7 +2077,7 @@ inline constexpr Entry kChests[kChestCount] = {
     { 4083934584u, 257, 32, 255 },  // F-3_Dynamic (828,108,-1129) Obj_IceArrow_A_03
     { 4092054275u, 237, 32, 255 },  // B-6_Dynamic (-3903,549,1216) Obj_ArrowBundle_A_01
     { 4092278495u, 400, 16, 255 },  // E-7_Dynamic (-389,89,2891) Weapon_Spear_038
-    { 4093217196u, 23, 0, 255 },  // E-6_Static (-469,183,2008) Armor_170_Upper
+    { 4093217196u, 23, 4096, 255 },  // E-6_Static (-469,183,2008) Armor_170_Upper
     { 4093869572u, 312, 32, 255 },  // A-6_Dynamic (-4307,493,1372) Weapon_Lsword_029
     { 4100148598u, 286, 32, 255 },  // B-7_Dynamic (-3850,244,2162) Weapon_Bow_035
     { 4101208962u, 163, 32, 255 },  // E-4_Dynamic (-409,119,-765) Item_Ore_A

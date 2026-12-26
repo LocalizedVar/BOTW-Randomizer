@@ -29,10 +29,10 @@ namespace impl {
 
 using namespace Chests::impl;
 
-// An actor's name is a sead::FixedSafeString<64> at +8: vtable, text, size, buffer.
+// An actor's name is a sead::FixedSafeString<64>: vtable, text, size, buffer.
 inline bool Rename(uintptr_t actor, const char* name) {
-    const uintptr_t buffer = actor + 0x1c;
-    if (*reinterpret_cast<const uintptr_t*>(actor + 0x10) != buffer || *reinterpret_cast<const int32_t*>(actor + 0x18) != 64 || Len(name) >= 64) {
+    const uintptr_t text = actor + game::in->actor.name + 8, buffer = text + 0x0c;
+    if (*reinterpret_cast<const uintptr_t*>(text) != buffer || *reinterpret_cast<const int32_t*>(text + 8) != 64 || Len(name) >= 64) {
         base::Log("Pickup: unexpected actor name layout - left alone");
         return false;
     }
@@ -42,7 +42,7 @@ inline bool Rename(uintptr_t actor, const char* name) {
     return true;
 }
 inline bool Named(uintptr_t actor, const char* name) {
-    const char* n = *reinterpret_cast<const char* const*>(actor + 0x10);
+    const char* n = *reinterpret_cast<const char* const*>(actor + game::in->actor.name + 8);
     return n && Eq(n, name);
 }
 
@@ -65,6 +65,18 @@ inline void OnChestItem(uintptr_t chest, const PlainSafeString* item, bool fits,
     ChestItemHook.original(chest, item, fits, c, d);
 }
 
+// The game's startGetItemEvent, or what it does where it is a part of its caller (1.0.0 0x6a50f0).
+inline void StartGetItem(uintptr_t events, uintptr_t item, bool b) {
+    if (game::Has(game::at->startGetItemEvent)) { base::Call<void(uintptr_t, bool)>(game::at->startGetItemEvent)(item, b); return; }
+    alignas(16) uint8_t meta[0x200] = {};
+    base::Call<void(void*)>(game::at->EventMetadata_construct)(meta);
+    base::Call<void(void*, uintptr_t, bool, bool, void*)>(game::at->EventMetadata_setGetItem)(meta, item, true, b, nullptr);
+    base::Call<bool(uintptr_t, void*, uintptr_t, void*)>(game::at->EventMgr_start)(events, meta, item, nullptr);
+    base::Call<void(void*)>(game::at->EventMetadata_destruct)(meta);
+}
+// Version 1.6.0 starts the event in there itself, once it knows that this item has one (inlined.hpp).
+inline bool g_HasEvent = false;
+inline void OnHeartEvent(base::Registers& r) { if (g_HasEvent) r.w(8, r.w(8) & ~1u); }
 inline base::Hook<bool(uintptr_t item, bool b, bool c)> ItemHook;
 inline bool OnItem(uintptr_t item, bool b, bool c) {
     const Run& run = CurrentRun();
@@ -75,10 +87,16 @@ inline bool OnItem(uintptr_t item, bool b, bool c) {
             const uint16_t now = run.placement.spot[kFirstHeart + h.beast];
             if (now >= kItemCount || now == kHeartItem) break;
             // The game's own check: no event while another is running.
-            const uintptr_t events = *reinterpret_cast<const uintptr_t*>(base::At(game::var_EventMgr));
-            if (!Plausible(events) || *reinterpret_cast<const uint8_t*>(events + 0x1d128)) return false;
+            const uintptr_t events = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_EventMgr));
+            if (!Plausible(events) || *reinterpret_cast<const uint8_t*>(events + game::in->eventMgr.running)) return false;
             if (!Rename(item, kItemNames[now])) break;
-            reinterpret_cast<void (*)(uintptr_t, bool)>(base::At(game::startGetItemEvent))(item, b);
+            if (!game::Has(game::at->startGetItemEvent) && !game::Has(game::at->EventMetadata_setGetItem)) {
+                g_HasEvent = true;
+                const bool did = ItemHook.original(item, b, c);
+                g_HasEvent = false;
+                return did;
+            }
+            StartGetItem(events, item, b);
             return true;
         }
     }
@@ -88,8 +106,8 @@ inline bool OnItem(uintptr_t item, bool b, bool c) {
 }  // namespace impl
 
 inline void Init() {
-    impl::ChestItemHook.Set(game::act_triggerGetAnotherItemDemo, impl::OnChestItem);
-    impl::ItemHook.Set(game::act_triggerGetItemDemo, impl::OnItem);
+    impl::ChestItemHook.Set(game::at->act_triggerGetAnotherItemDemo, impl::OnChestItem);
+    impl::ItemHook.Set(game::at->act_triggerGetItemDemo, impl::OnItem);
 }
 
 #else

@@ -310,8 +310,16 @@ private:
 
     struct Gift { const char* actor; Str<48> name; uint16_t item; Group group; };     // item: in kItemNames, or kNoItem
 
+    // Not in version 1.0.0: armor from Armor_168 on, and the weapons of the DLC, 080 and 081.
+    static bool IsLaterGear(const char* actor) {
+        const bool armor = StartsWith(actor, "Armor_1");
+        if (!armor && !StartsWith(actor, "Weapon_")) return false;
+        while (*actor && !(*actor >= '0' && *actor <= '9')) ++actor;
+        const int n = actor[0] && actor[1] && actor[2] ? (actor[0] - '0') * 100 + (actor[1] - '0') * 10 + actor[2] - '0' : 0;
+        return armor ? n >= 168 : n == 80 || n == 81;
+    }
     void AddGift(Group group, const char* actor, unsigned item, const char* name) {
-        if (m_GiftAll == kMaxGifts) return;
+        if (m_GiftAll == kMaxGifts || (item < kItemCount ? IsUnknownItem(item) : g_FirstVersion && IsLaterGear(actor))) return;
         Gift& g = m_Gift[m_GiftAll++];
         g.actor = actor; g.name.Clear().Add(name); g.item = static_cast<uint16_t>(item); g.group = group;
     }

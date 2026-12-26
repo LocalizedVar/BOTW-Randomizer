@@ -62,7 +62,7 @@ inline void PayUp() {
     const char* item = CurrencyItem(r.values[Id::HintCurrency]);
     const uint32_t have = static_cast<uint32_t>(Pouch::Count(item)), take = have < owed ? have : owed;
     PlainSafeString name;
-    const uintptr_t fn = base::At(game::increasePouchNumImpl);      // uking::ui::increasePouchNumImpl(name, number)
+    const uintptr_t fn = base::At(game::at->increasePouchNumImpl);      // uking::ui::increasePouchNumImpl(name, number)
     if (!take || !fn || !MakeString(name, item)) { s_Wait = 60; return; }
     reinterpret_cast<void (*)(const PlainSafeString*, int)>(fn)(&name, -static_cast<int>(take));
     r.hints.paid += take;
@@ -71,29 +71,28 @@ inline void PayUp() {
 
 // ---- the star -------------------------------------------------------------
 
-// uking::ui::MapAppDataMgr: stamps at +0x610 (count) / +0x618 (list), in use if
-// bit 4 of +0x3c is set; +0x650 the next free one.
+// uking::ui::MapAppDataMgr has the stamps.
 inline uint32_t PlaceStar() {
     constexpr int kStarStamp = 0x1f;           // stamps are 0x1b up: sword, bow, shield, pot, star, ...
-    const uintptr_t map = *reinterpret_cast<const uintptr_t*>(base::At(game::var_MapData));
-    const uintptr_t fn = base::At(game::MapAppDataMgr_placeIconByTypeAtPos);      // placeIconByTypeAtPos(type, position)
-    if (!Plausible(map) || !fn || !*reinterpret_cast<const uint8_t*>(map + 0x28)) return kStarFailed;
+    const uintptr_t map = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_MapData));
+    const uintptr_t fn = base::At(game::at->MapAppDataMgr_placeIconByTypeAtPos);      // placeIconByTypeAtPos(type, position)
+    if (!Plausible(map) || !fn || !*reinterpret_cast<const uint8_t*>(map + game::in->mapMenu.ready)) return kStarFailed;
     static float s_Marks[128][3];
     const unsigned n = PosHud::impl::ReadMarkers(s_Marks, 128);
     for (unsigned i = 0; i < n; ++i) {
         const float x = s_Marks[i][0] - g_StarAt[0], z = s_Marks[i][2] - g_StarAt[2];
         if (x * x + z * z < 9.0f) return kStarThere;
     }
-    bool room = Plausible(*reinterpret_cast<const uintptr_t*>(map + 0x650));
-    const int32_t count = *reinterpret_cast<const int32_t*>(map + 0x610);
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(map + 0x618);
+    bool room = Plausible(*reinterpret_cast<const uintptr_t*>(map + game::in->mapMenu.freeStamp));
+    const int32_t count = *reinterpret_cast<const int32_t*>(map + game::in->mapMenu.stampCount);
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(map + game::in->mapMenu.stamps);
     if (count <= 0 || count > 1000 || !Plausible(list)) return kStarFailed;
     for (int32_t i = 0; i < count && !room; ++i) {
         const uintptr_t mark = *reinterpret_cast<const uintptr_t*>(list + 8 * static_cast<uintptr_t>(i));
-        room = Plausible(mark) && !(*reinterpret_cast<const uint32_t*>(mark + 0x3c) & 0x10);
+        room = Plausible(mark) && !(*reinterpret_cast<const uint32_t*>(mark + game::in->mapMenu.stampFlags) & 0x10);
     }
     if (!room) return kStarFull;
-    reinterpret_cast<void (*)(uintptr_t, int, const float*)>(fn)(map, kStarStamp, g_StarAt);
+    reinterpret_cast<void (*)(uintptr_t, int, const float*, bool)>(fn)(map, kStarStamp, g_StarAt, false);      // (the last one only in 1.6.0, for stamps Link sets himself)
     return kStarPlaced;
 }
 
@@ -202,7 +201,7 @@ inline void OnDraw(base::screen::Size) {
 inline void Init() {
     PosHud::impl::g_OnTick[1] = impl::OnTick;
     base::screen::OnFrame(impl::OnDraw);
-    impl::FrameHook.Set(game::Manager_calcFrame, impl::OnFrame);
+    impl::FrameHook.Set(game::at->Manager_calcFrame, impl::OnFrame);
 }
 
 #else

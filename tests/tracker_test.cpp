@@ -3,6 +3,10 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <string>
 #include "test_ui.hpp"
+#include "game/versions/v100.hpp"
+#include "game/versions/v160.hpp"
+#include "game/versions/v182.hpp"
+#include "game/versions/v190.hpp"
 #include "rando/tracker.hpp"
 #include "rando/notice.hpp"
 #include "rando/welcome.hpp"
@@ -31,6 +35,13 @@ struct PcFiles {
         return ok;
     }
 };
+static const game::Layout* LayoutOf(const std::string& version) {        // of the dump the test reads
+    if (version == "1.9.0") return &game::v190::kLayout;
+    if (version == "1.0.0") return &game::v100::kLayout;
+    if (version == "1.6.0") return &game::v160::kLayout;
+    if (version == "1.8.2" || version == "1.8.1") return &game::v182::kLayout;
+    return nullptr;
+}
 static bool PutCell(unsigned x, unsigned y, unsigned w, unsigned h, const uint8_t* p) {
     CHECK(y >= 512 && x + w <= (unsigned)kAtlasW && y + h <= (unsigned)kAtlasH);
     for (unsigned r = 0; r < h; ++r) memcpy(g_Atlas + ((y + r) * kAtlasW + x) * 4, p + r * w * 4, w * 4);
@@ -63,10 +74,15 @@ int main(int argc, char** argv) {
     // ---- pictures ----
     int reads = 0, steps = 0;
     if (argc > 2 && argv[2][0] != '-') {
+        const std::vector<uint8_t> version = Load((std::string(argv[2]) + "/System/Version.txt").c_str());
+        const game::Layout* const in = LayoutOf(std::string(version.begin(), version.end()));
+        CHECK(in);
+        if (!in) return 1;
+        const Icons::Places places = {{in->symbols.orb, in->symbols.beasts}};
         static Icons::Loader none;                                 // no files at all: gives up, breaks nothing
-        for (steps = 0; !none.Finished() && steps < 100; ++steps) none.Step(PcFiles{"no such folder", &reads}, PutCell);
+        for (steps = 0; !none.Finished() && steps < 100; ++steps) none.Step(PcFiles{"no such folder", &reads}, PutCell, {});
         CHECK(none.Finished() && none.Count() == 0);
-        for (steps = 0; !g_Loader.Finished() && steps < 1000; ++steps) { const int was = reads; g_Loader.Step(PcFiles{argv[2], &reads}, PutCell); CHECK(reads - was <= 2); }
+        for (steps = 0; !g_Loader.Finished() && steps < 1000; ++steps) { const int was = reads; g_Loader.Step(PcFiles{argv[2], &reads}, PutCell, places); CHECK(reads - was <= 2); }
         CHECK(g_Loader.Finished() && g_Loader.Count() == Icons::kPicCount - 1u && !g_Loader.Has((unsigned)Ability::Jump));
         for (unsigned p = 0; p < Icons::kPicCount; ++p) {
             if (!g_Loader.Has(p)) continue;
@@ -84,12 +100,12 @@ int main(int argc, char** argv) {
         CHECK(icon.size() > 100);
         static Icons::Stream st; static uint8_t keep[Icons::kSymbolBytes];
         for (unsigned piece : {1u, 7u, 1000u, 100000u}) {
-            st.Start(keep);
+            st.Start(keep, places);
             for (size_t i = 0; i < icon.size(); i += piece) st.Feed(icon.data() + i, (uint32_t)(icon.size() - i < piece ? icon.size() - i : piece));
             CHECK(!st.Bad() && st.Out() >= 159920 && st.Out() < 159920 + 300);
         }
         srand(3);
-        for (int i = 0; i < 300; ++i) { std::vector<uint8_t> bad = icon; for (int k = 0; k < 6; ++k) bad[rand() % bad.size()] = (uint8_t)rand(); st.Start(keep); st.Feed(bad.data(), (uint32_t)bad.size()); }
+        for (int i = 0; i < 300; ++i) { std::vector<uint8_t> bad = icon; for (int k = 0; k < 6; ++k) bad[rand() % bad.size()] = (uint8_t)rand(); st.Start(keep, places); st.Feed(bad.data(), (uint32_t)bad.size()); }
     }
 
     // ---- what is needed ----

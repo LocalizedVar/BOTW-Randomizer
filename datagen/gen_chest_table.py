@@ -108,6 +108,15 @@ def load(path):
     return [by_hash[h] for h in sorted(by_hash)]
 
 
+# What came after 1.0.0 without the DLC: the chests with the Switch shirt, the Xenoblade 2 set and
+# two more, and the actors of ours that 1.0.0 doesn't know (compared with its own files, 2026-12-25).
+LATER_CHESTS = {473644037, 696414052, 759164510, 1367988891, 3715709569, 4093217196}
+LATER_ITEMS = ['Armor_170_Upper', *(f'Armor_171_{p}' for p in ('Head', 'Lower', 'Upper')), 'Armor_172_Head', 'Armor_173_Head',
+               *(f'Armor_174_{p}' for p in ('Head', 'Lower', 'Upper')), 'Armor_175_Upper', 'Armor_176_Head', 'Armor_177_Head', 'Armor_178_Head',
+               *(f'Armor_{n}_{p}' for n in (179, 180, 185) for p in ('Head', 'Lower', 'Upper')), 'GameRomHorseReins_10', 'GameRomHorseSaddle_10',
+               *(f'Obj_DLC_HeroSoul_{n}' for n in ('Gerudo', 'Goron', 'Rito', 'Zora')), 'Weapon_Sword_502']
+
+
 def build(path):
     chests = load(path)
     items = sorted({c['drop_actor'] for c in chests} | {PARAGLIDER} | set(SPECIALS) | {n for n, _ in fillers()})
@@ -126,6 +135,7 @@ def build(path):
         flags |= 64 if c['hash_id'] in FIRST_CHESTS else 0
         flags |= (128 if c['hash_id'] in WARM else 0) | (256 if c['hash_id'] in NEEDS_ARMOR else 0)
         assert not flags & 384 or flags & 36 == 32
+        flags |= 4096 if c['hash_id'] in LATER_CHESTS else 0
         out.append((c['hash_id'], index[c['drop_actor']], flags, c))
     return items, out
 
@@ -153,7 +163,7 @@ def main():
          'namespace Rando::ChestTable {',
          '',
          'enum : uint16_t { kFixed = 1, kParaglider = 2, kShrine = 4, kBeast = 8, kBreakable = 16, kAbility = 32, kFirst = 64, kWarm = 128, kNeedsArmor = 256,',
-         '                 kDlc = 512, kMaster = 1024, kTrial = 2048 };',
+         '                 kDlc = 512, kMaster = 1024, kTrial = 2048, kLater = 4096 };                       // kLater: not in 1.0.0',
          f'inline constexpr unsigned kItemCount = {len(items)};',
          f'inline constexpr unsigned kChestCount = {len(rows)};',
          f'inline constexpr uint16_t kParagliderItem = {items.index(PARAGLIDER)};',
@@ -175,6 +185,9 @@ def main():
     L += ['    ' + ' '.join(f'{{{items.index(n)}, {w}}},' for n, w in fill[i:i + 10]) for i in range(0, len(fill), 10)]
     only = dlc_items(items, rows)
     L += ['};', '', '// Items that only the DLC has.', f'inline constexpr uint16_t kDlcItems[{len(only)}] = {{{", ".join(map(str, only))}}};']
+    later = sorted(items.index(n) for n in LATER_ITEMS)
+    assert not [c for _, i, f, c in rows if i in later and not f & (512 | 4096) and items[i] != 'Weapon_Sword_502']
+    L += ['// Items that version 1.0.0 of the game doesn\'t know, those of the DLC among them.', f'inline constexpr uint16_t kLaterItems[{len(later)}] = {{{", ".join(map(str, later))}}};']
     L += ['', 'inline constexpr uint8_t kNoShrine = 255;',
           'struct Entry { uint32_t hash; uint16_t item, flags; uint8_t shrine; };',
           '// Sorted by hash. Comment: map unit, position, vanilla item.',
