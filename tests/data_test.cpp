@@ -231,6 +231,17 @@ int main(int argc, char** argv) {
     CheckFirstVersion(part, parts);
     unsigned combos = 0;
     static int glider[4][2];
+    // The same with only some regions for what Link needs, and Champions' abilities among it: the last thing to be moved.
+    for (int seed = part; seed < 1200; seed += parts) {
+        Values v = DefaultValues();
+        v[Id::Chests] = seed % 7 != 6;
+        v[Id::Progression] = seed % 3 ? Val::FromAll : Val::FromAll & ~Val::FromKoroks;
+        v[Id::WinConditions] = Val::WinChampions;
+        v[Id::NeededRegions] = 1 + seed % 3;
+        BuildRun(a, v, std::to_string(seed).c_str());
+        CheckDlc(a);
+        CheckNew(a);
+    }
     // The Koroks are sorted and found by their number. A filler is an ordinary thing.
     for (unsigned i = 1; i < KorokTable::kKorokCount; i++) CHECK(KorokTable::kKoroks[i - 1].hash < KorokTable::kKoroks[i].hash);
     for (unsigned i = 0; i < KorokTable::kKorokCount; i++) CHECK(FindKorok(KorokTable::kKoroks[i].hash) == (int)(kFirstKorok + i));

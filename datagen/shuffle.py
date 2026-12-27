@@ -145,7 +145,7 @@ def shuffle(items, rows, seed, opt):
     spread_hearts(items, rows, seed, opt, a, rewards, para)
     add_slots(items, rows, seed, opt, a)
     door = entrances(seed, opt)
-    region, keys = [chest_region(i, r, door) for i, r in enumerate(rows)], key_regions(seed, opt)
+    region, keys = [chest_region(i, r, door, opt) for i, r in enumerate(rows)], key_regions(seed, opt)
     place_abilities(items, rows, seed, opt, a, para, door, region, keys)
     place_master_sword(items, rows, seed, opt, a, para, region, keys)
     add_weapons(items, rows, seed, opt, a, old)
@@ -187,7 +187,7 @@ def spread_hearts(items, rows, seed, opt, a, rewards, para):
     have = sum(at[i] == heart for at, i, close, _ in where if close)
     have += sum(rewards[s] < 0 and spot_vanilla(items, s) == heart for s in range(150, FIRST_KOROK))
     common = {i for i, n in enumerate(items) if n.startswith('Item_') and n not in RARE}
-    makes_way = {nut} if opt['reward_sources'] & FROM_KOROKS else common
+    makes_way = {nut} if opt['reward_sources'] & FROM_KOROKS else common | {items.index(SPECIALS[0])}
     where = [(at, i, close) for at, i, close, free in where if free or not close]
     near = [(at, i) for at, i, close in where if close and at[i] in makes_way]
     far = [(at, i) for at, i, close in where if not close and at[i] == heart]
@@ -307,11 +307,17 @@ CHEST_REGIONS, GATE_REGIONS, KOROK_REGIONS = regions()
 ALL_REGIONS, PLATEAU_REGION = range(15), 6
 
 
-def chest_region(i, row, door):
+def gate_region(inside, door, opt):
+    """The region of the entrance to a shrine or a Divine Beast. -1: another one once a beast is cleared (InKeyRegions)."""
+    gate = door[inside]
+    return -1 if opt['needed_regions'] and gate >= 120 and gate != inside else GATE_REGIONS[gate]
+
+
+def chest_region(i, row, door, opt):
     """Of what is in a shrine, the region of the entrance leading there (ChestRegion)."""
     unit = row[3]['unit']
     inside = int(unit[7:10]) if row[2] & SHRINE else 999
-    return GATE_REGIONS[door[inside]] if inside < 120 else CHEST_REGIONS[i]
+    return gate_region(inside, door, opt) if inside < 120 else CHEST_REGIONS[i]
 
 
 def key_regions(seed, opt):
@@ -332,9 +338,9 @@ def gather_champion_abilities(items, rows, seed, opt, a, rewards, para, door, re
     if not opt['needed_regions'] or not opt['win_conditions'] & 2 or not opt['reward_sources'] & FROM_BEASTS:
         return
     powers, rng = {items.index(n) for n in SPECIALS[3:7]}, stream(seed, 'regions/champions')
-    stays = powers | {items.index(n) for n in OWN} | {items.index(MASTER_SWORD)}
+    stays = powers | {items.index(n) for n in OWN} | {items.index(MASTER_SWORD), items.index(SPECIALS[1])}
     to = [(a, i) for i, r in enumerate(rows) if takes_specials(r[2]) and not r[2] & DLC and i != para and region[i] in keys] if opt['chests'] else []
-    to += [(rewards, s) for s in range(120) if GATE_REGIONS[door[s]] in keys] if opt['reward_sources'] & FROM_SHRINES else []
+    to += [(rewards, s) for s in range(120) if gate_region(s, door, opt) in keys] if opt['reward_sources'] & FROM_SHRINES else []
     to = [(at, i) for at, i in to if at[i] not in stays]
 
     def takes(s, it):
@@ -357,7 +363,7 @@ def gather_champion_abilities(items, rows, seed, opt, a, rewards, para, door, re
             move(a, i, False)
     for s in range(SPOTS):
         if rewards[s] in powers:
-            there = GATE_REGIONS[door[s]] if s < 120 else GATE_REGIONS[door[120 + (s - 150) % 4]] if 150 <= s < FIRST_KOROK else \
+            there = gate_region(s, door, opt) if s < 120 else gate_region(120 + (s - 150) % 4, door, opt) if 150 <= s < FIRST_KOROK else \
                 KOROK_REGIONS[s - FIRST_KOROK] if FIRST_KOROK <= s < FIRST_DLC else -1
             if there not in keys:
                 move(rewards, s, True)

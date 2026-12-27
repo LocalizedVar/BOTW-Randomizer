@@ -85,6 +85,16 @@ inline uint32_t KeyRegions(const Values& vals, uint64_t seed) {
     }
     return picked;
 }
+// Is what is in a shrine or a Divine Beast in one of those regions, whatever Link does first? Not behind another beast's entrance: once that beast is
+// cleared, the way there is somewhere else (entrances.hpp).
+inline bool InKeyRegions(uint32_t regions, unsigned inside, const Entrances::Map& doors) {
+    const unsigned gate = doors.from[inside];
+    return (regions >> GateRegion(gate) & 1) && (regions == kAllRegions || !Entrances::IsBeast(gate) || gate == inside);
+}
+inline bool ChestInKeyRegions(uint32_t regions, unsigned chest, const Entrances::Map& doors) {
+    const uint8_t shrine = kChests[chest].shrine;
+    return shrine < kMonkCount ? InKeyRegions(regions, shrine, doors) : (regions >> kChestRegions.of[chest] & 1) != 0;
+}
 
 // ---- Link's abilities -------------------------------------------------------
 
@@ -153,7 +163,7 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
             return !(all(ChestNeeds(i, doors, hit)) & Bit(a));
         };
         const bool shrine = a != Ability::Climb && rng.Below(3) < (length == Val::LengthLong ? 2u : 1u);
-        auto near = [&](unsigned i) { return (regions >> ChestRegion(i, doors) & 1) && fits(i); };
+        auto near = [&](unsigned i) { return ChestInKeyRegions(regions, i, doors) && fits(i); };
         int at = pick([&](unsigned i) { return ((kChests[i].flags & kShrine) != 0) == shrine && near(i); });
         if (at < 0 && regions != kAllRegions) at = pick(near);
         if (at < 0) at = pick(fits);
@@ -179,23 +189,23 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
 }
 
 // With the Champions' abilities as a win condition and only some regions for what Link needs: into a chest there, or to a monk. It trades places with
-// what is there. If nothing there is random, it stays where it is.
+// what is there, but not with a Heart Container: SpreadHearts has put those where they are easy to get to. If nothing there is random, it stays
+// where it is.
 inline void GatherChampionAbilities(const Values& vals, uint64_t seed, Placement& out) {
     if (vals[Id::NeededRegions] == Val::RegionsAll || !(vals[Id::WinConditions] & Val::WinChampions) || !(vals[Id::Progression] & Val::FromBeasts)) return;
     const uint32_t regions = KeyRegions(vals, seed);
     const Entrances::Map doors = Entrances::Build(vals, seed);
     SplitMix64 rng = Stream(seed, "regions/champions");
     auto power = [](uint16_t item) { for (unsigned i = 3; i < 7; ++i) if (item == kSpecials[i]) return true; return false; };
-    auto inside = [&](unsigned region) { return (regions >> region & 1) != 0; };
     static uint16_t* s_To[kChestCount + kMonkCount];
     unsigned n = 0;
-    const auto free = [&](uint16_t& at) { if (!power(at) && !IsOwn(at) && at != kMasterSword) s_To[n++] = &at; };
+    const auto free = [&](uint16_t& at) { if (!power(at) && !IsOwn(at) && at != kMasterSword && at != kHeartItem) s_To[n++] = &at; };
     if (vals[Id::Chests] != Val::ChestsVanilla)
         for (unsigned i = 0; i < kChestCount; ++i)
-            if (ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && static_cast<int>(i) != out.paragliderChest && inside(ChestRegion(i, doors)))
+            if (ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && static_cast<int>(i) != out.paragliderChest && ChestInKeyRegions(regions, i, doors))
                 free(out.item[i]);
     if (vals[Id::Progression] & Val::FromShrines)
-        for (unsigned s = 0; s < kMonkCount; ++s) if (inside(GateRegion(doors.from[s]))) free(out.spot[s]);
+        for (unsigned s = 0; s < kMonkCount; ++s) if (InKeyRegions(regions, s, doors)) free(out.spot[s]);
     auto move = [&](uint16_t& from, int spot) {
         for (unsigned tries = 0; n && tries < 1000; ++tries) {
             const unsigned k = rng.Below(n);
@@ -206,12 +216,12 @@ inline void GatherChampionAbilities(const Values& vals, uint64_t seed, Placement
             return;
         }
     };
-    for (unsigned i = 0; i < kChestCount; ++i) if (power(out.item[i]) && !inside(ChestRegion(i, doors))) move(out.item[i], -1);
+    for (unsigned i = 0; i < kChestCount; ++i) if (power(out.item[i]) && !ChestInKeyRegions(regions, i, doors)) move(out.item[i], -1);
     for (unsigned s = 0; s < kSpotCount; ++s) {
         if (out.spot[s] >= kItemCount || !power(out.spot[s])) continue;
         const bool beast = s >= kFirstChampion && s < kFirstKorok;
-        if (s < kMonkCount ? inside(GateRegion(doors.from[s])) : beast ? inside(GateRegion(doors.from[kMonkCount + (s - kFirstChampion) % kBeastCount]))
-            : IsKorok(s) && inside(KorokTable::kKoroks[s - kFirstKorok].region)) continue;
+        if (s < kMonkCount ? InKeyRegions(regions, s, doors) : beast ? InKeyRegions(regions, kMonkCount + (s - kFirstChampion) % kBeastCount, doors)
+            : IsKorok(s) && (regions >> KorokTable::kKoroks[s - kFirstKorok].region & 1)) continue;
         move(out.spot[s], static_cast<int>(s));
     }
 }
@@ -224,7 +234,9 @@ inline void Generate(const Values& vals, uint64_t seed, Placement& out) {
     SpreadHearts(vals, seed, out);
     AddSlots(vals, seed, out);
     PlaceAbilities(vals, seed, out);
-    PlaceMasterSword(vals, seed, out, KeyRegions(vals, seed), [doors = Entrances::Build(vals, seed)](unsigned i) { return ChestRegion(i, doors); });
+    PlaceMasterSword(vals, seed, out, [regions = KeyRegions(vals, seed), doors = Entrances::Build(vals, seed)](unsigned i) {
+        return ChestInKeyRegions(regions, i, doors);
+    });
     AddWeapons(vals, seed, out);
     GatherChampionAbilities(vals, seed, out);
 }

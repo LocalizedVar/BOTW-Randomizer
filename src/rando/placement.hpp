@@ -483,7 +483,7 @@ inline void FreeChampionAbilities(const Values& vals, uint64_t seed, Placement& 
 // The Master Sword in its pedestal takes 13 hearts. So that nobody has to look for Koroks to get
 // them, at least kNearHearts Heart Containers are in a chest, or come from a monk, a Champion or a
 // Divine Beast. Those with a Korok, a side quest, a Goddess Statue or in a place of the DLC trade
-// places with seeds, or if there are none about, with something common.
+// places with seeds, or if there are none about, with something common or a Spirit Orb.
 // With the Goddess Statues as usual there are twenty to be had for orbs.
 inline constexpr unsigned kNearHearts = 15;
 inline bool IsNearSpot(unsigned spot) { return spot < kFirstStatue || (spot >= kFirstChampion && spot < kFirstKorok); }
@@ -496,7 +496,7 @@ inline void SpreadHearts(const Values& vals, uint64_t seed, Placement& out) {
     const bool seeds = (vals[Id::Progression] & Val::FromKoroks) != 0;
     auto look = [&](uint16_t& at, bool isNear, bool open) {
         have += isNear && at == kHeartItem;
-        if (isNear ? open && (seeds ? at == kSeedItem : IsCommon(at)) : at == kHeartItem) (isNear ? s_Near[near++] : s_Far[far++]) = &at;
+        if (isNear ? open && (seeds ? at == kSeedItem : IsCommon(at) || at == kOrbItem) : at == kHeartItem) (isNear ? s_Near[near++] : s_Far[far++]) = &at;
     };
     for (unsigned i = 0; i < kChestCount; ++i)
         look(out.item[i], !IsExtra(kChests[i]),
@@ -520,13 +520,13 @@ inline void AddSlots(const Values& vals, uint64_t seed, Placement& out) {
         for (int i = SlotsToFind(vals, k); i > 0; --i) if (const int at = CommonChest(rng, out); at >= 0) out.item[at] = static_cast<uint16_t>(kFirstSlot + k);
 }
 
-// The Master Sword, if it isn't in its pedestal: in any chest that lasts, but not next to where Link wakes up. `regions`: KeyRegions in generate.hpp.
-template <typename F> void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out, uint32_t regions, F&& regionOf) {
+// The Master Sword, if it isn't in its pedestal: in any chest that lasts, but not next to where Link wakes up. near: ChestInKeyRegions in generate.hpp.
+template <typename F> void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out, F&& near) {
     if (vals[Id::MasterSword] != Val::SwordChest) return;
     SplitMix64 rng = Stream(seed, "master_sword");
     const int at = AnyChest(rng, [&](unsigned i) {
-        return (regions >> regionOf(i) & 1) && ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest &&
-               !IsAbility(out.item[i]);
+        return near(i) && ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) &&
+               static_cast<int>(i) != out.paragliderChest && !IsAbility(out.item[i]);
     });
     if (at < 0) return;
     const uint16_t was = out.item[at];
