@@ -1,24 +1,11 @@
 #pragma once
 // The Challenges section: starting with one heart, and permadeath. (One slot of each kind: slots.hpp.)
 //
-// ONE HEART. A new game starts with MaxHartValue 12 (quarter hearts). In the
-// first moments with Link the game's own uking::act::PlayerInfo::
-// setMaxHeartValue (1.5.0 0x8546f0, 1.9.0 0xcc70e4) lowers it to 4. That
-// also writes the save flag, so nothing has to be remembered. The game lowers
-// Link's life to the new maximum itself, every frame (updateHpStaminaStatus-
-// EffectToGameData 0x88f9b4 / 0xcf0b94), also when it hands back three hearts
-// after a Game Over.
+// ONE HEART. A new game starts with three. In the first moments with Link the game's own function lowers the maximum to one. That also writes the
+// save flag, so nothing has to be remembered, and the game lowers Link's life to it by itself, every frame.
 //
-// PERMADEATH. The event that plays when nothing revives Link (Demo006_0) opens
-// the Game Over screen, then asks uking::ui::getGameOverScreenResult (0xa968b4
-// / 0xe7b280) what was chosen: 7 = continue, 6 = quit to the title screen.
-//   - The screen opening (ScreenGameOver::onOpenStart 0xa0a5f4 / 0xe124a8) puts
-//     the run on the list of ended runs (fallen.hpp).
-//   - The answer is always 6.
-//   - A save of an ended run still loads, from the title screen or the pause
-//     menu, but Link's life is set to 0 as soon as he can move.
-//     PlayerNormal::calc_ (0x82e8f0 / 0xca8ed8) ends him on life <= 0, once
-//     fairies and Mipha's Grace are used up.
+// PERMADEATH. When the Game Over screen opens, the run goes on the list of ended runs (fallen.hpp), and whatever is chosen there, it is the title
+// screen. A save of an ended run still loads, but Link's life is set to 0 as soon as he can move.
 #include <cstdint>
 #include "base/files.hpp"
 #include "base/game_module.hpp"
@@ -79,7 +66,7 @@ inline void OnGameOverOpen(void* screen) {
     }
     GameOverOpenHook.original(screen);
 }
-// What follows from the button on the Game Over screen: 6 is the title screen.
+// The event that plays when nothing revives Link asks what was chosen on the Game Over screen: 7 is to go on, 6 the title screen.
 inline int AfterGameOver(int chosen) {
     const Run& r = CurrentRun();
     if (!r.active || !r.values[Id::Permadeath]) return chosen;

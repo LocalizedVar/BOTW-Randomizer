@@ -1,24 +1,8 @@
 #pragma once
-// Puts the numbers of stats.hpp into the game (offsets 1.5.0 / 1.9.0).
+// Puts the numbers of stats.hpp into the game.
 //
-// The game keeps every stat twice, and the two must agree:
-//
-//   menus   InfoData::getInt(name, key) (0xd30394 / 0x108ef5c) and, for a row
-//           already looked up, getIntByKey(row, key) (0xd2f078 / 0x108e214) read
-//           ActorInfo: inventory, shops, new items' durability. Both are answered
-//           from our table. The game's data itself stays as it is.
-//   fights  Weapon::prepareInit_ (0x2e0884 / 0x7a7924) runs for every weapon,
-//           bow and shield made. Before it, the actor's parameters get our
-//           numbers. Actors share those and the game keeps them loaded, also
-//           from one save to the next, so they are always set, to the original
-//           numbers too, and only if what is there is known to us.
-//           Armor: getArmorDefenceAddLevelForActor (0xe2bcc4 / 0x1173f9c), the one
-//           place a worn piece's defence is read, is answered from our table.
-//
-// Parameters (both builds): actor +0x570 ActorParam, +0xa8 GParamList, +0x2b0
-// count and +0x2b8 list of objects. General (1): Life +0x70, read by Actor::
-// getMaxHp_ (0x120b930). Attack (8): Power +0x50. WeaponCommon (9): GuardPower
-// +0x90. MasterSword (0x13): TrueFormAttackPower +0x70. An actor's name is at +0x10.
+// The game keeps every stat twice, and the two must agree: the menus and shops read ActorInfo (OnGetInt, OnGetIntByKey), fights go by the parameters
+// of the actor (OnWeaponInit), and by a function of its own for armor (OnArmor).
 #include <cstdint>
 #include "common.hpp"
 #include "run_state.hpp"
@@ -67,11 +51,13 @@ inline int Shown(const char* name, const char* key, int was) {
     return t.now[row][stat] > 0 ? t.now[row][stat] : was;
 }
 
+// Inventory, shops, new items' durability. The game's data itself stays as it is.
 inline base::Hook<int(uintptr_t info, const char* name, const char* key, int def, bool log)> GetIntHook;
 inline int OnGetInt(uintptr_t info, const char* name, const char* key, int def, bool log) {
     const int was = GetIntHook.original(info, name, key, def, log);
     return name && key ? Shown(name, key, was) : was;
 }
+// The same for a row already looked up.
 inline base::Hook<int(const void* row, const char* key, int def, uintptr_t x3)> GetIntByKeyHook;
 inline int OnGetIntByKey(const void* row, const char* key, int def, uintptr_t x3) {
     const int was = GetIntByKeyHook.original(row, key, def, x3);
@@ -100,6 +86,8 @@ inline void Set(uintptr_t params, uint32_t object, uint32_t offset, int was, int
     put = static_cast<int16_t>(now);
 }
 
+// Runs for every weapon, bow and shield made. Actors share their parameters and the game keeps them loaded, also from one save to the next, so they
+// are always set, to the original numbers too, and only if what is there is known to us.
 inline base::Hook<bool(uintptr_t weapon, void* heap, void* x2)> WeaponInitHook;
 inline bool OnWeaponInit(uintptr_t weapon, void* heap, void* x2) {
     const char* name = *reinterpret_cast<const char* const*>(weapon + game::in::actor::name + 8);
@@ -127,6 +115,7 @@ inline bool OnWeaponInit(uintptr_t weapon, void* heap, void* x2) {
     return WeaponInitHook.original(weapon, heap, x2);
 }
 
+// The one place where a worn piece's defence is read.
 inline base::Hook<int(uintptr_t link)> ArmorHook;
 inline int OnArmor(uintptr_t link) {
     const int was = ArmorHook.original(link);

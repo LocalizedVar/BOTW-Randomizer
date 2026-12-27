@@ -2,10 +2,10 @@
 // Does the player have the DLC, and all of it?
 //
 // ksys::aoc::Manager reads the DLC's System/AocVersion.txt when the game starts. Its version
-// is at +0xd8 in 1.9.0: 0 without the DLC, 0x300 for 3.0, the last one. From 0x300 on the
-// game takes the overworld from the DLC (Manager::loadAocMainFieldPack, 0x10cc4c4), which is
+// is 0 without the DLC, 0x300 for 3.0, the last one. From 0x300 on the
+// game takes the overworld from the DLC (Manager::loadAocMainFieldPack), which is
 // where the chests and enemies in our tables come from. The title screen reads it the same
-// way (Title::titleShowDlcWindowAndRecordAocVersion, 0xd6011c).
+// way (Title::titleShowDlcWindowAndRecordAocVersion).
 #include "settings.hpp"
 #if SWITCH_BUILD
 #include "base/game_module.hpp"

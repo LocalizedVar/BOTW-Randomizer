@@ -1,6 +1,7 @@
 // Seed -> placement, the save record, presets and keywords (rando/*.hpp) on a PC.
 // With arguments, prints one placement for datagen/shuffle.py --check:
-//   data_test <seed text> <chests> <progression> <old man> <hint currency> <locked abilities> <win conditions> <shrine entrances> <beast entrances> <dlc> <master sword> <inventory slots>
+//   data_test <seed text> <chests> <progression> <old man> <hint currency> <locked abilities> <win conditions>
+//             <shrine entrances> <beast entrances> <dlc> <master sword> <inventory slots>
 #define _CRT_SECURE_NO_WARNINGS
 #include <cstdio>
 #include <cstdlib>
@@ -276,15 +277,18 @@ int main(int argc, char** argv) {
     }
     // data_test <part> <parts>: every parts-th world of the two big loops, and all the rest, so that several can run at once.
     const int part = argc == 3 ? atoi(argv[1]) : 0, parts = argc == 3 ? atoi(argv[2]) : 1;
+    // The words of a race code are all different.
     for (unsigned i = 0; i < 256; i++)
         for (unsigned j = i + 1; j < 256; j++) CHECK(!Eq(kWords[i], kWords[j]));
     CheckFirstVersion(part, parts);
     unsigned combos = 0;
     static int glider[4][2];
+    // The Koroks are sorted and found by their number. A filler is an ordinary thing.
     for (unsigned i = 1; i < KorokTable::kKorokCount; i++) CHECK(KorokTable::kKoroks[i - 1].hash < KorokTable::kKoroks[i].hash);
     for (unsigned i = 0; i < KorokTable::kKorokCount; i++) CHECK(FindKorok(KorokTable::kKoroks[i].hash) == (int)(kFirstKorok + i));
     CHECK(FindKorok(0) == -1 && FindKorok(0xFFFFFFFF) == -1);
     for (const Filler& f : kFillers) CHECK(StartsWith(kItemNames[f.item], "Item_") && f.weight);
+    // Every reward outside a chest has a name of its own in the saves.
     {
         static uint32_t key[kSpotCount];
         for (unsigned i = 0; i < kSpotCount; i++) {
@@ -293,6 +297,7 @@ int main(int argc, char** argv) {
             for (unsigned k = 0; k < i; k++) CHECK(key[k] != key[i]);
         }
     }
+    // The big loop: every choice for chests, Paraglider and Koroks. Nothing is lost, nothing that must be found lies where it can't be.
     for (int c = 0; c < 3; c++)
         for (int g = 0; g < 4; g++)
             for (int kor = 0; kor < 2; kor++)
@@ -352,7 +357,8 @@ int main(int argc, char** argv) {
                         CHECK(IsInventoryItem(a.placement.oldMan));
                         if (!c && IsInventoryItem(e.item)) CHECK(a.placement.oldMan == e.item);
                     } else CHECK(a.placement.oldMan == kNoItem);
-                    // Shuffled: nothing is lost but what there is plenty of, and spare copies of gear, which make way for the slots and for the weapons that no chest had.
+                    // Shuffled: nothing is lost but what there is plenty of, and spare copies of gear, which make way for the slots and for the
+                    // weapons that no chest had.
                     if (c == 1 && !kor) {
                         static int left[kItemCount], total[kItemCount];
                         static bool had[kItemCount];
@@ -628,6 +634,7 @@ int main(int argc, char** argv) {
               !FindText("RandoTalk00") && FindText("RandoTalkR") == kNoRide && FindOwn("Obj_KorokNuts") < 0 && FindOwn("Weapon_Sword_001") < 0 &&
               FindOwn("") < 0 && FindOwn(nullptr) < 0);
     }
+    // A monk's shrine and a shrine's monk lead back to each other.
     for (unsigned s = 0; s < kSpotCount; s++) CHECK(MonkShrine(s) < 0 || MonkSpot((unsigned)MonkShrine(s)) == (int)s);
     CHECK(MonkSpot(121) == -1 && MonkSpot(134) == -1 && MonkSpot(136) == -1 && MonkSpot(135) == (int)kFirstQuest - 1);
     printf("hearts that no Korok, quest, statue or DLC place has: at least %u\n", g_NearLeast);
@@ -646,6 +653,7 @@ int main(int argc, char** argv) {
         g_DlcInstalled = true;
         CHECK(a.values[Id::Dlc] == 0 && !memcmp(&a.placement, &b.placement, sizeof a.placement));
     }
+    // The Paraglider was only where the setting allows, and everywhere it does.
     CHECK(glider[Val::OldManShrine][1] && !glider[Val::OldManShrine][0] && glider[Val::OldManPlateau][0] && !glider[Val::OldManPlateau][1] &&
           glider[Val::OldManAll][0] && glider[Val::OldManAll][1]);
     {
@@ -676,6 +684,7 @@ int main(int argc, char** argv) {
         }
         CHECK(warm == 7 && hot == 14);
     }
+    // A save comes back as it was written. Nothing broken is taken for one.
     BuildRun(a, DefaultValues(), "Zelda");
     uint32_t n = SerializeRun(a, buf, kRunFileMax);
     printf("combos %u, run file %u bytes, header %u\n", combos, n, impl::kHeaderSize);

@@ -1,24 +1,12 @@
 #pragma once
 // The spoiler log: a whole run as one text file, for people and for tools.
 //
-// FORMAT 1. A part starts with [NAME], then one
-// line with the names of its columns, then one line per entry, columns separated by
-// '|' with spaces around them for the eye; the part ends with an empty line. A cell
-// can be empty. Tools: go by the names of parts and columns, ignore what you don't
-// know (later versions append both), and trim every cell. UTF-8, no '|' in names.
-// datagen/shuffle.py read_log() is a reader. A part with nothing to tell is left out.
-// Up to 1.1.1 there were lines of remarks as well, starting with #.
+// FORMAT 1. A part starts with [NAME], then one line with the names of its columns, then one line per entry, columns separated by '|' with spaces
+// around them; the part ends with an empty line. A cell can be empty, and a part with nothing to tell is left out. Tools: go by the names of parts
+// and columns, ignore what you don't know (later versions append both), and trim every cell. UTF-8, no '|' in names. Reader: shuffle.py read_log().
 //
-// X, Y (height) and Z are those of the Position Display; inside shrines and Divine Beasts they are
-// counted from the middle of that place. In REWARDS the trades count all Goddess Statues together.
-// Prices in SHOPS are in rupees, Kilton's in mon. In GROWING THINGS a line is one kind of thing in
-// one area up to 200 m wide: how many, and where one is. No drops in ENEMIES: the usual ones.
-//
-// Names are the game's own, read from the player's RomFS when the file is
-// written (Pack/Bootup_USen.pack -> Message/Msg_USen.product.ssarc). Without
-// them the file is still written, with the game's internal names.
-// No game access here: title_menu.hpp does the reading and writing, and
-// tests/spoiler_test.cpp runs the same code on a PC.
+// Names are the game's own, read from the player's RomFS when the file is written. Without them the game's internal names are used.
+// No game access here: title_menu.hpp does the reading and writing, and tests/spoiler_test.cpp runs the same code on a PC.
 #include <cstdint>
 #include "chest_places.hpp"
 #include "entrances.hpp"
@@ -253,7 +241,8 @@ inline void ShrineOrBeast(Text& t, const Names& names, unsigned n) {      // num
 }
 // ---- the parts ------------------------------------------------------------
 
-// "<region> | <place> | " and "| x | y | z", as most parts have them.
+// "<region> | <place> | " and "| x | y | z", as most parts have them. X, Y (height) and Z are those of the Position Display; inside
+// shrines and Divine Beasts they are counted from the middle of that place.
 inline void At(Text& t, unsigned col, int x, int y, int z) { t.Bar(col).Num(x).Bar(col + 8).Num(y).Bar(col + 16).Num(z); }
 
 inline void WriteRun(Text& t, const Run& run) {
@@ -332,6 +321,7 @@ inline void WriteEntrances(Text& t, const Run& run, const Names& names) {
 }
 
 // Monks, statues, Champions and Divine Beasts: only what isn't the usual.
+// The trades count all Goddess Statues together.
 inline void WriteRewards(Text& t, const Run& run, const Names& names) {
     static constexpr const char* kFrom[4] = {"Shrine Monk", "Goddess Statue", "Champion", "Divine Beast"};
     bool any = run.placement.paragliderChest >= 0;
@@ -400,6 +390,7 @@ inline void Ware(Text& t, const Names& names, unsigned ware) {
     }
     if (names.ware[ware].n) t.Game(names.ware[ware]); else t.Add(item);
 }
+// Prices in rupees, Kilton's in mon.
 inline void WriteShops(Text& t, const Run& run, const Names& names) {
     if (!Shops::On(run.values)) return;
     const Shops::Stock stock = Shops::Prepare(run.seed);
@@ -443,7 +434,7 @@ inline void WriteKoroks(Text& t, const Run& run, const Names& names) {
         }
 }
 
-// Every enemy that changes places or drops something else.
+// Every enemy that changes places or drops something else. The usual drops are not in it.
 inline void WriteEnemies(Text& t, const Run& run, const Names& names) {
     if (!run.values[Id::EnemySpawns] && !run.values[Id::EnemyDrops]) return;
     t.Part("ENEMIES").Add("Region").Bar(18).Add("Place").Bar(52).Add("Enemy").Bar(82).Add("X").Bar(90).Add("Y").Bar(98).Add("Z").Bar(106).Add("Drops").Line();
@@ -472,7 +463,7 @@ inline void WriteEnemies(Text& t, const Run& run, const Names& names) {
         }
 }
 
-// What lies around, and what grows.
+// What lies around, and what grows: of that a line is one kind of thing in one area up to 200 m wide, how many, and where one is.
 template <unsigned N>
 inline void WriteLying(Text& t, const Run& run, const Names& names, const Loose::Spot (&spots)[N], bool count) {
     t.Add("Region").Bar(18).Add("Place").Bar(52).Add("Item").Bar(82).Add("X").Bar(90).Add("Y").Bar(98).Add("Z").Bar(106).Add("Original");

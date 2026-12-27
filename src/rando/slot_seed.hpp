@@ -3,11 +3,11 @@
 //
 // The seeds are read when the title screen lists the saves: the game opens
 // <slot>/caption.sav for each one, and save_file.hpp reads the randomizer file
-// beside it. Drawing them is left to the game: uking::ui::formatDate (1.5.0
-// 0xa9e034, 1.9.0 0xe80ea0) writes the date text of a save, and while the
-// save screen fills in a slot (setSaveSlotInfoPanes 0xa684cc / 0xe5d3d8,
-// setSaveSlotButtonInfoPanes 0xa6889c / 0xe5d760) the seed is added to it.
-// SaveSystem::getSlotInfoByRecency (0x914dc8 / 0xd4ecc0) says which slot that
+// beside it. Drawing them is left to the game: uking::ui::formatDate
+// writes the date text of a save, and while the
+// save screen fills in a slot (setSaveSlotInfoPanes,
+// setSaveSlotButtonInfoPanes) the seed is added to it.
+// SaveSystem::getSlotInfoByRecency says which slot that
 // is: it returns this + 0x40 + slot * 0x308.
 #include <cstdint>
 #include "run_state.hpp"

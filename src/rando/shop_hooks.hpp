@@ -3,18 +3,18 @@
 //
 // COUNTERS. Every good is an object of the map. It becomes another one as it is made, like the items
 // that lie around (enemy_hooks.hpp OnScaleActor). Link's hand on it is a message to the seller
-// (NPCClerkRoot::handleMessage_, 1.9.0 0x98d814), who counts how many of the kind are left among
-// the objects linked to him (0x1210890): by their names on the map, which get swapped, too
-// (PreActor::getUnitConfigName 0x10a4c78, only while he counts).
+// (NPCClerkRoot::handleMessage_), who counts how many of the kind are left among
+// the objects linked to him: by their names on the map, which get swapped, too
+// (PreActor::getUnitConfigName, only while he counts).
 //
-// LISTS. The game makes the list of a talk shop from the seller's .bshop (0xd51008): what is still
+// LISTS. The game makes the list of a talk shop from the seller's .bshop: what is still
 // there, from flags called "<seller>_<item>", and what it costs. When it is done, the names and prices
-// become ours. When something was bought it writes the flags (0xd51ae4), by the names in the list:
+// become ours. When something was bought it writes the flags, by the names in the list:
 // for that moment they are the old ones again. Entries, 0x48 bytes each: a FixedSafeString<32>
 // (text at +0x14), +0x38 price, +0x3c how many are left, +0x40 how many there were.
 //
-// PRICES. InfoData's buying price by name (0x108d040), Kilton's (0x108d4e4), and the one of what
-// stands on a counter (0xe77cd0), which the game reads from the object's own data.
+// PRICES. InfoData's buying price by name, Kilton's, and the one of what
+// stands on a counter, which the game reads from the object's own data.
 #include <atomic>
 #include <cstdint>
 #include "base/game_module.hpp"

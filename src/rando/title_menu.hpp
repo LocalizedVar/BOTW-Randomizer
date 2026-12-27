@@ -1,28 +1,10 @@
 #pragma once
-// The settings menu in the game: opens when the player commits to New Game on
-// the title screen, holds the new game back until "Start Game", and is
-// reachable from nowhere else.
+// The settings menu in the game: opens when the player commits to New Game on the title screen, holds the new game back until "Start Game",
+// and is reachable from nowhere else. How the game is held back is said at OnTitleUpdate.
 //
-// HOLDING NEW GAME. uking::ui::ScreenTitle::onUpdate (1.5.0 0xa6a3f0, 1.9.0
-// 0xe5f070) ends a New Game choice by calling resetSaveSystemForNewGame(hard)
-// (0xa6b178 / 0xe5f8bc), then slot = 0 and done = 1. "done" lasts one frame:
-// onUpdate clears it on entry, and Title::stateFileSelect_run (0x92e8e8 /
-// 0xd602d8), its only reader, leaves the title screen when it sees it. So:
-//   - the reset hook, when called from onUpdate, keeps the argument and skips
-//     the reset; when onUpdate returns, done and slot are put back;
-//   - while the menu is open onUpdate does not run and the game gets no input;
-//   - Start Game: reset(kept argument), slot = 0, done = 1, as the game does;
-//   - Back: the game's own "New Game was cancelled" path (0xe5e7c0 on 1.9.0).
-//
-// THREADS. The draw callback runs the menu; the title hook only acts on its
-// result. They hand over through g_Phase, so neither touches the other's data.
-// If drawing isn't possible the menu never opens and the game starts with the
-// last used settings, rather than leaving the player at a frozen title.
-//
-// SOUNDS are the game's, by name, through the UI screens' sound user
-// (Screen+0xf0, xlink2 searchAndEmit), the way eui::Screen::
-// invokeSoundLink2Event_ does it. A name that doesn't resolve there is tried
-// through ksys::snd::UiSoundMgr::playSound under its system sound name.
+// THREADS. The draw callback runs the menu; the title hook only acts on its result. They hand over through g_Phase, so neither touches the other's
+// data. If drawing isn't possible the menu never opens and the game starts with the last used settings, rather than leaving the player at a
+// frozen title.
 #include <cstdint>
 #include "base/files.hpp"
 #include "base/game_module.hpp"
@@ -237,7 +219,8 @@ inline void OnDraw(base::screen::Size) {
 // ---- sounds (game thread) -------------------------------------------------
 
 
-// screen: a UI screen to play it through, or 0 for the system sounds only.
+// The game's sounds, by name, through the sound user of a UI screen. A name that doesn't resolve there is tried under its system sound name.
+// screen: the one to play it through, or 0 for the system sounds only.
 inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
     struct Names { const char* ui; const char* system; };
     static constexpr Names kNames[] = {
@@ -250,7 +233,7 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
     if (!i || i >= sizeof(kNames) / sizeof(kNames[0])) return;
     static bool s_Logged[sizeof(kNames) / sizeof(kNames[0])] = {};
     bool ui = false, sys = false;
-    // eui::Screen::invokeSoundLink2Event_ (0xde0888): user = *(*(screen+0xf0) + 8).
+    // eui::Screen::invokeSoundLink2Event_: user = *(*(screen+0xf0) + 8).
     const uintptr_t link = screen ? *reinterpret_cast<const uintptr_t*>(screen + game::in::screen::sound) : 0;
     const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + 8) : 0;
     if (Plausible(user)) ui = GameCalls::EmitSound(user, kNames[i].ui);
@@ -265,26 +248,26 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
 
 // The windows New Game is chosen in. After "Yes" the game leaves them open,
 // invisible under the loading screen, still taking the buttons:
-// ScreenSystemWindow00::onButtonDownEnd (0xe59948) returns without closing in
+// ScreenSystemWindow00::onButtonDownEnd returns without closing in
 // mode 7, and ScreenHardMode goes to a state that does nothing. "No" closes
 // them first and then hands control back to the title; Back has to do the same.
 struct NewGameWindow { uint32_t index, result, mayClose; const char* name; };
 struct NewGameWindows { NewGameWindow all[2]; };
 inline NewGameWindows AllNewGameWindows() { return {{
     {game::in::screenMgr::window, 0, 0, "New Game question"},     // its result was already taken by the title
-    // Its "No" stores result 7 (0xe14378), read by the title as cancelled. Its close (0xe136e8)
+    // Its "No" stores result 7, read by the title as cancelled. Its close
     // does nothing unless mayClose is set: by a finished button press, cleared on every page change.
     {game::in::screenMgr::masterMode, game::in::masterMode::result, game::in::masterMode::mayClose, "Master Mode window"},
 }}; }
 inline uintptr_t WindowScreen(uint32_t index) {
-    // As ScreenTitle::onUpdate finds them (0xe5f4a0): in ScreenMgr's list.
+    // As ScreenTitle::onUpdate finds them: in ScreenMgr's list.
     const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
     if (!Plausible(mgr) || *reinterpret_cast<const uint32_t*>(mgr + game::in::screenMgr::count) <= index) return 0;
     const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + game::in::screenMgr::screens);
     const uintptr_t screen = Plausible(list) ? reinterpret_cast<const uintptr_t*>(list)[index] : 0;
     return Plausible(screen) ? screen : 0;
 }
-// eui::Screen: 0 closed, 1 opening, 2 open, 3 closing (isOpened 0xf6e08c, isOpening 0xf6e0a4).
+// eui::Screen: 0 closed, 1 opening, 2 open, 3 closing.
 inline uint32_t WindowState(uintptr_t screen) { return *reinterpret_cast<const uint8_t*>(screen + game::in::screen::state); }
 
 inline void CloseNewGameWindows() {
@@ -396,6 +379,12 @@ inline void NewGameCancelled(uintptr_t s) {
     *reinterpret_cast<int32_t*>(s + game::in::title::stepToo) = -1;
 }
 
+// HOLDING NEW GAME. onUpdate ends a New Game choice by calling resetSaveSystemForNewGame(hard), then slot = 0 and done = 1. "done" lasts one frame:
+// onUpdate clears it on entry, and its only reader leaves the title screen when it sees it. So:
+//   - the reset hook, when called from onUpdate, keeps the argument and skips the reset; when onUpdate returns, done and slot are put back;
+//   - while the menu is open onUpdate does not run and the game gets no input;
+//   - Start Game: reset(kept argument), slot = 0, done = 1, as the game does;
+//   - Back: the game's own "New Game was cancelled" path.
 inline base::Hook<void(void* screen)> TitleUpdateHook;
 inline void OnTitleUpdate(void* screen) {
     const uintptr_t s = reinterpret_cast<uintptr_t>(screen);

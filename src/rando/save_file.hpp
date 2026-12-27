@@ -1,8 +1,8 @@
 #pragma once
 // Reads and writes botw_rando.sav (run_state.hpp) next to each save slot.
 //
-// ksys::gdt::SaveMgr::openSaveFile(this, device, path, mode, create) (1.5.0
-// 0xe05560, 1.9.0 0x1152edc) opens every file of a save, on the save thread;
+// ksys::gdt::SaveMgr::openSaveFile(this, device, path, mode, create)
+// opens every file of a save, on the save thread;
 // path is "<slot>/<file>". Mode 1 = write, 0 = read, and it reads game_data.sav
 // only to load a game (doLoad_). So when it opens <slot>/game_data.sav:
 //   - for writing: the current run is written beside it. The game commits the

@@ -8,9 +8,6 @@
 //     so on the thread that owns the map's icons;
 //   - the price is taken from OnTick, which stands still while the game is
 //     paused: the pause menu keeps pointers into the inventory it shows.
-//
-// 0.11.0 to 0.13.0 also had the page in the pause menu, right of System. It worked, but
-// was taken out again on request: a page of its own is simpler.
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"

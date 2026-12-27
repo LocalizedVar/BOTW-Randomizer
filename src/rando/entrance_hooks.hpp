@@ -1,31 +1,14 @@
 #pragma once
 // Shuffled entrances in the game (the map itself is in entrances.hpp).
 //
-// The game changes scenes through three event actions (offsets 1.5.0 / 1.9.0):
-//   ToCDungeon (0x29aa98 / 0x770ac0)       a shrine's lift going down. Names the
-//       nearest shrine, "CDungeon/Dungeon012", and "Entrance_1".
-//   FromCDungeonToMainField (0x17042c / 0x688d08)   a shrine's lift going up, or its
-//       monk: changeSceneForCDungeonToMainField (0x7be43c / 0xc4e394) works out where
-//       that shrine is, changes the scene and hands the names back.
-//   ChangeScene (0xd8774 / 0x616cf4)       everything else, map and position being
-//       parameters: entering a Divine Beast, fast travel, leaving from the map screen.
-// All three then call ChangeSceneBase::initWarpEventFlow (0xd8d70 / 0x6171f0), which
-// chooses the event that plays on arrival, and ToCDungeon and ChangeScene go on with
-// changeSceneImpl (0x7bbd98 / 0xc4d468) and the same two strings.
+// The game changes scenes through three event actions: ToCDungeon (a shrine's lift going down), FromCDungeonToMainField (going up, or its monk) and
+// ChangeScene (everything else, map and position being parameters: into a Divine Beast, fast travel, leaving from the map screen).
+// ChangeScene gets other parameters while it runs, ToCDungeon other strings inside initWarpEventFlow, and the way out of a shrine is
+// answered in full.
 //
-// So here: ChangeScene gets other parameters while it runs, ToCDungeon other strings
-// inside initWarpEventFlow, and the way out of a shrine is answered in full.
-//
-// Members of the actions (both builds): +0x20 int* StartType, +0x28 SafeString
-// EvflName, +0x38 SafeString EntryPointName, +0x48 int StartType as read;
-// ChangeScene: +0x58 SafeString map, +0x68 SafeString position. SafeString = {vtable, char*}.
-//
-// DIVINE BEASTS. A beast's icon on the map screen takes Link back inside it. Once
-// its own entrance has been used it stands for that entrance, wherever it leads;
-// before that (Link got in through another gate) it stands for the beast itself.
-// Hidden setting beast_gates remembers which entrances were used.
-// Clearing one plays its scenes outside at the beast's own place, as they are made
-// for it; after them Link is taken to the gate he came in by.
+// DIVINE BEASTS. A beast's icon on the map takes Link back inside it. Once its own entrance has been used it stands for that entrance, wherever it
+// leads; before that it stands for the beast itself. The hidden setting beast_gates remembers which were used. Clearing one plays its scenes
+// at the beast's own place, as they are made for it; after them Link is taken to the gate he came in by.
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
@@ -150,6 +133,7 @@ inline bool Redirect(const char* map, const char* pos, const char* event) {
     return true;
 }
 
+// The action's map, position and arrival event are ours while it runs.
 inline base::Hook<void(uintptr_t action, void* params)> ChangeSceneHook;
 inline void OnChangeScene(uintptr_t action, void* params) {
     if (!On() || !Redirect(Safe(Text(action, game::in::changeScene::map)), Safe(Text(action, game::in::changeScene::position)),
@@ -174,6 +158,8 @@ inline void OnChangeScene(uintptr_t action, void* params) {
     Text(action, game::in::changeScene::map) = map; Text(action, game::in::changeScene::position) = pos; type = typeWas;
 }
 
+// Every action asks this which event plays on arrival, and ToCDungeon ("CDungeon/Dungeon012", "Entrance_1") and ChangeScene then use the same two
+// strings to change the scene.
 inline base::Hook<void(uintptr_t action, PlainSafeString* map, PlainSafeString* pos)> WarpEventHook;
 inline void OnWarpEvent(uintptr_t action, PlainSafeString* map, PlainSafeString* pos) {
     if (g_WarpIn) {
@@ -205,6 +191,7 @@ inline void Put(uintptr_t out, const char* s) {
     if (to && cap > 0) to[i] = '\0';
 }
 
+// Works out where the shrine is, changes the scene and hands the names back.
 inline base::Hook<void(int startType, uintptr_t mapOut, uintptr_t posOut)> LeaveShrineHook;
 inline void OnLeaveShrine(int startType, uintptr_t mapOut, uintptr_t posOut) {
     const int inside = On() ? FromMapName(Events::impl::MapName()) : -1;

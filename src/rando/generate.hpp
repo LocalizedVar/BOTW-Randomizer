@@ -1,29 +1,9 @@
 #pragma once
-// Seed + settings -> the whole world: placement.hpp's chests and rewards, and Link's
-// abilities among them, so that all of them can be found.
+// Seed + settings -> the whole world: placement.hpp's chests and rewards, and Link's abilities among them, so that all of them can be found.
 //
-// An ability is somewhere, and getting there may take others: needs_table.hpp has that for
-// every shrine and every entrance, and kNeedsArmor and kWarm for chests out in the world.
-// They are placed one after the other, each only where what it takes to get there doesn't,
-// over any number of steps, take the ability itself. So there is always one that Link can
-// get next, whatever the entrances lead to.
-//
-// The Great Plateau is a world of its own, as Link can't leave it before its four shrines
-// are done and he has talked to the Old Man. So it holds
-//   Climbing     in one of the two chests he wakes up next to: the way out takes it.
-//   Talking      the Old Man won't hand over his reward without a word.
-//   Eating       two of the shrines are in the cold. It is never there, or behind them.
-//   Using Weapons or Archery, if he can use neither: there is a boulder to be hit in Owa
-//                Daim. With only Using Weapons missing, that: he may not find a bow.
-// Everything else can be anywhere, one in three in a shrine. Not in a place of the DLC.
-//
-// The runes count there as well (since logic 13): each is in its own shrine, and with
-// shuffled entrances the way into that one may take food. A chest under water takes
-// Magnesis, which takes whatever is asked of Link at the entrance that leads to it, and so on.
-// They never move, so they are only steps on the way: NeedsTable::kFirstRune.
-//
-// What was in the chest is dropped if there is plenty of it. Anything else takes the place of
-// something in another chest that nobody misses (CommonChest).
+// What it takes to get to a place is in needs_table.hpp, and kNeedsArmor and kWarm for chests out in the world. The abilities are placed one after
+// the other, each only where what it takes to get there doesn't, over any number of steps, take the ability itself. So there is always one
+// that Link can get next, whatever the entrances lead to. What the Great Plateau must hold is said at PlaceAbilities.
 //
 // No game access here; datagen/shuffle.py mirrors it, see placement.hpp.
 #include <cstdint>
@@ -57,6 +37,19 @@ inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability 
     return need;
 }
 
+// THE GREAT PLATEAU is a world of its own, as Link can't leave it before its four shrines are done and he has talked to the Old Man. So it holds
+//   Climbing     in one of the two chests he wakes up next to: the way out takes it.
+//   Talking      the Old Man won't hand over his reward without a word.
+//   Eating       two of the shrines are in the cold. It is never there, or behind them.
+//   PlateauHit   Using Weapons or Archery, if he can use neither: there is a boulder to be hit in Owa Daim. With only Using Weapons missing, that: he
+//                may not find a bow.
+// Everything else can be anywhere, one in three in a shrine. Not in a place of the DLC.
+//
+// The runes count, too (since logic 13): each is in its own shrine, and with shuffled entrances the way into that one may take food. A chest under
+// water takes Magnesis, which takes whatever is asked of Link at the entrance that leads to it, and so on. They never move, so they are only steps
+// on the way: NeedsTable::kFirstRune.
+//
+// What was in the chest is dropped if there is plenty of it. Anything else takes the place of something that nobody misses (CommonChest).
 inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
     SplitMix64 rng = Stream(seed, "abilities");
     const Entrances::Map doors = Entrances::Build(vals, seed);

@@ -2,13 +2,12 @@
 // The three lines of text in the opening ("Nintendo Presents" and the title).
 //
 // The layout is OPtext_00, with one text box per line. The game fills a layout's
-// text boxes from its message file: MessageMgr::getLayoutMessageSet(name) (1.5.0
-// 0xbe4854, 1.9.0 0xf692d4) finds the file, and TextSearcher::SearchText
-// (0xbe72b4 / 0xf6c25c) looks up the text of one box in the set at this + 8. The
+// text boxes from its message file: MessageMgr::getLayoutMessageSet(name) finds the
+// file, and TextSearcher::SearchText looks up the text of one box in the set at this + 8. The
 // second one's answer is replaced here, so no game file is changed and it is the
 // same in every language.
 //
-// TextInfo (both builds): +0 const char16_t* text, +8 int length, +0xc int length
+// TextInfo: +0 const char16_t* text, +8 int length, +0xc int length
 // of the buffer to make. A text box's name is at +0xb8.
 #include <cstdint>
 #include "base/game_module.hpp"

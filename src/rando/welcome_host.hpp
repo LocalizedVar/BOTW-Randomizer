@@ -1,5 +1,16 @@
 #pragma once
-// Says hello: the game side of welcome.hpp, which tells how.
+// Says hello: the game side of welcome.hpp.
+//
+// The conversation it borrows is Demo007_1, "Sit by the fire until...": its flow is loaded from the title screen on (TitleBG.pack), nobody has to be
+// there for it, and it asks a question. Only while ours runs:
+//   event 6 (its start) -> 28 -> 27 (the camera)    as it is
+//   event 27  goes on at 18 instead of 2
+//   event 18  the first text, goes on at 0 instead of 20
+//   event 0   the second text, with the choices in it -> 1
+//   event 1   every answer leads to 39, its end
+//
+// It is started as the game starts one (evt::Metadata with the names of flow and entry, given to the event manager), which says no while another
+// event is on its way. Link has woken up when Demo102_0 ("Open your eyes") is over: skip.hpp sees every event.
 #include <cstdint>
 #include "common.hpp"
 #include "welcome.hpp"

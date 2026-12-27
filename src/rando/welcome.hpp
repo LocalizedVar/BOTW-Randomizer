@@ -1,26 +1,9 @@
 #pragma once
-// A few words when someone starts a new game with a build for the first time, once Link has
-// woken up in the Shrine of Resurrection. The last box has two choices, both OK, so
-// Auto-Advance (skip.hpp) leaves it alone and Link has to answer.
+// A few words when someone starts a new game with a build for the first time, once Link has woken up in the Shrine of Resurrection. The last box has
+// two choices, both OK, so Auto-Advance (skip.hpp) leaves it alone and Link has to answer.
 //
-// It is one of the game's own conversations: Demo007_1, "Sit by the fire until...". Its flow
-// is loaded from the title screen on (TitleBG.pack), nobody has to be there for it, and it asks
-// a question. In memory, only while ours runs:
-//   event 6 (its start) -> 28 -> 27 (the camera)    as it is
-//   event 27  goes on at 18 instead of 2
-//   event 18  the first text, goes on at 0 instead of 20
-//   event 0   the second text, with the choices in it -> 1
-//   event 1   every answer leads to 39, its end
-// The texts are found by label, as all of ours are (own_item_hooks.hpp).
-//
-// Starting it: evt::Metadata with the names of flow and entry, given to the event manager
-// (as startGetItemEvent does, 0xbe1db0). It says no while another event is on its way.
-// While one runs, EventPlayer::handleEventSkip is called every frame (skip.hpp counts them).
-//
-// He has woken up when Demo102_0 ("Open your eyes") is over.
-// Which build was seen last is in kFile on the SD card.
-//
-// The texts and the file are here, welcome_host.hpp does the rest.
+// It borrows one of the game's own conversations and gives it back afterwards; welcome_host.hpp says which and how. The texts are found by label, as
+// all of ours are (own_item_hooks.hpp). Which build was seen last is in kFile on the SD card.
 #include <cstdint>
 #include "text_util.hpp"
 

@@ -1,63 +1,12 @@
 #pragma once
 // Link's abilities as items (setting locked_abilities): what he hasn't found, he can't do.
 //
-// Which ones he has is asked of the inventory, on the game's own frame (OnTick), so a
-// loaded save, a new run or an item just found are all noticed the same way. The hooks
-// only read g_Locked. Offsets 1.5.0 / 1.9.0:
+// Which ones he has is asked of the inventory, on the game's own frame (OnTick), so a loaded save, a new run or an item just found are all
+// noticed the same way. The hooks only read g_Locked. Each says how its ability is taken away; Talking is in talk.hpp.
 //
-//   Jump, sprint, crouch, parry, bow, throw
-//       isPlayerActionButtonTrig / Hold(controller, action) (0x8bd430 / 0xd16f74 and
-//       0x8bd3bc / 0xd16f0c). The player's code asks for actions, not buttons, by
-//       number, so an action can be taken away without the other uses of its button.
-//       Sprinting is 0x0c, held; 0x09 (Player::isDashInputActive) is the same button
-//       putting his weapon away. Crouching is 0x11; 0x0f, the other stick, is the scope.
-//   Whistle      PlayerNormal::x_6e (0x837d3c / 0xcb1208) sees to it once a frame. Down on the
-//                D-Pad does other things as well (it pulls with Magnesis), so the game itself
-//                is asked whether this is a whistle: its timer at +0x50 only runs if it is.
-//                Set far too high, it runs and never ends.
-//   Climb        Player::canStartClimb (0x86cb30 / 0xcd9244). Ladders are something else.
-//   Flurry Rush  Player::checkStartFlurryRush (0x865650 / 0xcd4774) starts one if +0x1278
-//                is set, as every attack of an enemy does, and he is dodging (his motion is
-//                "Step" or "StepLower"); it clears it either way.
-//   Fast Travel  gdt::isWarpProhibited (0x8fdb3c / 0xd394c0), which the map asks before
-//                it offers to travel. The debug menu's warp doesn't go through it.
-//   Talk         talk.hpp
-//   Ride         Player::updateDoCommandFromAttentionType (0x86b204 / 0xcd82d8) decides what
-//                A would do, +0x1cb0: 0x24 is to ride what he stands next to, 0x54 (1.0.0 0x52) nothing.
-//                Landing on a horse from the air needs no button: HorseRideInfo::rideActorByLink
-//                (0xe7c054 / 0x11b74b0) is what every way to mount ends in. Riders on the other
-//                side use it, too, so only the player's ride info, +0x26b0, is refused.
-//                Sidon takes Link along in a conversation: talk.hpp.
-//   Swim         Player::updateGroundContactState (0x87f9fc / 0xce5240) sets bit 3 of +0xcfc
-//                where the water is a bog. Deeper than he can stand, a bog pulls Link under:
-//                he loses a heart and is put back on firm ground. Without Swimming all
-//                water is like that.
-//   Bullet Time  Player::canStartBowSlowTime (0x86dbd0 / 0xcda080)
-//   Charge       action 3 is asked, held, only to see whether an attack goes on charging
-//                (and in the spin and the horseback attack). Not held, it is a plain attack.
-//   Weapon       action 3, pressed, is Y everywhere: draw a weapon, attack (PlayerBase::
-//                isYButtonTrig). Held, see Charge.
-//   Shield       Player::isShieldEquippedImpl (0x888294 / 0xcec33c), "is there a shield on
-//                his arm or back", says no: the game then locks on without guarding, and
-//                has no parry and no shield surfing. Not to the two that ask before they
-//                put on a shield he picks up. drawShield (0x88a048 / 0xced2c0) does nothing.
-//   Armor        ScreenPauseMenu::equipOrUnequipSelectedPouchItem (0xa3b994 / 0xe3f378) puts on
-//                what is picked in the inventory. Scenes dress Link, too (the clothes from
-//                Kara Kara Bazaar), and a run from 0.17.0 may have him dressed: he takes
-//                that off again (0x766990, only a function of its own in 1.9.0: what
-//                action::SwitchPlayerEquipment does for "UnequipArmorHead" and so on).
-//   Eat          ScreenPauseMenu::useInventoryItemAndApplyEffect (0xa3b2e8 / 0xe3ed1c) uses
-//                up what is eaten; after it Link eats in the menu (0x907c88 / 0xd4279c).
-//   Both         are greyed out in the item's window to begin with: ScreenSystemWindow00's
-//                setupButtonsForUnequippedItem (0xa62044 / 0xe57d90), ...ForUsableItem
-//                (0xa61f04 / 0xe57c68). A press comes to onButtonDownEnd (0xa64864 / 0xe59948).
-//   Cook         CookPotRoot::handleMessage (0x358920 / 0x81af24): message 0x180001b is A
-//                next to a lit pot with something in his hands.
-//
-// Climbing and jumping are one item, Climbing: the way out of the Shrine of Resurrection
-// needs both. Runs made before that (logic 7) have an item for jumping, too; it still works.
-// Riding, Swimming, Bullet Time and Charge came with logic 9, Shield and on with logic 10:
-// in older runs there is no such item, so nothing is locked (IsAbilityIn).
+// Climbing and jumping are one item, Climbing: the way out of the Shrine of Resurrection needs both. Runs made before that (logic 7) have an
+// item for jumping, too; it still works. Riding, Swimming, Bullet Time and Charge came with logic 9, Shield and on with logic 10: in older
+// runs there is no such item, so nothing is locked (IsAbilityIn).
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
@@ -143,6 +92,10 @@ inline bool Refuse(int action, bool trig) {
     return false;
 }
 
+// JUMP, SPRINT, CROUCH, PARRY, BOW, THROW, CHARGE, WEAPON. The player's code asks for actions by number, not for buttons, so an action can be taken
+// away without the other uses of its button. Sprinting is 0x0c, held; 0x09 is the same button putting his weapon away. Crouching is 0x11; 0x0f,
+// the other stick, is the scope. Action 3, pressed, is Y everywhere: draw a weapon, attack. Held, it is only asked to see whether an attack goes
+// on charging (and in the spin and the horseback attack).
 inline base::Hook<bool(uintptr_t controller, int action)> HoldHook;
 inline bool OnHold(uintptr_t controller, int action) {
     return HoldHook.original(controller, action) && !Sword::g_LetGo && !(g_Locked && Refuse(action, false));
@@ -158,7 +111,7 @@ inline bool Down(uintptr_t player, Key key, bool pressed) {
     return Plausible(controller) && (*reinterpret_cast<const uint32_t*>(controller + (pressed ? 0x10 : 0x11c)) & static_cast<uint32_t>(key));      // 1.6.0
 }
 // Does he touch a wall that can be climbed? The game looks at this bit once Player::
-// canStartClimb has said yes (Player::updateWallContactState, 1.9.0 0xce3394).
+// canStartClimb has said yes (Player::updateWallContactState).
 inline bool AtWall(uintptr_t player) {
     const uintptr_t body = *reinterpret_cast<const uintptr_t*>(player + game::in::player::body);
     const uintptr_t wall = Plausible(body) ? *reinterpret_cast<const uintptr_t*>(body + game::in::body::wall) : 0;
@@ -192,10 +145,14 @@ inline void NoFlurry(uintptr_t player) {
     asked = 0;
     if (const char* now = Motion(player); Eq(now, "Step") || Eq(now, "StepLower")) Tell(Ability::Flurry);
 }
+// FLURRY RUSH. The game clears flurryAsked either way.
 inline base::Hook<void(uintptr_t player)> FlurryHook;
 inline void OnFlurry(uintptr_t player) { NoFlurry(player); FlurryHook.original(player); }
+// FAST TRAVEL. The map asks this before it offers to travel. The debug menu's warp doesn't go through it.
 inline base::Hook<bool()> TravelHook;
 inline bool OnTravel() { return TravelHook.original() || Locked(Ability::Travel); }
+// RIDING. What A would do now: 0x24 is to ride what he stands next to. Landing on a horse from the air needs no button, but every way to mount ends
+// in OnMount. Riders on the other side use that, too, so only the player's ride info is refused.
 inline base::Hook<void(uintptr_t player)> CommandHook;
 inline void OnCommand(uintptr_t player) {
     CommandHook.original(player);
@@ -212,6 +169,8 @@ inline bool OnMount(uintptr_t info, void* mount) {
     }
     return MountHook.original(info, mount);
 }
+// WHISTLING. Down on the D-Pad does other things as well (it pulls with Magnesis), so the game itself is asked whether this is a whistle: its timer
+// only runs if it is. Set far too high, it runs and never ends.
 inline base::Hook<bool(uintptr_t ai)> WhistleHook;
 inline bool OnWhistle(uintptr_t ai) {
     if (!Locked(Ability::Whistle)) return WhistleHook.original(ai);
@@ -227,6 +186,8 @@ inline bool OnWhistle(uintptr_t ai) {
     }
     return did;
 }
+// SWIMMING. Bit 3 says that the water is a bog. Deeper than he can stand, a bog pulls Link under: he loses a heart and is put back on firm ground.
+// Without Swimming all water is like that.
 inline base::Hook<void(uintptr_t player)> GroundHook;
 inline void OnGround(uintptr_t player) {
     GroundHook.original(player);
@@ -287,12 +248,14 @@ inline void OnWindowPress(uintptr_t window, uintptr_t button) {
 
 inline bool IsArmor(uintptr_t item) {
     const int type = *reinterpret_cast<const int32_t*>(item + game::in::pouchItem::type);
-    return type >= 4 && type <= 6;
-}    // head, body, legs
+    return type >= 4 && type <= 6;             // head, body, legs
+}
 inline bool IsFood(uintptr_t item) {
     const int type = *reinterpret_cast<const int32_t*>(item + game::in::pouchItem::type);
-    return type == 7 || type == 8;
-}    // materials, meals and elixirs
+    return type == 7 || type == 8;             // materials, meals and elixirs
+}
+// ARMOR. This puts on what is picked in the inventory. Scenes dress Link, too (the clothes from Kara Kara Bazaar), and a run from 0.17.0 may have him
+// dressed: Undress takes that off again.
 inline base::Hook<void(uintptr_t screen, bool on)> EquipHook;
 inline void OnEquip(uintptr_t screen, bool on) {
     const uintptr_t item = *reinterpret_cast<const uintptr_t*>(screen + game::in::pauseMenu::selected);
@@ -300,7 +263,7 @@ inline void OnEquip(uintptr_t screen, bool on) {
     Refused(Ability::Armor);
     base::Log("Abilities: armor not put on");
 }
-// The game's takeArmorOff, or what it does (1.9.0 0x766a20) where it is a part of its caller.
+// The game's takeArmorOff, or what it does where it is a part of its caller.
 inline bool TakeOff(int type) {
     if (game::Has(game::takeArmorOff)) return base::Call<bool(int)>(game::takeArmorOff)(type);
     const uintptr_t pouch = base::Variable<uintptr_t>(game::var_PauseMenuDataMgr), owner = base::Variable<uintptr_t>(game::var_ArmorOwner);
@@ -331,6 +294,7 @@ inline bool Undress() {
     return off;
 }
 
+// SHIELD. With no shield on his arm or back the game locks on without guarding, and has no parry and no shield surfing.
 inline base::Hook<bool(uintptr_t player)> HasShieldHook;
 inline bool OnHasShield(uintptr_t player) {
     const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
@@ -352,6 +316,7 @@ inline void WatchShield(uintptr_t player) {
     Tell(Ability::Shield);
 }
 
+// EATING. One hook uses up what is eaten; after it Link eats in the menu, which is the other.
 inline bool g_NotEaten = false;                // both on the menu's thread, one after the other
 inline base::Hook<void(uintptr_t screen)> EatHook;
 inline void OnEat(uintptr_t screen) {
@@ -366,6 +331,7 @@ inline void OnEatMotion(uintptr_t mgr, const void* item) {
     if (g_NotEaten) { g_NotEaten = false; return; }
     EatMotionHook.original(mgr, item);
 }
+// COOKING. Message 0x180001b is A next to a lit pot with something in his hands.
 inline base::Hook<bool(uintptr_t pot, uintptr_t message)> CookHook;
 inline bool OnCook(uintptr_t pot, uintptr_t message) {
     if (!Locked(Ability::Cook)) return CookHook.original(pot, message);

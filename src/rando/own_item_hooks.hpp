@@ -1,25 +1,9 @@
 #pragma once
-// Makes the randomizer's own items (own_items.hpp) real. The game has none of them, so
-// they are made up at run time:
+// Makes the randomizer's own items (own_items.hpp) real. The game has none of them, so it is told something wherever it asks about one: data and
+// files are those of the Korok Seed, texts and icons are answered from here.
 //
-//   data   InfoData::getActorIter is the one way from an actor's name to its row
-//          of ActorInfo. Our names get the row of the Korok Seed, so to the
-//          inventory they are key items that stack and can't be sold or dropped.
-//   files  An object of that name, should the game want to make one, loads the
-//          Korok Seed's files (allocParam, requestLoadActorPack).
-//   text   MessageSet::findMessage is where every text is looked up by its label;
-//          "<item>_Name" and "_Desc" are answered from here, and what people say
-//          while Link can't talk (talk.hpp), and the notices (notice.hpp).
-//   scene  An ability or a soul is found the way the Paraglider is, with its own tune and
-//          light: the game does that for items with the tag kSpecialTag. It asks for it by
-//          name (query::CheckGetDemoType..., InfoData::hasTag) and, in the window that shows
-//          the item, in the item's row (ScreenMessageGet::onOpenStart, 0xa24364 / 0xe2a30c).
-//   icon   The two functions that make an icon's path get another item's name instead.
-//
-// The inventory and the save know them by their own names, so they never mix with
-// Korok Seeds. On always: such an item in the inventory must work in any save.
-//
-// A save that holds one needs the mod. Without it the name means nothing.
+// The inventory and the save know them by their own names, so they never mix with Korok Seeds. On always: such an item in the inventory must work
+// in any save. A save that holds one needs the mod; without it the name means nothing.
 #include <cstdint>
 #include "common.hpp"
 #include "placement.hpp"
@@ -50,9 +34,13 @@ using Chests::impl::PlainSafeString;
 
 inline int Ours(const PlainSafeString* s) { return s ? FindOwn(s->top) : -1; }
 
+// SCENE. An ability or a soul is found the way the Paraglider is, with its own tune and light: the game does that for items with this tag. It asks for
+// it by name and, in the window that shows the item, in the item's row.
 inline constexpr uint32_t kSpecialTag = 0x7025851a;
 inline bool Special(const char* name) { const int own = FindOwn(name); return own >= 0 && (IsAbility(own) || IsSoul(own)); }
 
+// DATA. The one way from an actor's name to its row of ActorInfo. Ours get the Korok Seed's, so to the inventory they are key items that stack and
+// can't be sold or dropped.
 inline base::Hook<bool(uintptr_t info, void* row, const char* name, bool log)> ActorRowHook;
 inline bool OnActorRow(uintptr_t info, void* row, const char* name, bool log) {
     // The window that shows what was found: there it has the Paraglider's row.
@@ -61,6 +49,7 @@ inline bool OnActorRow(uintptr_t info, void* row, const char* name, bool log) {
 }
 inline base::Hook<bool(uintptr_t info, const char* name, uint32_t tag)> TagHook;
 inline bool OnTag(uintptr_t info, const char* name, uint32_t tag) { return (tag == kSpecialTag && Special(name)) || TagHook.original(info, name, tag); }
+// FILES. An object of that name, should the game want to make one, loads the Korok Seed's.
 inline base::Hook<uintptr_t(uintptr_t mgr, const char* name, bool* created)> AllocParamHook;
 inline uintptr_t OnAllocParam(uintptr_t mgr, const char* name, bool* created) { return AllocParamHook.original(mgr, Data(name), created); }
 inline base::Hook<bool(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x)> ActorPackHook;
@@ -111,6 +100,8 @@ inline const char16_t* Say(const void* set, const char* label, bool found, int l
     if (!found && s_Logged < 200) { ++s_Logged; base::Log("Text: no '%s'", label ? label : "(null)"); }
     return text;
 }
+// TEXT. Every text is looked up here by its label. "<item>_Name" and "_Desc" are answered, what people say while Link can't talk (talk.hpp), and the
+// notices (notice.hpp).
 inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook, FindMessageTooHook;
 inline MessageString OnFindMessage(const void* set, const char* label) {
     const char16_t* text = FindText(label);
@@ -126,6 +117,7 @@ inline MessageString OnFindMessage(const void* set, const char* label) {
     return MessageString(text, n);
 }
 
+// ICON. Both get another item's name instead.
 // makeItemIconPath(name, out, number), makePouchItemIconPath(item, out). An
 // inventory item's name is a SafeString.
 inline base::Hook<void(const PlainSafeString* name, void* out, int n)> IconHook;

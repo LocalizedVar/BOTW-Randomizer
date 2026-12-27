@@ -3,10 +3,10 @@
 //
 // The game says it, the way a shrine's monk or Zelda speaks to Link from afar: the text
 // low on the screen, with the voice, while he can go on moving. That is ksys::ui::UI::
-// openDungeonTitleOrMessage(file, label, -, -, 0) (1.5.0 0x10a7774, 1.9.0 0x13e9ff4).
+// openDungeonTitleOrMessage(file, label, -, -, 0).
 // The text is looked up by file and label; talk.hpp answers for the file (SetHook) and
 // own_item_hooks.hpp for the label. The screen is number 0x26 of the game's list; its
-// +0x314 is 3 while no text is up (UI::isDungeonMessageClosed 0x10a5db0 / 0x13e8c88).
+// +0x314 is 3 while no text is up.
 //
 // Any thread may ask for one with Show(). Tick(), on the game's own frame, hands it over
 // as soon as nothing else is being said. If the game doesn't take it, it is drawn by us,
@@ -68,7 +68,7 @@ inline void Write(char16_t (&out)[kLongest], const char* title, const char* text
     out[k] = 0;
 }
 
-inline std::atomic<bool> g_Ready{false};                   // the game takes them (own hooks installed, 1.9.0)
+inline std::atomic<bool> g_Ready{false};                   // the game takes them (own hooks installed)
 inline std::atomic<uint32_t> g_Drawn{0};                   // the message we have to draw ourselves
 
 inline void Show(const char* title, const char* text, uint32_t frames) {

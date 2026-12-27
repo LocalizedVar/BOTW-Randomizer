@@ -1,24 +1,11 @@
 #pragma once
-// Randomize Stats (section Challenges): attack, shield guard, armor defence and
-// durability of every weapon, bow, shield and piece of armor.
+// Randomize Stats (section Challenges): attack, shield guard, armor defence and durability of every weapon, bow, shield and piece of armor.
 //
-//   Custom   up to stats_custom more or less than in the original game: 75 in 100
-//            are worse, 25 better
-//   Max      1 to 999: 90 in 100 are 1 to 20; the rest go from 21 up, and the higher
-//            the rarer
-//   Runs with logic 5 (0.13.0): every number equally likely.
+//   Custom   up to stats_custom more or less than in the original game: 75 in 100 are worse, 25 better
+//   Max      1 to 999: 90 in 100 are 1 to 20; the rest go from 21 up, and the higher the rarer
 //
-//
-// A stat the original doesn't have stays 0: a shield has no attack of its own.
-// Durability is the number of hits, as the game's files count it.
-//
-// All levels of a piece of armor move together: one draw decides whether it is one of
-// the good ones. Custom adds the same to each, Max sorts its rolls, so the Great Fairies never make armor worse. The Master Sword
-// keeps its extra power near Malice on top of what it rolled.
-//
-// Every number comes from the seed and the item's name alone, so nothing has to
-// be stored. If these rules ever change, the old ones must stay for runs with an
-// older `logic` (as in enemies.hpp).
+// A stat the original doesn't have stays 0. Every number comes from the seed and the item's name alone, so nothing has to be stored. If these rules
+// ever change, the old ones must stay for runs with an older `logic` (as in enemies.hpp); logic 5 had every number equally likely.
 //
 // No game access here: stats_hooks.hpp puts the numbers into the game.
 #include <cstdint>
@@ -93,6 +80,8 @@ inline int Roll(const Values& v, uint64_t seed, uint32_t logic, unsigned row, un
 // ---- every number of a run ------------------------------------------------
 
 struct Table { bool on; int16_t now[kRowCount][kStatCount]; };
+// All levels of a piece of armor move together: one draw decides whether it is one of the good ones. Custom adds the same to each, Max sorts its
+// rolls, so the Great Fairies never make armor worse. The Master Sword keeps its extra power near Malice on top of what it rolled.
 inline void Fill(Table& t, const Values& v, uint64_t seed, uint32_t logic) {
     t.on = On(v);
     for (unsigned r = 0; r < kRowCount; ++r)

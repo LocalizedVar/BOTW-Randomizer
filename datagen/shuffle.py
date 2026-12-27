@@ -5,8 +5,11 @@ Usage: python -I shuffle.py <chests.json> <seed text> [romfs dir for English nam
        python -I shuffle.py <chests.json> --check-log <spoiler_test.exe> <romfs dir>
 
 Settings are the preset file's: chests, reward_sources, old_man_completion, hint_currency, locked_abilities, win_conditions
-(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots; Standard values when left out. Prints where the Paraglider goes, the Old Man's item, the rewards and the new contents of Great Plateau chests.
+(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots; Standard values when left out.
+Prints where the Paraglider goes, the Old Man's item, the rewards and the new contents of Great Plateau chests.
 Must stay in step with Generate() in generate.hpp (--check proves it).
+Each function here names the one of the mod it does the same as; whoever changes one has to change the other. The order in which numbers are drawn
+is part of that. rows: the chests of gen_chest_table.py, (hash, item, flags, more); opt: the settings; a: the item in each chest.
 """
 import math
 import os
@@ -15,13 +18,15 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_chest_table import ABILITIES, BOOSTS, MASTER_SWORD, OWN, RANDO, SLOTS, SOULS, SPECIALS, build, dlc_items, fillers  # noqa: E402
+from gen_chest_table import (ABILITIES, ABILITY, BEAST, BOOSTS, BREAKABLE, DLC, FIRST, FIXED, MASTER, MASTER_SWORD, NEEDS_ARMOR,  # noqa: E402
+                             OWN, PARA, RANDO, SHRINE, SLOTS, SOULS, SPECIALS, TRIAL, WARM, build, dlc_items, fillers)
 from gen_quest_table import BALLAD, QUESTS  # noqa: E402
 
 M64 = (1 << 64) - 1
 
 
 class SplitMix64:
+    """The mod's random numbers (random.hpp SplitMix64)."""
     def __init__(self, seed):
         self.s = seed & M64
 
@@ -37,12 +42,14 @@ class SplitMix64:
 
 
 def mix64(z):
+    """random.hpp Mix64."""
     z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & M64
     z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & M64
     return z ^ (z >> 31)
 
 
 def fnv64(data):
+    """random.hpp Fnv64."""
     h = 14695981039346656037
     for b in data:
         h = ((h ^ b) * 1099511628211) & M64
@@ -50,16 +57,17 @@ def fnv64(data):
 
 
 def seed_from_text(t):
+    """What is typed as the seed: a number is itself."""
     if t.isdigit():
         return int(t) & M64
     return mix64(fnv64(t.lower().encode()))
 
 
 def stream(seed, name):
+    """Numbers of its own for each part of the world (Stream), so that a change in one leaves the others as they are."""
     return SplitMix64(mix64(seed ^ fnv64(name.encode())))
 
 
-FIXED, PARA, SHRINE, BEAST, BREAKABLE, ABILITY, FIRST, WARM, NEEDS_ARMOR, DLC, MASTER, TRIAL = (1 << i for i in range(12))
 FIRST_KOROK, FIRST_DLC, FIRST_QUEST, SEEDS = 158, 1058, 1062, 300
 ALL_QUESTS = QUESTS + BALLAD
 FIRST_BALLAD, SPOTS = FIRST_QUEST + len(QUESTS), FIRST_QUEST + len(ALL_QUESTS)
@@ -86,29 +94,33 @@ def spot_vanilla(items, s):
 
 
 def spot_kind(s):
+    """Which of reward_sources spot s belongs to (RewardGroup)."""
     return 'monks' if s < 120 or FIRST_DLC <= s < FIRST_QUEST else 'statues' if s < 150 else 'champions' if s < 154 else 'beast_hearts' if s < FIRST_KOROK else 'koroks' if s < FIRST_DLC else 'quests'
 
 
 def picked_spot(s, opt):
+    """Is it part of the shuffle with these settings? (SpotPicked)"""
     group = {'monks': FROM_SHRINES, 'statues': FROM_STATUES, 'koroks': FROM_KOROKS, 'quests': FROM_QUESTS}.get(spot_kind(s), FROM_BEASTS)
     return bool(opt['reward_sources'] & group) and (bool(opt['dlc']) or not is_dlc_spot(s))
 
 
 def is_dlc_spot(s):
+    """IsDlcSpot."""
     return FIRST_DLC <= s < FIRST_QUEST or s >= FIRST_BALLAD
 
 
 def slots_to_find(opt):
-    """Per kind, 40% more than there is use for."""
+    """Per kind, 40% more than there is use for (SlotsToFind)."""
     return [(most - (1 if opt['inventory_slots'] else usual)) * 7 // 5 for usual, most in SLOT_KINDS]
 
 
 def in_pool(flags, opt):
+    """Does a chest with these flags trade with the others? (InPool)"""
     return not flags & (MASTER | TRIAL) and (opt['dlc'] or not flags & DLC)
 
 
 def shuffle_group(rows, seed, opt, group, name, a):
-    """The chests of Master Mode, or of the Trial of the Sword, among themselves."""
+    """The chests of Master Mode, or of the Trial of the Sword, among themselves (ShuffleGroup)."""
     if not opt['dlc'] or not opt['chests']:
         return
     at = [i for i, r in enumerate(rows) if r[2] & group and not r[2] & FIXED]
@@ -123,6 +135,7 @@ def shuffle_group(rows, seed, opt, group, name, a):
 
 
 def shuffle(items, rows, seed, opt):
+    """The whole world of a seed (Generate). -> as distribute()."""
     a, para, old, rewards = distribute(items, rows, seed, opt)
     shuffle_group(rows, seed, opt, MASTER, 'chests/master', a)
     shuffle_group(rows, seed, opt, TRIAL, 'chests/trial', a)
@@ -136,10 +149,12 @@ def shuffle(items, rows, seed, opt):
 
 
 def takes_specials(flags):
+    """May what must be found lie in it? (ChestTakesSpecials)"""
     return not flags & (FIXED | BREAKABLE | BEAST | MASTER | TRIAL)
 
 
 def common_chest(items, rows, a, rng):
+    """A random chest with something nobody misses, or -1 (CommonChest)."""
     base = [i for i, r in enumerate(rows) if not r[2] & DLC]
     count = Counter(a[i] for i in base)
     plenty = {i for i, n in enumerate(items) if not must_stay(n) or n.startswith(('Weapon_', 'Armor_')) and count[i] > 1}
@@ -151,13 +166,14 @@ RARE = frozenset(n for n, w in fillers() if w == 1)
 
 
 def must_stay(name):
-    """Not one of the things there is plenty of."""
+    """Not one of the things there is plenty of (IsPlenty)."""
     if name.startswith('PutRupee_'):
         return name == 'PutRupee_Gold'
     return not name.startswith(('Obj_ArrowBundle', 'Obj_FireArrow', 'Obj_IceArrow', 'Obj_ElectricArrow', 'Obj_BombArrow')) and (not name.startswith('Item_') or name in RARE)
 
 
 def spread_hearts(items, rows, seed, opt, a, rewards, para):
+    """Hearts to places that are quick to get to (SpreadHearts)."""
     if not opt['reward_sources'] & FROM_STATUES or opt['master_sword']:
         return
     heart, nut, rng = items.index(SPECIALS[1]), items.index(SPECIALS[7]), stream(seed, 'hearts')
@@ -180,6 +196,7 @@ def spread_hearts(items, rows, seed, opt, a, rewards, para):
 
 
 def add_slots(items, rows, seed, opt, a):
+    """Slots for gear, if the Koroks don't have them (AddSlots)."""
     if opt['reward_sources'] & FROM_KOROKS or not opt['chests']:
         return
     rng = stream(seed, 'slots')
@@ -191,6 +208,7 @@ def add_slots(items, rows, seed, opt, a):
 
 
 def place_master_sword(items, rows, seed, opt, a, para):
+    """The Master Sword into a chest (PlaceMasterSword)."""
     if not opt['master_sword']:
         return
     rng = stream(seed, 'master_sword')
@@ -204,6 +222,7 @@ def place_master_sword(items, rows, seed, opt, a, para):
 
 
 def add_weapons(items, rows, seed, opt, a, old):
+    """One of each weapon that no chest had (AddWeapons)."""
     if not opt['chests']:
         return
     there, rng = {a[i] for i, r in enumerate(rows) if in_pool(r[2], opt)} | {old}, stream(seed, 'weapons')
@@ -215,6 +234,7 @@ def add_weapons(items, rows, seed, opt, a, old):
 
 
 def free_champion_abilities(items, rows, seed, opt, a, rewards):
+    """The Champions' abilities away from their Divine Beasts (FreeChampionAbilities)."""
     if not opt['reward_sources'] & FROM_BEASTS:
         return
     first, count = (0, 120) if opt['reward_sources'] & FROM_SHRINES else (150, 8)
@@ -238,6 +258,7 @@ def table(name, header):
 
 
 def plateau_needs():
+    """What needs_table.hpp says, as lists."""
     text = open(os.path.join(RANDO, 'needs_table.hpp'), encoding='utf-8').read()
     body = re.search(r'kPlateauChests\[\d+\] = \{(.*?)\n\};', text, re.S)[1]
     return {int(h): int(n, 16) for h, n in re.findall(r'\{(\d+)u, (0x[0-9a-f]+)\}', body)}
@@ -266,6 +287,7 @@ def entrances(seed, opt):
 
 
 def place_abilities(items, rows, seed, opt, a, para, door):
+    """Link's abilities into chests he can get to without them (PlaceAbilities)."""
     rng, own = stream(seed, 'abilities'), {items.index(n) for n in ABILITIES}
     names = [n[12:] for n in ABILITIES]
     bit = {n: 1 << i for i, n in enumerate(names)}
@@ -279,7 +301,7 @@ def place_abilities(items, rows, seed, opt, a, para, door):
         c = [i for i in range(len(rows)) if fits(i)]
         return c[rng.below(len(c))] if c else -1
 
-    def needs(i):
+    def needs(i):            # ChestNeeds
         fl, unit = rows[i][2], rows[i][3]['unit']
         if fl & SHRINE:
             n = int(unit[7:10])
@@ -294,7 +316,7 @@ def place_abilities(items, rows, seed, opt, a, para, door):
             need = need & 0x7FFFFFFF | (bit[hit] if hit else 0)
         return need
 
-    def everything(need):
+    def everything(need):    # with what that takes, and so on
         was = None
         while was != need:
             was = need
@@ -329,7 +351,7 @@ def place_abilities(items, rows, seed, opt, a, para, door):
 
 
 def distribute(items, rows, seed, opt):
-    """-> (item index per chest, Paraglider chest or -1, Old Man item or -1, item per spot or -1)."""
+    """-> (item index per chest, Paraglider chest or -1, Old Man item or -1, item per spot or -1) (Distribute)."""
     chests = len(rows)
     special = {items.index(n) for n in SPECIALS + BOOSTS + OWN}
     placed = {i: r[1] for i, r in enumerate(rows)}      # chests, then spots
@@ -349,7 +371,7 @@ def distribute(items, rows, seed, opt):
     fill, fill_rng = [(items.index(n), w) for n, w in fillers()], stream(seed, 'fillers')
     fill_total = sum(w for _, w in fill)
 
-    def filler():
+    def filler():                                       # Handout::Common
         r = fill_rng.below(fill_total)
         for i, w in fill:
             if r < w:

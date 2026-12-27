@@ -3,11 +3,9 @@
 // current run says it holds (run_state.hpp; worked out in placement.hpp).
 // Does nothing while no run is active.
 //
-// Where the swap happens: ksys::act::ai::RootAi::getMapUnitParam<SafeString>
-// (1.5.0 0xd66508). TreasureBox::loadParams_ and DropData::initFromActor read
-// a chest's "DropActor" through it. After the game's own lookup succeeds, if
-// the key is "DropActor", the actor's map HashId (Actor+0x640, confirmed on
-// 1.9.0 by the chest probe: 15/15 chests matched) is in the table and the
+// Where the swap happens: RootAi::getMapUnitParam<SafeString>.
+// TreasureBox::loadParams_ and DropData::initFromActor read a chest's "DropActor" through it. After the game's own lookup succeeds, if
+// the key is "DropActor", the actor's map HashId is in the table and the
 // value read equals the table's vanilla item, the value is replaced the way
 // the function itself fills it: value->operator=(tmp), the virtual at
 // vtable+0x10, with tmp a plain sead::SafeString naming the new item.
@@ -106,7 +104,6 @@ inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key)
 
 inline void Init() {
 #if SWITCH_BUILD
-    // 1.5.0 reference offset; module_port.hpp maps it per build.
     impl::RootAiGetMapUnitStringHook.Set(game::RootAi_getMapUnitParam_string, impl::OnRootAiGetMapUnitString);
 #endif
 }

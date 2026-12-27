@@ -3,7 +3,7 @@
 // Only on the game's own frame (OnTick), or where the game itself asks for his gear.
 //
 // Giving is what the monks, the Koroks and the Old Man do: their events end in an action
-// that reads "TargetActorName" (1.9.0 0x650f0c) and calls giveItem (0xbe1630) with it. It
+// that reads "TargetActorName" and calls giveItem with it. It
 // adds hearts, stamina and rupees where they belong, and everything else to the inventory.
 #include <cstdint>
 #include "base/game_module.hpp"

@@ -3,15 +3,15 @@
 // its name. Everything after that (Link holding it up, the text box, the
 // inventory, "first time" flags) goes by the name.
 //
-//   Chests   uking::act::triggerGetAnotherItemDemo(chest, item name, ...) (1.5.0
-//            0x73b7b4, 1.9.0 0xbe1e30): a chest whose item is a spirit orb, a
+//   Chests   uking::act::triggerGetAnotherItemDemo(chest, item name, ...):
+//            a chest whose item is a spirit orb, a
 //            vessel, an ability or an item of our own holds a stand-in (chests.hpp).
-//   Beasts   uking::act::triggerGetItemDemo(item, ...) (0x73b870 / 0xbe1ee0):
+//   Beasts   uking::act::triggerGetItemDemo(item, ...):
 //            the heart container a Divine Beast's boss leaves. It stays a heart
 //            container until touched, so its map links still set the "taken"
 //            flags the story looks at.
 //
-// 1.9.0 only: the second calls the game's private "start the event" (0xbe1db0),
+// The second calls the game's private "start the event" (startGetItemEvent),
 // because the public function would hand over most items without one.
 #include <cstdint>
 #include "base/game_module.hpp"

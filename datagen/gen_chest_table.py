@@ -33,7 +33,7 @@ The rewards that are not in chests (spirit orbs, heart and stamina vessels, the
 champions' abilities, Korok seeds) are in the item list too, at kSpecials, and
 so are the ores, foods and monster parts that fill up the pool (kFillers: the
 enemy drops of enemy_table.hpp).
-The shuffle itself runs in game from the seed (rando/chests.hpp); shuffle.py
+The shuffle itself runs in game from the seed (rando/placement.hpp); shuffle.py
 mirrors it offline to print a spoiler.
 """
 import json
@@ -76,8 +76,8 @@ NEW_WEAPONS = [f'Weapon_{c}_{n}' for c, ns in (
 # The hut the Old Man lives in: that chest comes and goes with his quests.
 NOT_FOR_PARAGLIDER = {4141537481}
 FIRST_CHESTS = {1122331722, 1335244483}      # Shrine of Resurrection: the old shirt and trousers
-WARM = {0x386f5e5b, 0x38acfcef, 0x4e44ed23, 0x68be4d6a, 0xa2a08719, 0xa6c8694c, 0xb6978c9b}
-NEEDS_ARMOR = {0x1fcc3f39, 0x243bfece, 0x4eb5c2a4, 0x6b98d275, 0x77cca592, 0x7b576534, 0x812738ce, 0x90c8e74b, 0xa1fbea85, 0xa657edfb,
+WARM_CHESTS = {0x386f5e5b, 0x38acfcef, 0x4e44ed23, 0x68be4d6a, 0xa2a08719, 0xa6c8694c, 0xb6978c9b}
+ARMOR_CHESTS = {0x1fcc3f39, 0x243bfece, 0x4eb5c2a4, 0x6b98d275, 0x77cca592, 0x7b576534, 0x812738ce, 0x90c8e74b, 0xa1fbea85, 0xa657edfb,
                0xeb7fd2de, 0xf30dddd7, 0xff88e274,
                0x896a8925}      # Gerudo Town
 PARAGLIDER_CHEST_KINDS = {'TBox_Field_Iron', 'TBox_Field_Stone', 'TBox_Dungeon_Iron', 'TBox_Dungeon_Stone'}
@@ -90,6 +90,9 @@ def fillers():
     """[(item, weight)]: EnemyTable::kDrops, in its order."""
     text = open(os.path.join(RANDO, 'enemy_table.hpp'), encoding='utf-8').read()
     return [(n, int(w)) for n, w in re.findall(r'\{"(\w+)", (\d+)\}', text[text.index('kDrops[kDropCount]'):])]
+
+# enum Flags of chest_table.hpp, in its order.
+FIXED, PARA, SHRINE, BEAST, BREAKABLE, ABILITY, FIRST, WARM, NEEDS_ARMOR, DLC, MASTER, TRIAL, LATER = (1 << i for i in range(13))
 
 
 def load(path):
@@ -122,20 +125,21 @@ def build(path):
     items = sorted({c['drop_actor'] for c in chests} | {PARAGLIDER} | set(SPECIALS) | {n for n, _ in fillers()})
     items = sorted(set(items) | set(BOOSTS) | set(NEW_WEAPONS) | {MASTER_SWORD} | {q[1] for q in QUESTS}) + OWN
     index = {n: i for i, n in enumerate(items)}
-    group = {None: 0, 'field': 512, 'master': 512 | 1024, 'trial': 512 | 2048}
+    group = {None: 0, 'field': DLC, 'master': DLC | MASTER, 'trial': DLC | TRIAL}
     out = []
     for c in chests:
         glide = c['paraglider_eligible'] and c['actor'] in PARAGLIDER_CHEST_KINDS and c['hash_id'] not in NOT_FOR_PARAGLIDER
-        flags = (1 if c['drop_actor'] in FIXED_ITEMS else 0) | (2 if glide else 0)
-        flags |= (4 if c['unit'].startswith('Dungeon') else 0) | (8 if c['unit'].startswith(('Remains', 'Set_Dungeon_Remains', 'FinalTrial')) else 0)
-        flags |= 16 if c['actor'] not in SOLID_KINDS else 0
-        flags |= group[c.get('group')]
-        if not flags & 512 and c['actor'] in PARAGLIDER_CHEST_KINDS and not flags & (1 | 8) and not c['linked_by']:
-            flags |= 32
-        flags |= 64 if c['hash_id'] in FIRST_CHESTS else 0
-        flags |= (128 if c['hash_id'] in WARM else 0) | (256 if c['hash_id'] in NEEDS_ARMOR else 0)
-        assert not flags & 384 or flags & 36 == 32
-        flags |= 4096 if c['hash_id'] in LATER_CHESTS else 0
+        flags = group[c.get('group')]
+        for flag, yes in ((FIXED, c['drop_actor'] in FIXED_ITEMS), (PARA, glide), (SHRINE, c['unit'].startswith('Dungeon')),
+                          (BEAST, c['unit'].startswith(('Remains', 'Set_Dungeon_Remains', 'FinalTrial'))), (BREAKABLE, c['actor'] not in SOLID_KINDS),
+                          (FIRST, c['hash_id'] in FIRST_CHESTS), (WARM, c['hash_id'] in WARM_CHESTS), (NEEDS_ARMOR, c['hash_id'] in ARMOR_CHESTS),
+                          (LATER, c['hash_id'] in LATER_CHESTS)):
+            if yes:
+                flags |= flag
+        if not flags & (DLC | FIXED | BEAST) and c['actor'] in PARAGLIDER_CHEST_KINDS and not c['linked_by']:
+            flags |= ABILITY
+        # What it takes to get there is only asked of places for abilities out in the world.
+        assert not flags & (WARM | NEEDS_ARMOR) or flags & (ABILITY | SHRINE) == ABILITY
         out.append((c['hash_id'], index[c['drop_actor']], flags, c))
     return items, out
 
@@ -148,7 +152,7 @@ def lying_weapons():
 
 def dlc_items(items, rows):
     """Indices of the items that only the DLC has. Not its weapons: those are in everyone's game."""
-    base = {r[1] for r in rows if not r[2] & 512} | {items.index(n) for n in [PARAGLIDER] + SPECIALS + [f for f, _ in fillers()]}
+    base = {r[1] for r in rows if not r[2] & DLC} | {items.index(n) for n in [PARAGLIDER] + SPECIALS + [f for f, _ in fillers()]}
     return sorted({i for i in {r[1] for r in rows} - base if not items[i].startswith('Weapon_')} | {items.index(n) for n in BOOSTS})
 
 
@@ -186,7 +190,7 @@ def main():
     only = dlc_items(items, rows)
     L += ['};', '', '// Items that only the DLC has.', f'inline constexpr uint16_t kDlcItems[{len(only)}] = {{{", ".join(map(str, only))}}};']
     later = sorted(items.index(n) for n in LATER_ITEMS)
-    assert not [c for _, i, f, c in rows if i in later and not f & (512 | 4096) and items[i] != 'Weapon_Sword_502']
+    assert not [c for _, i, f, c in rows if i in later and not f & (DLC | LATER) and items[i] != 'Weapon_Sword_502']
     L += ['// Items that version 1.0.0 of the game doesn\'t know, those of the DLC among them.', f'inline constexpr uint16_t kLaterItems[{len(later)}] = {{{", ".join(map(str, later))}}};']
     L += ['', 'inline constexpr uint8_t kNoShrine = 255;',
           'struct Entry { uint32_t hash; uint16_t item, flags; uint8_t shrine; };',
@@ -200,8 +204,8 @@ def main():
     print(f'{len(rows)} chests, {len(items)} item names, '
           f'{sum(1 for r in rows if r[2] & 1)} fixed, {sum(1 for r in rows if r[2] & 2)} Paraglider-eligible, '
           f'{sum(1 for r in rows if r[2] & 4)} shrine, {sum(1 for r in rows if r[2] & 8)} Divine Beast, {sum(1 for r in rows if r[2] & 16)} breakable, '
-          f'{sum(1 for r in rows if r[2] & 512)} of the DLC with {len(only)} new items, '
-          f'{sum(1 for r in rows if r[2] & 32)} for abilities ({sum(1 for r in rows if r[2] & 36 == 36)} in shrines), {sum(1 for r in rows if r[2] & 34 == 34)} of them on the Great Plateau -> {dst}')
+          f'{sum(1 for r in rows if r[2] & DLC)} of the DLC with {len(only)} new items, '
+          f'{sum(1 for r in rows if r[2] & ABILITY)} for abilities ({sum(1 for r in rows if r[2] & (ABILITY | SHRINE) == ABILITY | SHRINE)} in shrines), {sum(1 for r in rows if r[2] & 34 == 34)} of them on the Great Plateau -> {dst}')
 
 
 if __name__ == '__main__':

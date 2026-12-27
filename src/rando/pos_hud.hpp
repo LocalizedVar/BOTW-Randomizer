@@ -1,28 +1,9 @@
 #pragma once
-// Player position readout (setting position_hud), top-left of the screen.
+// Player position readout (setting position_hud), top-left of the screen. Its hook is also where everything else gets its turn on the game's own
+// frame (g_OnTick). And for the debug menu: reading map markers and moving Link.
 //
-// Position: the translation column of ksys::act::Actor::mMtx (0x398 on 1.5.0,
-// so +0x3a4 / +0x3b4 / +0x3c4). On 1.9.0 the aligned-use vote keeps all three
-// (64% / 79% / 66%, tools/fieldmap.py), as Actor+0x640 was kept.
-// The player pointer comes from the per-frame Player::updateMtxFromPhysics hook
-// (1.5.0 0x873374, 1.9.0 0xcdd7bc): it is read on the game thread inside that
-// hook and copied out; the draw callback only reads the copy. If the hook has
-// not run for a while (loading, title screen) the readout hides itself.
-//
-// Also here, for the debug menu: reading map markers and moving Link.
-// Markers (pins and stamps) are the GameData flag
-// MapApp_MapIconPos (vector3f array, hash 0xea9def3f; an empty slot holds
-// x = -100000), read straight from ksys::gdt::TriggerParam: Vec3f array flags
-// at +0x108 (count) / +0x110 (Buffer* list, Buffer = {u32 n; Flag** at +8}),
-// the same on 1.5.0 and 1.9.0 (getVec3fFlag(int,int) 0xdf266c / 0x1144ae8 is
-// byte-identical). Flag vtable: +0x10 getHash, +0x98 getValueRef (both builds'
-// save code use these slots). The TriggerParam is *(*(gdt::Manager + 0xbe0));
-// Manager::sInstance is reached through the GOT slot 0x2578fe0 on 1.5.0, and
-// is the variable at 0x1e3b188 on 1.9.0 (getF32ByKey 0x8ff2d4 / 0xd3a170).
-// The move is the player's own setMtx (uking::act::Player::setMtx, 1.5.0
-// 0x867838, 1.9.0 0xcd6014: vtable slot 85 in both, all 7 callees matched)
-// with (mtx, true, true), the arguments Player::respawnAtRestartPos uses; it is
-// called through the vtable and only if that slot is the ported address.
+// The hook copies the position out on the game thread; the draw callback only reads the copy. If the hook has not run for a while (loading, title
+// screen) the readout hides itself.
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
@@ -50,13 +31,15 @@ inline bool g_Valid = false;
 
 inline bool Sane(float v) { return v == v && v > -20000.0f && v < 20000.0f; }
 
-// ---- debug warp -----------------------------------------------------------
+// ---- for the debug menu -----------------------------------------------------------
 
 constexpr uint32_t kMapIconPosHash = 0xea9def3fu;
 inline char g_Status[64] = {};
 inline volatile uint32_t g_StatusFrames = 0;
 
 
+// Markers (pins and stamps) are the flag MapApp_MapIconPos, a list of places; an empty slot holds x = -100000. It is read straight from the
+// game's flags: a list of buffers { u32 count; Flag** at +8 }, and each flag has functions for its hash and its value.
 inline uintptr_t TriggerParam() {
     const uintptr_t mgr = base::Variable<uintptr_t>(game::var_GdtManager);
     if (!Plausible(mgr)) return 0;

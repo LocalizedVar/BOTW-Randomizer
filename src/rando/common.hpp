@@ -55,13 +55,15 @@ private:
 };
 
 // Where `hash` is in a table that is in the order of its hashes, -1: not there.
+template <class Row> inline uint32_t HashOf(const Row& row) { return row.hash; }
+inline uint32_t HashOf(uint32_t hash) { return hash; }        // a list of nothing but numbers
 template <class Row> inline int FindHash(const Row* rows, unsigned count, uint32_t hash) {
     unsigned lo = 0, hi = count;
     while (lo < hi) {
         const unsigned mid = (lo + hi) / 2;
-        if (rows[mid].hash < hash) lo = mid + 1; else hi = mid;
+        if (HashOf(rows[mid]) < hash) lo = mid + 1; else hi = mid;
     }
-    return lo < count && rows[lo].hash == hash ? static_cast<int>(lo) : -1;
+    return lo < count && HashOf(rows[lo]) == hash ? static_cast<int>(lo) : -1;
 }
 
 }  // namespace Rando

@@ -68,10 +68,9 @@ void OnReady() {
     base::Log("test: texture %d", base::screen::SetTexture(base::screen::Scratch()));
 }
 
-// "sd:/autopilot.txt": the buttons as a hexadecimal mask, then the left stick, -100 to 100.
 #if SELF_TEST == 2
 // "sd:/time.txt": the hour it stays, for what only comes at night.
-// world::TimeMgr::calc_ (1.5.0 0x10e7264) and setTimeWithoutDayChecks (0x10e7fe4); a day is 360.
+// The game's clock counts to 360 in a day.
 base::Hook<void(void* timeMgr)> g_Clock;
 int g_Hour = -1;
 void OnClock(void* timeMgr) {
@@ -126,6 +125,7 @@ void ReadSnap() {
 }
 #endif
 
+// "sd:/autopilot.txt": the buttons as a hexadecimal mask, then the left stick, -100 to 100.
 void ReadAutopilot() {
     char text[64] = {};
     size_t n = 0;

@@ -97,7 +97,7 @@ inline const char* MapName() { return MapText(game::StageInfo_getCurrentMapName,
 
 // ---- Link himself (PlayerInfo) --------------------------------------------
 
-inline int* LifeOf(uintptr_t info) {               // 1.9.0 0xcc7150: his actor's own number
+inline int* LifeOf(uintptr_t info) {               // his actor's own number
     const uintptr_t link = *reinterpret_cast<const uintptr_t*>(info + 0x60);
     if (!Plausible(link)) return nullptr;
     const uintptr_t table = *reinterpret_cast<const uintptr_t*>(link);
@@ -114,7 +114,7 @@ inline void SetLife(uintptr_t info, int quarters) {
 }
 inline void SetMaxLife(uintptr_t info, int quarters) {
     if (Has(game::PlayerInfo_setMaxHeartValue)) { base::Call<void(uintptr_t, int)>(game::PlayerInfo_setMaxHeartValue)(info, quarters); return; }
-    SetS32("MaxHartValue", quarters);              // 1.9.0 0xcc70e4
+    SetS32("MaxHartValue", quarters);  
     *reinterpret_cast<float*>(info + game::in::playerInfo::maxLife) = static_cast<float>(quarters);
 }
 

@@ -1,31 +1,12 @@
 #pragma once
-// Event reward randomizer. Rewrites what an event
-// flow hands out, in memory, as each flow is loaded.
+// Event reward randomizer: rewrites what an event flow hands out, in memory, as each flow is loaded (OnResCast).
 //
-// Every scripted item hand-out we randomize is a subflow call
-// GetDemo<GetItemByName> whose parameter CheckTargetActorName names the item
-// (datagen/out/getdemo_calls_190.json: 247 such calls in 113 flows). The game
-// loads each .bfevfl through evfl::ResEventFlowFile::ResCast (1.5.0 0xc8a318,
-// 1.9.0 0xa57a0, same 64 bytes), which relocates the file in place: after it,
-// every pointer in the file is an absolute address. The hook then walks the
-// file (same layout datagen/evfl.py reads), finds the subflow event by
-// flowchart name and event index, checks the parameter still names the
-// vanilla item, and points that string at one of ours. Strings in the file are
-// {u16 length; chars; NUL}, so ours are built the same way.
-// Unrelocate (1.5.0 0xc8a358, 1.9.0 0xa57e0, same 68 bytes) turns pointers
-// back into offsets from the file when it is unloaded; an offset to our string
-// would point at garbage once the file is relocated somewhere else (seen in
-// game). So every patched slot is put back to its original pointer first.
-// Slots are remembered even while they hold the vanilla item: a flow can stay
-// loaded from one run to the next, and Refresh() then repoints it.
+// Every scripted item we randomize is handed out by a subflow call GetDemo<GetItemByName>, whose parameter CheckTargetActorName names it.
+// PatchFile finds that event by flowchart and number, checks that it still names the usual item, and points the text at one of ours. Nothing that
+// doesn't match exactly is touched. Layout of the file: datagen/evfl.py reads the same.
 //
-// GetItemByName adds the named actor straight to the inventory, so the reward
-// must be an inventory item: Weapon_*, Armor_*, Item_*. Chest-only pickups
-// (Obj_*Arrow* bundles, PutRupee_*, Obj_*) give a blank item that crashes the
-// inventory screen (seen in game), so those are replaced.
-//
-// Nothing that doesn't match exactly (magic, name, event type, key, vanilla
-// value) is touched.
+// GetItemByName adds the actor straight to the inventory, so it must be an inventory item: Weapon_*, Armor_*, Item_*. Things that only come out
+// of a chest (Obj_*Arrow*, PutRupee_*, Obj_*) give a blank item that crashes the inventory screen, so those are replaced.
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
@@ -235,6 +216,7 @@ inline void PatchFile(uintptr_t file) {
     }
 }
 
+// Makes a loaded flow ready: afterwards every pointer in the file is an absolute address.
 inline base::Hook<void*(void* file)> ResCastHook;
 inline void* OnResCast(void* file) {
     void* r = ResCastHook.original(file);
@@ -247,6 +229,9 @@ inline void* OnResCast(void* file) {
     return r;
 }
 
+// Turns pointers back into offsets from the file when it is unloaded. An offset to our string would point at garbage once the file is made ready
+// somewhere else, so every patched place gets its own pointer back first. Places are remembered even while they hold the usual item: a flow can stay
+// loaded from one run to the next, and Refresh() then points it anew.
 inline base::Hook<void(void* file)> UnrelocateHook;
 inline void OnUnrelocate(void* file) {
     { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); for (const OnFlow f : g_OnUnload) f(reinterpret_cast<uintptr_t>(file)); }
@@ -258,8 +243,7 @@ inline void PointAll() {
     for (unsigned i = 0; i < g_AppliedCount; ++i) Point(g_Applied[i]);
 }
 
-// uking::ai::HiddenKorokRoot::callHiddenKorokFoundDemo (1.5.0 0x430214, 1.9.0
-// 0x8f682c): the Korok whose AI this is starts its event.
+// The Korok whose AI this is starts its event.
 inline base::Hook<void(uintptr_t ai)> KorokHook;
 inline void OnKorok(uintptr_t ai) {
     if (CurrentRun().active) {

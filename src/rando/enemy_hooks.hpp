@@ -1,43 +1,9 @@
 #pragma once
-// Enemy and loose item randomizer in the game: asks enemies.hpp and
-// loose_items.hpp at the places where the game decides what an enemy is, holds
-// and drops, and what lies on the ground. Included by chests.hpp, whose
-// hook on the map parameters it shares. Does nothing while no run is active.
+// Enemy and loose item randomizer in the game: asks enemies.hpp and loose_items.hpp at the places where the game decides what an enemy is, holds
+// and drops, and what lies on the ground. Included by chests.hpp, whose hook on the map parameters it shares. Does nothing while no run is active.
 //
-// WHICH ENEMY. ksys::map::PreActorMgr::spawnActor asks ksys::eco::LevelSensor::
-// scaleActor (1.5.0 0xe42ce4, 1.9.0 0x1186770) for every map object: "should
-// this one be another, stronger actor?". The answer is an actor name, and the
-// game does everything else: loads it, places it and gives it the object's own
-// links, flags and respawn rules. So the swap is made there. The new base name
-// goes through the original function, so enemies still get stronger over time.
-//
-// The enemies that turn up around Link have no map object: uking::AutoPlacementMgr::
-// doSpawn (0x65714c / 0xb1711c) asks a request (1.9.0 0xb0fd20, nobody else does)
-// for the actor's name, arms and place, and everything after that follows the name.
-//
-// LOOSE ITEMS go through the same function under the name the map gives them, so
-// they are swapped there too. A new weapon also goes through the original: the
-// game makes some of them stronger over time.
-//
-// The map can also pin a thing where it is: IsFixedPlace for weapons, InitMotionStatus
-// 0 for everything else (also when the object has none, like a weapon's). Both are
-// read through getMapUnitParam<bool> / <int> (0xd66694 / 0x10c9c9c, 0xd665a4 /
-// 0x10c9bb8; <float>, which a Guardian asks how far it chases: 0xd665f4 / 0x10c9c04). What no longer fits there is let go, and the physics drop it.
-// Weapons that replace a plant: see Loose::WildWeapon. The lift is made as the
-// weapon's AI starts (WeaponRootAI::enter_, 0xe1ef0c / 0x116a2f4), which is
-// after it got its place and before it moves.
-//
-// WHAT IT HOLDS. Enemies read EquipItem1-5 and ArrowName from their map object
-// through RootAi::getMapUnitParam (chests.hpp). They drop what they hold, so
-// that needs nothing more.
-//
-// WHAT IT DROPS. uking::act::DropData::init (0x6db324 / 0xb91134) rolls an
-// enemy's drops when it appears. Layout, same in both builds:
-//   +0x0c u16 flags, 0x100 = something drops    +0x0e u16 which tables exist
-//   +0x10 table 0, 16 entries of 0x18: { u16 count, u8 approach type, u8 speed
-//         type, SafeString name at +8 }; six more tables for special deaths,
-//         used only when their bit in +0x0e is set
-// Our items replace table 0 and the other tables are switched off.
+// Only names and numbers are swapped, where the game asks for them. The rest it does itself: loading, placing, the object's links and flags,
+// when it comes back.
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
@@ -128,6 +94,9 @@ template <class Original> inline bool Scaled(Original original, const PlainSafeS
     return true;
 }
 
+// WHICH ENEMY. The game asks for every map object: "should this one be another, stronger actor?". The answer is an actor's name. The new name goes
+// through the original function, so enemies still get stronger over time. Loose items go through here under the name the map gives them; a new
+// weapon also goes through the original, as the game makes some of them stronger over time.
 inline base::Hook<bool(void* sensor, const PlainSafeString* name, uintptr_t obj, const char** out, void* params, const float* pos)> ScaleActorHook;
 inline bool OnScaleActor(void* sensor, const PlainSafeString* name, uintptr_t obj, const char** out, void* params, const float* pos) {
     return Scaled([=](const PlainSafeString* n) { return ScaleActorHook.original(sensor, n, obj, out, params, pos); }, name, obj, out);
@@ -150,6 +119,8 @@ inline void Ambient(PlainSafeString& name, int count) {
     name.top = now;
 #endif
 }
+// The enemies that turn up around Link have no map object: a request is asked for the actor's name, arms and place, and all that follows goes by the
+// name.
 inline base::Hook<bool(void* request, PlainSafeString* name, float* mtx, PlainSafeString* arms, int* type, int* a, bool* b, int* count, bool* c, int* d)>
     AmbientHook;
 inline bool OnAmbient(void* request, PlainSafeString* name, float* mtx, PlainSafeString* arms, int* type, int* a, bool* b, int* count, bool* c, int* d) {
@@ -174,6 +145,7 @@ inline Loose::Wield WieldOf(uintptr_t actor) {
     const Run& run = CurrentRun();
     return s ? Loose::WildWeapon(run.values, run.seed, *s) : Loose::Wield::No;
 }
+// Weapons that replace a plant: see Loose::WildWeapon. They are lifted as the weapon's AI starts, which is after it got its place and before it moves.
 inline base::Hook<void(uintptr_t ai, void* params)> WeaponEnterHook;
 inline void OnWeaponEnter(uintptr_t ai, void* params) {
     const uintptr_t actor = Wanted(Id::WildItems) && Plausible(ai) ? *reinterpret_cast<const uintptr_t*>(ai + game::in::ai::actor) : 0;
@@ -191,6 +163,8 @@ inline void OnWeaponEnter(uintptr_t ai, void* params) {
     }
     WeaponEnterHook.original(ai, params);
 }
+// The map can pin a thing where it is: IsFixedPlace for weapons, InitMotionStatus 0 for everything else (also when the object has none, like a
+// weapon's). What no longer fits there is let go, and the physics drop it.
 inline base::Hook<bool(uintptr_t ai, const bool** out, const PlainSafeString* key)> MapBoolHook;
 inline bool OnMapBool(uintptr_t ai, const bool** out, const PlainSafeString* key) {
     const bool found = MapBoolHook.original(ai, out, key);
@@ -211,6 +185,7 @@ inline bool OnMapInt(uintptr_t ai, const int** out, const PlainSafeString* key) 
     return true;
 }
 
+// How far a Guardian goes after Link.
 inline base::Hook<bool(uintptr_t ai, const float** out, const PlainSafeString* key)> MapFloatHook;
 inline bool OnMapFloat(uintptr_t ai, const float** out, const PlainSafeString* key) {
     const bool found = MapFloatHook.original(ai, out, key);
@@ -223,6 +198,9 @@ inline bool OnMapFloat(uintptr_t ai, const float** out, const PlainSafeString* k
     return true;
 }
 
+// WHAT IT DROPS, rolled when it appears. Layout: +0x0c u16 flags, 0x100 = something drops; +0x0e u16 which tables exist; +0x10 table 0, 16 entries of
+// 0x18: { u16 count, u8 approach type, u8 speed type, SafeString name at +8 }; six more tables for special deaths, used only when their bit in
+// +0x0e is set. Our items replace table 0 and the other tables are switched off.
 inline base::Hook<void(uintptr_t data, uintptr_t actor, uintptr_t dropActor)> DropDataInitHook;
 inline void OnDropDataInit(uintptr_t data, uintptr_t actor, uintptr_t dropActor) {
     DropDataInitHook.original(data, actor, dropActor);
@@ -284,6 +262,8 @@ template <class Whose> inline int OnMapText(Whose whose, uintptr_t value, const 
     if (slot && !Eq(now, Enemies::kEmpty) && s_Logged < 60) { ++s_Logged; base::Log("Enemy: %u %s slot %u holds %s", hash, name, slot, now); }
     return 1;
 }
+// WHAT IT HOLDS. Enemies read EquipItem1-5 and ArrowName from their map object, through chests.hpp's hook. They drop what they hold, so that needs
+// nothing more.
 inline int OnMapParam(uintptr_t ai, uintptr_t value, uintptr_t key, bool found) {
     return Plausible(key) ? OnMapText([ai] { return Chests::impl::ActorOf(ai); }, value, impl::NameAt(key), found) : -1;
 }

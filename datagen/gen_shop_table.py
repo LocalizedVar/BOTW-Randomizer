@@ -38,6 +38,7 @@ PARTS = {'Head': 0, 'Upper': 1, 'Lower': 2}
 
 
 def one(a):
+    """One file of the map -> [(who sells, object id, object, place)], and [(who, None, None, place)] for everybody who stands around."""
     name, data = a
     if data[:4] == b'Yaz0':
         data = yaz0_decompress(data)
@@ -74,6 +75,8 @@ def shop_objects(d):
 
 def shop_lists(romfs):
     """seller -> (file, {table: [(item, number, needs a flag)]})"""
+    # A .bshop names its tables in "Header" (Table01, Table02...); each table has a ColumnNum, and per row ItemName001, ItemNum001 and so on.
+    # Everything goes by the crc32 of its name. The seller is the name of the actor's pack.
     h, out = lambda s: zlib.crc32(s.encode()), {}              # noqa: E731
     for p in glob.glob(os.path.join(romfs, 'Actor', 'Pack', '*.sbactorpack')):
         for n, d in Sarc(yaz0_decompress(open(p, 'rb').read())).items() if 'pc_' in p or 'PC_' in p else ():
@@ -82,7 +85,8 @@ def shop_lists(romfs):
                 for i in range(1, (o[h('Header')].get(h('TableNum')) or 0) + 1):
                     name = o[h('Header')][h(f'Table{i:02}')]
                     t = o[h(name)]
-                    tables[name] = [tuple(t.get(h(f'{k}{r:03}')) for k in ('ItemName', 'ItemNum', 'ItemLookGetFlg')) for r in range(1, t[h('ColumnNum')] + 1)]
+                    cells = ('ItemName', 'ItemNum', 'ItemLookGetFlg')
+                    tables[name] = [tuple(t.get(h(f'{k}{r:03}')) for k in cells) for r in range(1, t[h('ColumnNum')] + 1)]
                 out[os.path.basename(p)[:-12]] = (n, tables)
     return out
 
@@ -105,6 +109,7 @@ def main():
             on_sale.setdefault((who, actor), {})[h] = p
     counters = {who for who, _ in on_sale}
 
+    # 1. The counters. 2. The lists. What a seller has in several of them counts once.
     goods, objects = [], []         # (seller, what, kind, at a counter, few of them, hot, position)
     for (who, actor), at in sorted(on_sale.items()):
         if who in KEEP:
@@ -137,6 +142,7 @@ def main():
             kind = HEAD + PARTS[item.rsplit('_', 1)[1]] if item.startswith('Armor_') else STUFF
             goods.append((who, item, kind, False, kind == STUFF and 0 < n <= 3, False, stands.get(who)))
 
+    # What may be sold instead: what the shops cook with, the fillers, arrows, weapons, and the clothes they have now.
     wares, armor = [], lambda a: info[a]['systemSameGroupActorName'] if a.startswith('Mannequin_') else a
     cooking = sorted({g[1] for g in goods if g[1].startswith('Item_Material_')})
     for n in sorted({f for f, _ in fillers()} | set(cooking)):
@@ -152,6 +158,7 @@ def main():
         price.append((max(buy, 0), max(sell, 0), max(mon, 0)))
     staple = {index[n] for n in cooking}
 
+    # Where the sellers stand, for the spoiler log.
     where = {}
     for g in goods:
         where.setdefault(g[0], (nearest(marks, g[6][0], g[6][2]), tower.at(g[6][0], g[6][2])) if g[6] else (None, 255))

@@ -39,4 +39,4 @@ The tests also need Visual C++ and a dump of the game's RomFS. No game files are
 | `src/rando` | The randomizer. What stands between it and the console, and the addresses in the game, are in the SDK |
 | `datagen` | Makes the tables in `src/rando` from the game's files |
 | `tests` | PC tests |
-| `tools` | For finding places in the program of another version of the game |
+| `tools` | For finding places in the program of another version of the game; `functions.md` lists the functions the mod uses and what they do |

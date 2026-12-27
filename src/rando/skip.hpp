@@ -1,43 +1,8 @@
 #pragma once
-// Cutscene auto-skip and faster text.
-// Configured by the run's settings (settings.hpp, Quality of Life).
+// Cutscene auto-skip and faster text (settings.hpp, Quality of Life).
 //
-// CUTSCENES - through the game's own skip, so the event still ends the way a
-// manual skip ends it (flags, items, warps).
-//   uking::event::EventPlayer::handleEventSkip (1.5.0 0x8ade40, 1.9.0 0xd0a244,
-//   same logic on both) runs every frame for the playing event. Its state at
-//   EventPlayer+0x10: 0 not skippable, 1 / 4 skippable, 2 skip prompt open,
-//   3 skip committed. Committing is "state = 3; event(+0x08)->flags(+0x340) |=
-//   1 << 37", exactly what the game does when + is pressed on the open prompt.
-//   AutoSkip does that as soon as the event is skippable.
-//   ksys::evt::DemoInfo::isForbidSkip (0xda5d08 / 0x110574c) is true for the 3
-//   cutscenes whose .bdemo says "Forbid" (Demo103_0, Demo700_0, Demo701_0);
-//   "On (Experimental)" makes it false.
-//   Events the game never makes skippable (state stays 0) are logged with the
-//   strings found in the event object, to work out what they have in common.
-//
-// TEXT SPEED - eui::LetterAnimControl::Update(float dt) (1.5.0 0xbd94d4, 1.9.0
-//   0xf55158, same fields) writes the letters out: +0x54 time += speed * dt,
-//   +0x5e running, +0x60 flush mode (0 none, 1 flush but keep pauses, 2 flush),
-//   cleared when the page is done. Instant Talking sets flush
-//   mode 2, which the game itself uses to show a page at once. (Running the
-//   dialog's onUpdate several times a frame did nothing: it doesn't do this.)
-//
-// AUTO-ADVANCE - by pressing A for the player, through the Npad hooks
-//   (controller.hpp g_InjectButtons), so the dialog reacts as to a real press.
-//   ksys::ui::ScreenMessageDialog::onUpdate (1.5.0 0x10b3920; 1.9.0 0x13f4584,
-//   vtable slot 94 -> 96) runs each frame. State at +0x350 (1.9.0 +0x368),
-//   choice data at +0x300 (1.9.0 +0x318), count at that +0x61. States seen in
-//   game with manual presses (22 Dec 2026, 182 transitions):
-//     1 text typing           -> 2, or -> 4 when the box has choices
-//     2 page shown, waiting   -> 5 / 10 next page or message, -> 6 closing
-//     4 choices opening       -> 3 choices open -> 6
-//     5, 10 between pages     -> 1;  6 -> 7 -> 10 closing
-//   A is pressed in state 2: never when the box has
-//   choices or in states 3/4, at most 3 presses per state, so if a press
-//   changes nothing it stops until the state moves on. The nonsense people talk
-//   while Link can't (talk.hpp) is left on screen for 3 seconds first: it is only
-//   one page, and it says why the conversation is over.
+// Cutscenes end through the game's own skip, so flags, items and warps are those of a manual skip. Text: Instant Talking shows a page at once,
+// Auto-Advance presses A for the player (base/pad.hpp). How each works is said at its hook.
 #include <atomic>
 #include <cstdint>
 #include "common.hpp"
@@ -66,7 +31,7 @@ inline bool PrintableRun(const char* s, unsigned max, unsigned& len) {
     return len >= 5 && len < max && s[len] == '\0';
 }
 
-// Up to 4 strings in or pointed to by the event object, for the log. (The log
+// Up to 5 strings in or pointed to by the event object, for the log. (The log
 // formatter has no %llx or %.*s, so this builds the text itself.)
 inline void Append(char* out, unsigned& o, unsigned cap, const char* s, unsigned n) {
     for (unsigned i = 0; i < n && s[i] && o + 1 < cap; ++i) out[o++] = s[i];
@@ -123,6 +88,9 @@ inline bool IsNamed(uintptr_t ev, const char* name) {
     return InMemory(p) && base::Readable(p, 64) == 64 && PrintableRun(reinterpret_cast<const char*>(p), 64, len) &&
            Eq(reinterpret_cast<const char*>(p), name);
 }
+// Runs every frame for the playing event. Its state: 0 not skippable, 1 / 4 skippable, 2 skip prompt open, 3 skip committed. Committing is "state = 3"
+// and a flag of the event, exactly what the game does when + is pressed on the open prompt; here it is done as soon as the event is skippable.
+// Events the game never makes skippable are logged with the strings found in them, to work out what they have in common.
 inline base::Hook<void(void* player)> HandleEventSkipHook;
 inline void OnHandleEventSkip(void* player) {
     HandleEventSkipHook.original(player);
@@ -160,6 +128,7 @@ inline void OnHandleEventSkip(void* player) {
     if (s_Skips++ < 200) base::Log("Skip: cutscene auto-skipped (state %u -> 3), #%u", was, s_Skips);
 }
 
+// True for the 3 cutscenes whose .bdemo says "Forbid" (Demo103_0, Demo700_0, Demo701_0). "On (Experimental)" makes it false.
 inline base::Hook<bool(const void* demoInfo)> IsForbidSkipHook;
 inline bool StaysForbidden(bool forbid) {
     if (!forbid || Active(Id::Cutscenes) != Val::CutExperimental) return forbid;
@@ -181,6 +150,7 @@ inline std::atomic<unsigned> g_Read{0};          // frames the page is left alon
 inline void Press() { base::pad::Press(base::pad::Mask(base::pad::Button::A), 8); }     // 8 polls, should we stop running
 inline void Release() { base::pad::StopPressing(); }
 
+// INSTANT TALKING. Flush mode: 0 none, 1 flush but keep pauses, 2 flush. The game uses 2 to show a page at once, and clears it when the page is done.
 inline base::Hook<void(void* anim, float dt)> LetterAnimUpdateHook;
 inline void OnLetterAnimUpdate(void* anim, float dt) {
     if (Active(Id::InstantText)) {
@@ -190,6 +160,13 @@ inline void OnLetterAnimUpdate(void* anim, float dt) {
     LetterAnimUpdateHook.original(anim, dt);
 }
 
+// AUTO-ADVANCE. The states of a dialog:
+//   1 text typing           -> 2, or -> 4 when the box has choices
+//   2 page shown, waiting   -> 5 / 10 next page or message, -> 6 closing
+//   4 choices opening       -> 3 choices open -> 6
+//   5, 10 between pages     -> 1;  6 -> 7 -> 10 closing
+// A is pressed in state 2, never when the box has choices, and at most kMaxPresses times: if a press changes nothing it stops until the state moves
+// on. The nonsense people talk while Link can't (talk.hpp) is left on screen for 3 seconds first: it says why the conversation is over.
 inline base::Hook<void(void* dialog)> MessageDialogUpdateHook;
 inline void OnMessageDialogUpdate(void* dialog) {
     MessageDialogUpdateHook.original(dialog);

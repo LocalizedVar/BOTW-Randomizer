@@ -1,34 +1,13 @@
 #pragma once
-// While Link can't talk (abilities.hpp), anyone he speaks to says one line of
-// nonsense, and that is all.
+// While Link can't talk (abilities.hpp), anyone he speaks to says one line of nonsense, and that is all.
 //
-// Talking to someone starts an entry point of an event flow. talk_table.hpp
-// (datagen/gen_talk_table.py) says, per flow and speaker, which entries those are, an
-// existing Demo_Talk action to go by (`line`), and an event that only those entries
-// lead to (`victim`). In memory, once the flow is loaded (events.hpp):
-//   - the victim becomes a copy of that action, with nothing after it. Its parameters
-//     are a copy, too, except: the text is one of ours, in the message file the
-//     original line is from (the game doesn't open the box unless it has loaded that
-//     file); the box closes afterwards;
-//   - the entries start at the victim.
-// All of it is put back when Link learns to talk, when another run is loaded, and
-// before the game unloads the file: Unrelocate must find its own pointers.
+// Talking to someone starts an entry of an event flow. talk_table.hpp says, per flow and speaker, which entries those are, an existing Demo_Talk
+// action to go by (`line`), and an event that only those entries lead to (`victim`). Once the flow is loaded, the victim becomes a copy of that
+// action with one of our texts and nothing after it, and the entries start there (Turn). All of it is put back when Link learns to talk, when
+// another run is loaded, and before the game unloads the file: Unrelocate must find its own pointers.
 //
-// Scenes of the Old Man that the story needs have rows of their own: he says his one
-// line, and the scene goes on at `next`, with its ending. And without Riding, Sidon
-// says so instead of taking Link along (kRide).
-//
-// The game knows a flow's actions by asking, when it sets up an event, which ones the
-// entry can reach (evfl::FlowchartContext::Builder::Build, 1.5.0 0xc8917c, 1.9.0
-// 0xa3c70). An action it didn't find then does nothing later on, also not once Link can
-// talk: the Old Man on the Temple of Time gave his item and the story stood still
-// (0.15.1). So the game gets to see the original flow there (BuildHook).
-//
-// What people say when nobody asked, and everything the table doesn't have, is made
-// nonsense where texts are looked up: Instead(). getMessageSet (0xbe473c / 0xf691e0) is
-// asked for a message file by name; SetHook remembers which one it handed out.
-//
-// Our own texts are looked up by their label, which own_item_hooks.hpp answers.
+// Scenes of the Old Man that the story needs go on at `next` after his one line. Without Riding, Sidon says so instead of taking Link along
+// (kRide). Everything else that people say is made nonsense where texts are looked up: Instead().
 #include <atomic>
 #include <cstdint>
 #include "base/game_module.hpp"
@@ -218,6 +197,8 @@ inline unsigned Hold(uintptr_t builder, int by) {
     if (n) Settle();
     return n;
 }
+// When it sets up an event, the game asks which actions the entry can reach. One it didn't find then does nothing later on, also not once Link can
+// talk: the Old Man on the Temple of Time gave his item and the story stood still. So it gets to see the original flow here.
 inline base::Hook<bool(uintptr_t builder, void* result, void* context, void* allocate)> BuildHook;
 inline bool OnBuild(uintptr_t builder, void* result, void* context, void* allocate) {
     const bool any = InMemory(builder) && Hold(builder, 1) != 0;
@@ -231,14 +212,6 @@ inline bool OnBuild(uintptr_t builder, void* result, void* context, void* alloca
 inline std::atomic<uint64_t> g_Sets[256];
 inline std::atomic<uint64_t>& SetAt(uintptr_t set) { return g_Sets[(set >> 3 ^ set >> 11) & 255]; }
 
-inline int FindHash(const uint32_t* list, unsigned count, uint32_t h) {
-    unsigned lo = 0, hi = count;
-    while (lo < hi) {
-        const unsigned mid = (lo + hi) / 2;
-        if (list[mid] < h) lo = mid + 1; else hi = mid;
-    }
-    return lo < count && list[lo] == h ? static_cast<int>(lo) : -1;
-}
 inline constexpr char kOurSet = 0;
 inline base::Hook<const void*(uintptr_t mgr, const Chests::impl::PlainSafeString* name)> SetHook;
 inline const void* OnSet(uintptr_t mgr, const Chests::impl::PlainSafeString* name) {
@@ -283,7 +256,7 @@ inline const char16_t* Instead(const void* set, const char* label, int length) {
     const uint64_t known = impl::SetAt(p).load(std::memory_order_relaxed);
     if ((known & 0xffffffffffffull) != p) return nullptr;
     const uint32_t h = Fnv32(label, Fnv32(":", TalkTable::g_Table->files[(known >> 48) - 1]));
-    if (impl::FindHash(TalkTable::g_Table->others, TalkTable::g_Table->otherCount, h) >= 0) return nullptr;
+    if (FindHash(TalkTable::g_Table->others, TalkTable::g_Table->otherCount, h) >= 0) return nullptr;
     return length < 14 ? kShortBabble[h % 4] : kBabble[h % kBabbleCount];
 }
 

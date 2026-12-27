@@ -5,17 +5,16 @@
 // ability menu open and the game stands still) and runs the menu. The game thread
 // (OnTick, once per frame while Link exists and nothing is paused) collects what the
 // menu needs from the game and moves Link. They hand over through g_Wanted, g_Phase
-// and g_WarpAsked, and orders of items through g_OrderAsked and g_OrderDone. The game itself keeps running while the menu is open; only its
-// buttons are taken away, and they come back by themselves if either side stops.
+// and g_WarpAsked, and orders of items through g_OrderAsked and g_OrderDone.
+// The game itself keeps running while the menu is open; only its buttons are taken away, and they come back by themselves if either side stops.
 //
 // NEAR AND FAR. Moving Link is the player's own setMtx (pos_hud.hpp). The game
 // keeps only the land around him loaded, and catches up while he is held in place.
 // Too far and it never does: on 6.5 km it went on drawing, but Link and every
 // button were dead for good. So from kFar on, in the overworld, it is the game's
-// fast travel instead, loading screen and all:
-//   uking::ui::startWarpDemo (0xa9ed78 / 0xe81a30), as from the map, to a position
-//   named kSpotName that no map has. uking::SceneMgr::getMapPosition (0x89646c /
-//   0xcf5dac), through which every such name goes, answers it with our numbers.
+// fast travel instead, loading screen and all: as from the map, to a position named
+// kSpotName that no map has. SceneMgr::getMapPosition, through which every such name
+// goes, answers it with our numbers.
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
