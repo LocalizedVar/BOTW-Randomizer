@@ -174,7 +174,7 @@ void ReadAutopilot() {
         }
         for (int i = 0; i < 3; ++i) Rando::DebugHost::impl::g_WarpTo[i] = static_cast<float>(stick[3 + i]);
         Rando::DebugHost::impl::g_WarpRun = Rando::CurrentRun().id;
-        Rando::DebugHost::impl::Store(Rando::DebugHost::impl::g_WarpAsked, 1);
+        Rando::Store(Rando::DebugHost::impl::g_WarpAsked, 1);
     }
 #endif
 }

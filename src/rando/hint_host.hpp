@@ -23,6 +23,7 @@
 #include "debug_host.hpp"
 #include "entrance_hooks.hpp"
 #include "hint_menu.hpp"
+#include "menu_phase.hpp"
 #include "pouch.hpp"
 #include "title_menu.hpp"
 
@@ -37,15 +38,12 @@ using base::pad::Button;
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
 
-enum : uint32_t { kClosed, kAsked, kOpen };
+inline MenuPhase g_Phase{"Hints"};
 enum : uint32_t { kStarNone, kStarAsked, kStarPlaced, kStarThere, kStarFull, kStarFailed };
-inline uint32_t g_Phase = kClosed, g_Sound = 0, g_Star = kStarNone;
+inline uint32_t g_Sound = 0, g_Star = kStarNone;
 inline float g_StarAt[3] = {};                 // written before g_Star is set to kStarAsked
-inline Ui::HintWorld g_World;                  // the game thread's while kClosed, else the draw callback's
+inline Ui::HintWorld g_World;                  // the game thread's while it is closed, else the draw callback's
 inline Ui::HintMenu g_Menu;
-
-inline uint32_t Load(const uint32_t& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
-inline void Store(uint32_t& v, uint32_t to) { __atomic_store_n(&v, to, __ATOMIC_RELEASE); }
 
 inline bool On() { const Run& r = CurrentRun(); return r.active && Hints::On(r.values) && T::g_Texture; }
 
@@ -62,9 +60,9 @@ inline void PayUp() {
     if (s_Wait) { --s_Wait; return; }
     const char* item = CurrencyItem(r.values[Id::HintCurrency]);
     const uint32_t have = static_cast<uint32_t>(Pouch::Count(item)), take = have < owed ? have : owed;
-    PlainSafeString name;
+    const PlainSafeString name = MakeString(item);
     const uintptr_t fn = base::At(game::increasePouchNumImpl);      // uking::ui::increasePouchNumImpl(name, number)
-    if (!take || !fn || !MakeString(name, item)) { s_Wait = 60; return; }
+    if (!take || !fn) { s_Wait = 60; return; }
     reinterpret_cast<void (*)(const PlainSafeString*, int)>(fn)(&name, -static_cast<int>(take));
     r.hints.paid += take;
     base::Log("Hints: paid %u %s, %u left", take, item, have - take);
@@ -109,7 +107,7 @@ inline void OnFrame(uintptr_t ui) {
 // ---- opening --------------------------------------------------------------
 
 inline void Open() {
-    if (Load(g_Phase) != kClosed || !T::ClaimScreen()) return;
+    if (!g_Phase.Closed() || !T::ClaimScreen()) return;
     Run& r = CurrentRun();
     g_World.run = &r;
     g_World.names = &T::g_Names;
@@ -125,7 +123,7 @@ inline void Open() {
     for (unsigned i = 0; i < Hints::kItemHints; ++i)
         if (Pouch::Has(kItemNames[Hints::kItems[i].item])) HintBook::Set(g_World.done, Hints::kFirstItem + i);
     base::Log("Hints: opened, %d to spend", g_World.balance);
-    Store(g_Phase, kAsked);
+    g_Phase.Ask();
 }
 
 inline void Sound() {
@@ -149,31 +147,8 @@ inline void OnTick(uintptr_t) {
 // ---- draw callback --------------------------------------------------------
 
 inline void OnDraw(base::screen::Size) {
-    static uint32_t s_Seq = 0;
-    static unsigned s_Stale = 0, s_Release = 0;
-    const uint32_t phase = Load(g_Phase);
-    if (phase == kClosed) {
-        if (!s_Release) return;                // the press that closed it isn't for the game
-        const Ui::Pad p = T::ReadPad();
-        s_Release = p.a || p.b || p.l || p.r ? s_Release - 1 : 0;
-        if (s_Release) base::pad::HideAll(4);
-        return;
-    }
-    const uint32_t seq = PosHud::impl::g_TickSeq;
-    if (phase == kAsked) {
-        T::EnsureNames();
-        g_Menu.Open(g_World);
-        s_Seq = seq; s_Stale = 0;
-        Store(g_Phase, kOpen);
-    }
-    if (seq != s_Seq) { s_Seq = seq; s_Stale = 0; } else ++s_Stale;
-    if (s_Stale > 60 || g_World.run != &CurrentRun()) {      // loading, the title screen
-        base::Log("Hints: closed, the game moved on");
-        T::ReleaseScreen();
-        Store(g_Phase, kClosed);
-        return;
-    }
-    base::pad::HideAll(16);
+    if (!g_Phase.Shows([] { g_Menu.Open(g_World); })) return;
+    if (g_World.run != &CurrentRun()) return g_Phase.Leave();
     const uint32_t star = Load(g_Star);
     if (star > kStarAsked) {
         if (star == kStarPlaced) g_Menu.Note("A star now marks it on your map");
@@ -182,7 +157,7 @@ inline void OnDraw(base::screen::Size) {
         Store(g_Star, kStarNone);
     }
     const uint32_t spent = g_World.run->hints.spent;
-    const bool open = g_Menu.Tick(T::ReadPad());
+    const bool stays = g_Menu.Tick(T::ReadPad());
     if (g_World.run->hints.spent != spent) base::Log("Hints: bought one for %u", g_World.run->hints.spent - spent);
     const Ui::Sfx s = g_Menu.TakeSound();
     if (s != Ui::Sfx::None) Store(g_Sound, static_cast<uint32_t>(s));
@@ -191,7 +166,7 @@ inline void OnDraw(base::screen::Size) {
         for (int i = 0; i < 3; ++i) g_StarAt[i] = to[i];
         Store(g_Star, kStarAsked);
     }
-    if (!open) { s_Release = 120; T::ReleaseScreen(); Store(g_Phase, kClosed); return; }
+    if (!stays) return g_Phase.Close();
     T::g_Canvas.Begin(&T::g_Fonts);
     g_Menu.Draw(T::g_Canvas);
     T::Flush();
@@ -200,7 +175,7 @@ inline void OnDraw(base::screen::Size) {
 }  // namespace impl
 
 inline void Init() {
-    PosHud::impl::g_OnTick[1] = impl::OnTick;
+    PosHud::impl::g_OnTick.Add(impl::OnTick);
     base::screen::OnFrame(impl::OnDraw);
     impl::FrameHook.Set(game::Manager_calcFrame, impl::OnFrame);
 }

@@ -146,3 +146,15 @@ def byml_load(data):
     if not root_off:
         return None
     return node(root_off)
+
+
+def aamp(d):
+    """What is in the objects at the top of a parameter archive (AAMP, version 2): (hash of the object's name, hash of the value's name, its type, where it is)."""
+    assert d[:4] == b'AAMP' and struct.unpack_from('<I', d, 4)[0] == 2
+    root = 0x30 + struct.unpack_from('<I', d, 0x14)[0]
+    first, count = struct.unpack_from('<HH', d, root + 8)      # places are counted in words, from where they stand
+    for o in range(root + 4 * first, root + 4 * first + 8 * count, 8):
+        name, to, n = struct.unpack_from('<IHH', d, o)
+        for p in range(o + 4 * to, o + 4 * to + 8 * n, 8):
+            key, packed = struct.unpack_from('<II', d, p)
+            yield name, key, packed >> 24, p + 4 * (packed & 0xffffff)

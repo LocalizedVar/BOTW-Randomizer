@@ -91,11 +91,6 @@ inline void Toast(const char* title, const char* line, bool warn) {
     g_Toast.title.Clear().Add(title); g_Toast.line.Clear().Add(line); g_Toast.warn = warn;
     __atomic_store_n(&g_ToastLeft, warn ? 420u : 240u, __ATOMIC_RELEASE);
 }
-inline Str<24> VersionText(uint32_t v) {
-    const Version k = Unpack(v);
-    Str<24> s; s.Num(k.major).Ch('.').Num(k.minor).Ch('.').Num(k.patch);
-    return s;
-}
 
 // ---- preset files ---------------------------------------------------------
 
@@ -346,7 +341,7 @@ inline void StartRun(const Values& v, const char* seed) {
     const Run& r = CurrentRun();
     AskSpoiler();
     const int p = r.placement.paragliderChest;
-    base::Log("Run: NEW GAME version %s, seed '%s', race code %s", VersionText(r.version).s, r.seedText, RaceCode(r.values, r.seed).s);
+    base::Log("Run: NEW GAME version %s, seed '%s', race code %s", VersionText(Unpack(r.version)).s, r.seedText, RaceCode(r.values, r.seed).s);
     base::Log("Run: Paraglider %s (chest %u), Old Man gives %s", p >= 0 ? "in a chest" : "with the Old Man",
               p >= 0 ? kChests[p].hash : 0u, r.placement.oldMan < kItemCount ? kItemNames[r.placement.oldMan] : "(vanilla)");
     for (unsigned i = 0; i < kSettingCount; ++i) base::Log("Run:   %s = %d", kSettings[i].key, r.values.v[i]);

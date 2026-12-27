@@ -186,7 +186,6 @@ private:
         return Plain([&](Spoiler::Text& t) { Spoiler::Shrine(t, *m_W.names, shrine); });
     }
     Str<64> PlaceName(unsigned place) const {
-        static constexpr const char* kChampions[kBeastCount] = {"Revali", "Mipha", "Daruk", "Urbosa"};
         Str<64> s;
         if (place < kChestCount)
             return s.Add(Plain([&](Spoiler::Text& t) { Spoiler::Place(t, *m_W.names, ChestPlaces::kRows[place]); }).s)
@@ -198,7 +197,7 @@ private:
         if (MonkShrine(i) >= 0) return s.Add("Monk, ").Add(ShrineName(static_cast<unsigned>(MonkShrine(i))).s);
         if (IsQuest(i)) return s.Add("Quest: ").Add(QuestTable::kQuests[i - kFirstQuest].title);
         if (i < kFirstChampion) return s.Add("Goddess Statue, trade ").Num(i - kFirstStatue + 1);
-        if (i < kFirstHeart) return s.Add(kChampions[i - kFirstChampion]).Add("'s gift");
+        if (i < kFirstHeart) return s.Add(kChampionNames[i - kFirstChampion]).Add("'s gift");
         if (i >= kFirstKorok) return s.Add("Korok near ").Add(Plain([&](Spoiler::Text& t) { Spoiler::Landmark(t, *m_W.names, KorokTable::kKoroks[i - kFirstKorok].place); }).s);
         return s.Add("Heart of ").Add(Spoiler::BeastName(i - kFirstHeart));
     }
@@ -487,9 +486,9 @@ private:
     }
 
     void FinishTyping() {
-        while (m_Field.n && m_Field.s[m_Field.n - 1] == ' ') m_Field.s[--m_Field.n] = '\0';
+        const char* const typed = Typed();
         if (m_Typing == Typing::Search) {
-            m_Search.Clear().Add(m_Field.s);
+            m_Search.Clear().Add(typed);
             m_ItemCur = m_ItemTop = 0;
             Filter();
         } else if (m_Typing == Typing::GiftSearch) {

@@ -298,14 +298,18 @@ inline const char* AnyWeapon(SplitMix64& rng, int cls, bool hot, bool all) {    
 
 inline constexpr const char* kEmpty = "Default";      // the map's own word for "nothing"
 
+// What they fight with who would have none of their own, by rank.
+inline constexpr const char* kPlain[kClassCount][3] = {
+    {"Weapon_Sword_001", "Weapon_Sword_002", "Weapon_Sword_003"}, {"Weapon_Lsword_001", "Weapon_Lsword_002", "Weapon_Lsword_003"},
+    {"Weapon_Spear_001", "Weapon_Spear_002", "Weapon_Spear_003"}, {"Weapon_Bow_001", "Weapon_Bow_002", "Weapon_Bow_002"},
+    {"Weapon_Shield_002", "Weapon_Shield_003", "Weapon_Shield_003"}};
+// style: 0 to 99
+inline int UsualClass(uint32_t style) { return style < 45 ? kSword : style < 65 ? kLsword : style < 85 ? kSpear : kBow; }
+
 // slot: 1-5 for EquipItem1-5, 0 for ArrowName (always a real arrow: that's what
 // the map gives even to enemies without a bow). `was`: what the map says there
 // ("" if nothing). Returns what it holds, or null to leave it alone.
 inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsigned slot, const char* was) {
-    static constexpr const char* kPlain[kClassCount][3] = {
-        {"Weapon_Sword_001", "Weapon_Sword_002", "Weapon_Sword_003"}, {"Weapon_Lsword_001", "Weapon_Lsword_002", "Weapon_Lsword_003"},
-        {"Weapon_Spear_001", "Weapon_Spear_002", "Weapon_Spear_003"}, {"Weapon_Bow_001", "Weapon_Bow_002", "Weapon_Bow_002"},
-        {"Weapon_Shield_002", "Weapon_Shield_003", "Weapon_Shield_003"}};
     static constexpr const char* kLynel[kClassCount][3] = {
         {"Weapon_Sword_016", "Weapon_Sword_017", "Weapon_Sword_018"}, {"Weapon_Lsword_016", "Weapon_Lsword_017", "Weapon_Lsword_018"},
         {"Weapon_Spear_016", "Weapon_Spear_017", "Weapon_Spear_018"}, {"Weapon_Bow_009", "Weapon_Bow_026", "Weapon_Bow_032"},
@@ -337,7 +341,7 @@ inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsi
     };
     switch (to->arms) {
         case Arms::Human: {
-            const int cls = style < 45 ? kSword : style < 65 ? kLsword : style < 85 ? kSpear : kBow;
+            const int cls = UsualClass(style);
             if (slot == 1) return give(cls);
             return slot == 2 && style < 25 ? give(kShield) : kEmpty;
         }
@@ -432,8 +436,6 @@ inline const char* Ambient(const Values& v, const char* actor, uint64_t roll) {
 // What one of them holds. The game arms its own from a table for the area, which doesn't know ours:
 // `was` is then empty. id: this one's, the same each time it asks.
 inline const char* AmbientArms(const Values& v, uint64_t seed, const char* actor, uint32_t id, unsigned slot, const char* was) {
-    static constexpr const char* kPlain[kShield][3] = {{"Weapon_Sword_001", "Weapon_Sword_002", "Weapon_Sword_003"}, {"Weapon_Lsword_001", "Weapon_Lsword_002", "Weapon_Lsword_003"},
-                                                       {"Weapon_Spear_001", "Weapon_Spear_002", "Weapon_Spear_003"}, {"Weapon_Bow_001", "Weapon_Bow_002", "Weapon_Bow_002"}};
     if (!slot || slot > 5) return nullptr;
     const bool random = v[Id::EnemyWeapons] != 0, all = v[Id::AllWeapons] != 0;
     SplitMix64 rng = Roll(seed, "enemy/ambient", id + slot);
@@ -451,7 +453,7 @@ inline const char* AmbientArms(const Values& v, uint64_t seed, const char* actor
     if (s->arms == Arms::Scout) return rank == 0 ? "Weapon_Sword_013" : rank == 1 ? "Weapon_Sword_014" : "Weapon_Sword_015";
     if (s->arms != Arms::Human) return nullptr;
     const uint32_t style = Roll(seed, "enemy/ambient/style", id).Below(100);
-    const int cls = style < 45 ? kSword : style < 65 ? kLsword : style < 85 ? kSpear : kBow;
+    const int cls = UsualClass(style);
     return random || hot ? AnyWeapon(rng, cls, hot, all) : kPlain[cls][rank];
 }
 

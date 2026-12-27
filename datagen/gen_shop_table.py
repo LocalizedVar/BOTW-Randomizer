@@ -21,7 +21,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from formats import Sarc, byml_load, yaz0_decompress  # noqa: E402
+from formats import Sarc, aamp, byml_load, yaz0_decompress  # noqa: E402
 from gen_chest_places import Beco, landmarks, nearest  # noqa: E402
 from gen_chest_table import fillers, lying_weapons  # noqa: E402
 from scan_maps import units  # noqa: E402
@@ -57,20 +57,18 @@ def one(a):
     return out
 
 
-def aamp(d):
-    """The objects at the top of a binary parameter archive: {hash of its name: {hash of a name: value}}."""
-    assert d[:4] == b'AAMP'
-    u32 = lambda o: struct.unpack_from('<I', d, o)[0]          # noqa: E731
-    out, root = {}, 0x30 + u32(20)
-    first, count = (u32(root + 8) & 0xffff) * 4 + root, u32(root + 8) >> 16
-    for i in range(count):
-        at = first + 8 * i
-        params, n = (u32(at + 4) & 0xffff) * 4 + at, u32(at + 4) >> 16
-        got = out[u32(at)] = {}
-        for q in range(params, params + 8 * n, 8):
-            off, kind = (u32(q + 4) & 0xffffff) * 4 + q, u32(q + 4) >> 24
-            got[u32(q)] = (d[off] != 0 if kind == 0 else struct.unpack_from('<i', d, off)[0] if kind == 2 else
-                           d[off:d.index(b'\0', off)].decode() if kind in (7, 8, 15, 20) else None)
+def shop_objects(d):
+    """What a .bshop says: {hash of an object's name: {hash of a value's name: value}}."""
+    out = {}
+    for name, key, kind, at in aamp(d):
+        value = None
+        if kind == 0:
+            value = d[at] != 0
+        elif kind == 2:
+            value, = struct.unpack_from('<i', d, at)
+        elif kind in (7, 8, 15, 20):                           # texts of any length
+            value = d[at:d.index(b'\0', at)].decode()
+        out.setdefault(name, {})[key] = value
     return out
 
 
@@ -80,7 +78,7 @@ def shop_lists(romfs):
     for p in glob.glob(os.path.join(romfs, 'Actor', 'Pack', '*.sbactorpack')):
         for n, d in Sarc(yaz0_decompress(open(p, 'rb').read())).items() if 'pc_' in p or 'PC_' in p else ():
             if n.endswith('.bshop'):
-                o, tables = aamp(d), {}
+                o, tables = shop_objects(d), {}
                 for i in range(1, (o[h('Header')].get(h('TableNum')) or 0) + 1):
                     name = o[h('Header')][h(f'Table{i:02}')]
                     t = o[h(name)]

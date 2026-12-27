@@ -171,7 +171,7 @@ inline void BeforeSave() {
 }
 
 inline void Init() {
-    PosHud::impl::g_OnTick[4] = impl::OnTick;
+    PosHud::impl::g_OnTick.Add(impl::OnTick);
     base::screen::OnFrame(impl::OnDraw);
 }
 

@@ -270,8 +270,7 @@ private:
         OpenKeys(t == Typing::Seed ? "Seed" : t == Typing::Save ? "Name this preset" : "Rename preset", text, max, t != Typing::Seed && !*text);
     }
     void FinishTyping() {
-        while (m_Field.n && m_Field.s[m_Field.n - 1] == ' ') m_Field.s[--m_Field.n] = '\0';
-        if (!m_Field.n) { Note("Type something first", true); Play(Sfx::Error); return; }
+        if (!*Typed()) { Note("Type something first", true); Play(Sfx::Error); return; }
         if (m_Typing == Typing::Seed) {
             seed.Clear().Add(m_Field.s); m_SeedTyped = true;
             m_Popup = Popup::None; Play(Sfx::Decide);

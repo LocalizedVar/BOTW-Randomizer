@@ -25,6 +25,7 @@
 #include "base/pad.hpp"
 #include "base/screen.hpp"
 #include "debug_menu.hpp"
+#include "menu_phase.hpp"
 #include "pouch.hpp"
 #include "title_menu.hpp"
 
@@ -40,18 +41,13 @@ using Chests::impl::PlainSafeString;
 inline constexpr float kFar = 1000.0f;
 inline constexpr const char* kSpotName = "RandomizerWarp";
 
-
-
-enum : uint32_t { kClosed, kAsked, kOpen };
-inline uint32_t g_Phase = kClosed, g_WarpAsked = 0, g_Sound = 0;
+inline MenuPhase g_Phase{"Debug menu"};
+inline uint32_t g_WarpAsked = 0, g_Sound = 0;
 inline uint32_t g_Wanted = 0;                  // the buttons were pressed
 inline float g_WarpTo[3] = {};                 // written before g_WarpAsked is set
 inline uint32_t g_WarpRun = 0;                 // and the run it was asked in
-inline Ui::DebugWorld g_World;                 // the game thread's while kClosed, else the draw callback's
+inline Ui::DebugWorld g_World;                 // the game thread's while it is closed, else the draw callback's
 inline Ui::DebugMenu g_Menu;
-
-inline uint32_t Load(const uint32_t& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
-inline void Store(uint32_t& v, uint32_t to) { __atomic_store_n(&v, to, __ATOMIC_RELEASE); }
 
 inline Ui::Order g_Order;                      // written before g_OrderAsked is set
 inline uint32_t g_OrderRun = 0, g_OrderAsked = 0, g_OrderDone = 0;
@@ -103,7 +99,6 @@ inline bool Overworld() {
     return s && Eq(s, "MainField");
 }
 
-
 inline bool Move(uintptr_t player, const float (&to)[3], bool first) {
     float mtx[12];
     for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(player + game::in::actor::matrix + 4 * i);
@@ -153,7 +148,7 @@ inline void OnTick(uintptr_t player) {
     if (__atomic_exchange_n(&g_OrderAsked, 0u, __ATOMIC_ACQ_REL) && g_OrderRun == CurrentRun().id) HandOver();
 
     if (!__atomic_exchange_n(&g_Wanted, 0u, __ATOMIC_ACQ_REL)) return;
-    if (Load(g_Phase) != kClosed || !CurrentRun().active || !Active(Id::MarkerWarp)) return;
+    if (!g_Phase.Closed() || !CurrentRun().active || !Active(Id::MarkerWarp)) return;
     if (!TitleMenu::impl::g_Texture) { PosHud::impl::SetStatus("Debug menu: can't be drawn"); return; }
     if (!TitleMenu::impl::ClaimScreen()) return;
     const char* map = Events::impl::MapName();
@@ -163,7 +158,7 @@ inline void OnTick(uintptr_t player) {
     g_World.pinCount = PosHud::impl::ReadMarkers(g_World.pins, 64);
     LookWhatHeHas(g_World.have);
     base::Log("Debug menu: open on map '%s', %u pin(s)", g_World.map.s, g_World.pinCount);
-    Store(g_Phase, kAsked);
+    g_Phase.Ask();
 }
 
 // ---- draw callback --------------------------------------------------------
@@ -192,38 +187,17 @@ inline void WatchButtons(bool closed) {
 }
 
 inline void OnDraw(base::screen::Size) {
-    static uint32_t s_Seq = 0;
-    static unsigned s_Stale = 0, s_Release = 0;
     namespace T = TitleMenu::impl;
-    const uint32_t phase = Load(g_Phase);
-    WatchButtons(phase == kClosed);
-    if (phase == kClosed) {
-        if (!s_Release) return;                // the press that closed it isn't for the game
-        const Ui::Pad p = T::ReadPad();
-        s_Release = p.a || p.b ? s_Release - 1 : 0;
-        if (s_Release) base::pad::HideAll(4);
-        return;
-    }
-    const uint32_t seq = PosHud::impl::g_TickSeq;
-    if (phase == kAsked) {
-        T::EnsureNames();
+    WatchButtons(g_Phase.Closed());
+    const auto open = [] {
         g_World.run = &CurrentRun();
         g_World.names = &T::g_Names;
         g_Menu.Open(g_World);
-        s_Seq = seq; s_Stale = 0;
-        Store(g_Phase, kOpen);
-    }
-    if (seq != s_Seq) { s_Seq = seq; s_Stale = 0; } else ++s_Stale;
-    if (s_Stale > 60) {                        // Link is gone: loading, title screen
-        base::Log("Debug menu: closed, the game stopped updating Link");
-        T::ReleaseScreen();
-        Store(g_Phase, kClosed);
-        return;
-    }
-    base::pad::HideAll(16);
+    };
+    if (!g_Phase.Shows(open)) return;
     const float pos[3] = {PosHud::impl::g_Pos[0], PosHud::impl::g_Pos[1], PosHud::impl::g_Pos[2]};
     if (__atomic_exchange_n(&g_OrderDone, 0u, __ATOMIC_ACQ_REL)) g_Menu.Given(g_GivenCount, g_GivenWhy, g_GivenHave);
-    const bool open = g_Menu.Tick(T::ReadPad(), pos);
+    const bool stays = g_Menu.Tick(T::ReadPad(), pos);
     const Ui::Sfx s = g_Menu.TakeSound();
     if (s != Ui::Sfx::None) Store(g_Sound, static_cast<uint32_t>(s));
     if (!Load(g_OrderAsked) && g_Menu.TakeOrder(g_Order)) { g_OrderRun = CurrentRun().id; Store(g_OrderAsked, 1); }
@@ -233,7 +207,7 @@ inline void OnDraw(base::screen::Size) {
         g_WarpRun = CurrentRun().id;
         Store(g_WarpAsked, 1);
     }
-    if (!open) { s_Release = 120; T::ReleaseScreen(); Store(g_Phase, kClosed); return; }
+    if (!stays) return g_Phase.Close();
     T::g_Canvas.Begin(&T::g_Fonts);
     g_Menu.Draw(T::g_Canvas);
     T::Flush();
@@ -244,7 +218,7 @@ inline void OnDraw(base::screen::Size) {
 inline void Init() {
     if (game::g_Column == game::k160) impl::FindPositionHook.Set(game::SceneMgr_getMapPosition, impl::OnFindPosition);
     else impl::MapPositionHook.Set(game::SceneMgr_getMapPosition, impl::OnMapPosition);
-    PosHud::impl::g_OnTick[0] = impl::OnTick;
+    PosHud::impl::g_OnTick.Add(impl::OnTick);
     base::screen::OnFrame(impl::OnDraw);
 }
 

@@ -190,9 +190,9 @@ inline void OnLoad() {
 }
 
 inline void Init() {
-    Events::impl::g_OnLoad[1] = impl::OnFlowLoad;
-    Events::impl::g_OnUnload[1] = impl::OnFlowUnload;
-    PosHud::impl::g_OnTick[5] = impl::OnTick;
+    Events::impl::g_OnLoad.Add(impl::OnFlowLoad);
+    Events::impl::g_OnUnload.Add(impl::OnFlowUnload);
+    PosHud::impl::g_OnTick.Add(impl::OnTick);
     TitleMenu::impl::g_OnNewRun = impl::OnNewRun;
 }
 

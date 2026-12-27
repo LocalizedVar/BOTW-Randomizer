@@ -166,24 +166,28 @@ inline bool ResStrEq(uintptr_t res, const char* s) {
 
 inline uintptr_t U64(uintptr_t p) { return *reinterpret_cast<const uintptr_t*>(p); }
 
-// Returns the address of the string-pointer slot of `key` in a container.
-inline uintptr_t* FindStringParam(uintptr_t container, const char* key) {
-    if (!InMemory(container) || *reinterpret_cast<const uint8_t*>(container) != 1) return nullptr;
+// Which parameter of a container `key` is, -1: none.
+inline int ParamIndex(uintptr_t container, const char* key) {
+    constexpr uint32_t kMost = 255;
+    if (!InMemory(container) || *reinterpret_cast<const uint8_t*>(container) != 1) return -1;
     const uintptr_t dict = U64(container + 8);
-    if (!InMemory(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return nullptr;
+    if (!InMemory(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return -1;
     const uint32_t n = *reinterpret_cast<const uint32_t*>(dict + 4);
-    for (uint32_t i = 1; i <= n && i < 256; ++i) {
-        if (!ResStrEq(U64(dict + 8 + 0x10 * i + 8), key)) continue;
-        const uintptr_t item = U64(container + 0x10 + 8 * (i - 1));
-        if (!InMemory(item) || *reinterpret_cast<const uint8_t*>(item) != 5) return nullptr;  // 5 = string
-        return reinterpret_cast<uintptr_t*>(item + 0x10);
-    }
-    return nullptr;
+    for (uint32_t i = 0; i < n && i < kMost; ++i) if (ResStrEq(U64(dict + 0x18 + 0x10 * i + 8), key)) return static_cast<int>(i);
+    return -1;
+}
+// Where the pointer to its text is, null: there is none, or it is no text.
+inline uintptr_t* FindStringParam(uintptr_t container, const char* key) {
+    constexpr uint8_t kText = 5;
+    const int i = ParamIndex(container, key);
+    const uintptr_t item = i < 0 ? 0 : U64(container + 0x10 + 8 * static_cast<uintptr_t>(i));
+    if (!InMemory(item) || *reinterpret_cast<const uint8_t*>(item) != kText) return nullptr;
+    return reinterpret_cast<uintptr_t*>(item + 0x10);
 }
 
-// talk.hpp's, welcome_host.hpp's and sword.hpp's share of a flow being loaded and unloaded, under Lock.
-inline void (*g_OnLoad[3])(uintptr_t file) = {};
-inline void (*g_OnUnload[3])(uintptr_t file) = {};
+// Called under Lock with a flow that has been loaded, or is about to go.
+using OnFlow = void (*)(uintptr_t file);
+inline Callbacks<OnFlow, 8> g_OnLoad, g_OnUnload;
 
 inline void PatchFile(uintptr_t file) {
     if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
@@ -227,14 +231,14 @@ inline void* OnResCast(void* file) {
         Lock lock;
         Forget(reinterpret_cast<uintptr_t>(r));  // stale entries of a file freed without Unrelocate
         PatchFile(reinterpret_cast<uintptr_t>(r));
-        for (auto* f : g_OnLoad) if (f) f(reinterpret_cast<uintptr_t>(r));
+        for (const OnFlow f : g_OnLoad) f(reinterpret_cast<uintptr_t>(r));
     }
     return r;
 }
 
 inline base::Hook<void(void* file)> UnrelocateHook;
 inline void OnUnrelocate(void* file) {
-    { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); for (auto* f : g_OnUnload) if (f) f(reinterpret_cast<uintptr_t>(file)); }
+    { Lock lock; Restore(reinterpret_cast<uintptr_t>(file)); for (const OnFlow f : g_OnUnload) f(reinterpret_cast<uintptr_t>(file)); }
     UnrelocateHook.original(file);
 }
 

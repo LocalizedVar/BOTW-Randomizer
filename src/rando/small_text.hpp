@@ -3,8 +3,7 @@
 // readout, which has to work whatever the game's own font does.
 #include <cstdint>
 #include "base/screen.hpp"
-#include "font5x7.hpp"
-#include "ui_font.hpp"
+#include "ui_widgets.hpp"
 
 namespace Rando::SmallText {
 

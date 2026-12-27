@@ -130,7 +130,7 @@ inline void OnTick(uintptr_t player) {
 }  // namespace impl
 
 inline void Init() {
-    PosHud::impl::g_OnTick[3] = impl::OnTick;
+    PosHud::impl::g_OnTick.Add(impl::OnTick);
 }
 
 #else

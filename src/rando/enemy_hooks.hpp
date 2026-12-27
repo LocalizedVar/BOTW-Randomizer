@@ -72,9 +72,8 @@ inline const char* NameAt(uintptr_t safeString) { return *reinterpret_cast<const
 // this, uint*, const SafeString&), as PreActor::getHashIdStringDebug reads it.
 inline uint32_t ReadHash(uintptr_t iter) {
     const uintptr_t get = base::At(game::MubinIter_tryGetParamUIntByKey);
-    PlainSafeString key;
+    const PlainSafeString key = MakeString("HashId");
     uint32_t hash = 0;
-    if (!get || !MakeString(key, "HashId")) return 0;
     return reinterpret_cast<bool (*)(uintptr_t, uint32_t*, const PlainSafeString*)>(get)(iter, &hash, &key) ? hash : 0;
 }
 // An actor's map id, also while it is still being created: DropData::init reads
@@ -86,13 +85,12 @@ inline uint32_t MapId(uintptr_t actor) {
 
 template <class Original> inline bool LooseItem(Original original, const PlainSafeString* name, uintptr_t obj, const char** out) {
     const Run& run = CurrentRun();
-    PlainSafeString vt;
     const uint32_t hash = ReadHash(obj + game::in::mapObject::data);
     const Loose::Spot* s = hash ? Loose::FindSpot(hash) : nullptr;
     if (!s && hash) s = Loose::FindPatch(hash);
     const int thing = s ? Loose::Pick(run.values, run.seed, *s) : -1;
-    if (thing < 0 || !MakeString(vt, "")) return original(name);
-    const PlainSafeString mine{vt.vtable, Loose::ThingName(static_cast<unsigned>(thing))};
+    if (thing < 0) return original(name);
+    const PlainSafeString mine = MakeString(Loose::ThingName(static_cast<unsigned>(thing)));
     if (!StartsWith(mine.top, "Weapon_") || !original(&mine)) *out = mine.top;
     static unsigned s_Logged[2] = {};
     unsigned& n = s_Logged[(s->flags & Loose::kWild) != 0];
@@ -118,12 +116,11 @@ template <class Original> inline bool Scaled(Original original, const PlainSafeS
         return LooseItem(original, name, obj, out);
     if (!Wanted(Id::EnemySpawns) || !name || !name->top || !StartsWith(name->top, "Enemy_") || !Plausible(obj))
         return original(name);
-    PlainSafeString vt;
     const uint32_t hash = ReadHash(obj + game::in::mapObject::data);
-    if (!hash || !MakeString(vt, "")) return original(name);
+    if (!hash) return original(name);
     const Enemies::Who to = Enemies::At(run.values, run.seed, hash);
     if (!to) return original(name);
-    const PlainSafeString mine{vt.vtable, to.Name()};
+    const PlainSafeString mine = MakeString(to.Name());
     const bool scaled = original(&mine);
     if (!scaled) *out = mine.top;
     static unsigned s_Logged = 0;

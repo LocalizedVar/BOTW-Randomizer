@@ -15,7 +15,7 @@
 #include <cstdint>
 #include "common.hpp"
 #include "text_util.hpp"
-#include "ui_draw.hpp"
+#include "ui_widgets.hpp"
 #if SWITCH_BUILD
 #include "base/game_module.hpp"
 #include "base/log.hpp"
@@ -110,12 +110,12 @@ inline void Tick() {
         if (same || ++s_Wait > g_Messages[n & 1].frames) { s_Seen = n; s_Wait = 0; }
         return;
     }
-    Chests::impl::PlainSafeString file, label, none;
     Str<16> name;
     name.Add(kLabel).Ch(static_cast<char>('0' + (n & 1)));
     Write(g_Say[n & 1], g_Messages[n & 1].title.s, g_Messages[n & 1].text.s);
     const uintptr_t open = base::At(game::UI_openDungeonTitleOrMessage);
-    if (open && MakeString(file, kFile) && MakeString(label, name.s) && MakeString(none, "")) {
+    if (open) {
+        const Chests::impl::PlainSafeString file = MakeString(kFile), label = MakeString(name.s), none = MakeString("");
         using S = const Chests::impl::PlainSafeString*;
         if (game::g_Column == game::k160) reinterpret_cast<void (*)(S, S, S, S, int)>(open)(&file, &label, &none, &none, 0);     // no place for `this` there
         else reinterpret_cast<void (*)(uintptr_t, S, S, S, S, int)>(open)(0, &file, &label, &none, &none, 0);

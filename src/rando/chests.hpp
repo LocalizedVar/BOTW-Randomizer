@@ -36,12 +36,11 @@ using GameCalls::PlainSafeString;
 
 // A sead::SafeString naming s.
 inline PlainSafeString MakeString(const char* s) { return GameCalls::String(s); }
-inline bool MakeString(PlainSafeString& out, const char* s) { out = MakeString(s); return true; }
 // *value = s, the way the game fills it: SafeString's virtual operator=.
 inline bool Assign(uintptr_t value, const char* s) {
-    PlainSafeString tmp;
+    const PlainSafeString tmp = MakeString(s);
     const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(value);
-    if (!Plausible(vtbl) || !MakeString(tmp, s)) return false;
+    if (!Plausible(vtbl)) return false;
     using AssignFn = void* (*)(uintptr_t, const PlainSafeString*);
     reinterpret_cast<AssignFn>(*reinterpret_cast<const uintptr_t*>(vtbl + game::in::string::assign))(value, &tmp);
     return true;

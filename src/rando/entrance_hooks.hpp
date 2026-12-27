@@ -184,12 +184,10 @@ inline void OnWarpEvent(uintptr_t action, PlainSafeString* map, PlainSafeString*
     if (g_Changing || !On() || !Eq(Safe(Text(action, game::in::changeScene::event)), "Demo008_2") || !StartsWith(Safe(map->top), "CDungeon/")) return WarpEventHook.original(action, map, pos);
     const int gate = FromMapName(map->top + 9);
     const unsigned to = gate < 0 ? 0 : In(static_cast<unsigned>(gate));
-    PlainSafeString newMap, newPos;
     if (gate < 0 || to == static_cast<unsigned>(gate)) return WarpEventHook.original(action, map, pos);
     const Target& t = Inside(to);
-    if (!MakeString(newMap, t.map.s) || !MakeString(newPos, t.pos.s)) return WarpEventHook.original(action, map, pos);
     base::Log("Entrances: gate %d leads to %u", gate, to);
-    *map = newMap; *pos = newPos;                     // the caller's own, which it changes the scene with next
+    *map = MakeString(t.map.s); *pos = MakeString(t.pos.s);                     // the caller's own, which it changes the scene with next
     *reinterpret_cast<int*>(action + game::in::changeScene::startTypeNow) = t.startType;
     WithEvent event(action, t);
     WarpEventHook.original(action, map, pos);
@@ -210,10 +208,9 @@ inline void OnLeaveShrine(int startType, uintptr_t mapOut, uintptr_t posOut) {
     const int inside = On() ? FromMapName(Events::impl::MapName()) : -1;
     const unsigned gate = inside < 0 ? 0 : Out(static_cast<unsigned>(inside));
     const uintptr_t change = base::At(game::changeSceneImpl);      // uking::changeSceneImpl
-    PlainSafeString map, pos;
     if (inside < 0 || IsBeast(static_cast<unsigned>(inside)) || gate == static_cast<unsigned>(inside) || !change) return LeaveShrineHook.original(startType, mapOut, posOut);
     const Target& t = Outside(gate, true);
-    if (!MakeString(map, t.map.s) || !MakeString(pos, t.pos.s)) return LeaveShrineHook.original(startType, mapOut, posOut);
+    const PlainSafeString map = MakeString(t.map.s), pos = MakeString(t.pos.s);
     base::Log("Entrances: left %d by gate %u", inside, gate);
     g_WarpIn = IsBeast(gate);
     Put(mapOut, t.map.s); Put(posOut, t.pos.s);

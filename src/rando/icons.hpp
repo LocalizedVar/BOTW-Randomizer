@@ -1,7 +1,7 @@
 #pragma once
 // The tracker's pictures, 48 x 48 each, in the atlas' rows from 512 on.
 //
-// They come from the player's own game files, as the letters do (ui_font.hpp):
+// They come from the player's own game files, as the letters do (the SDK's ui/font.hpp):
 //   content:/UI/StockItem/<item>.sbitemico   an item's icon: a Yaz0 file with one texture
 //                                            of 144 x 144, r g b a
 //   content:/Pack/Bootup.pack                in it Layout/Common.sblarc, 6.3 MB of Yaz0 that
@@ -16,7 +16,7 @@
 #include <cstdint>
 #include "own_items.hpp"
 #include "text_util.hpp"
-#include "ui_font.hpp"
+#include "ui_widgets.hpp"
 
 namespace Rando::Icons {
 
@@ -46,13 +46,8 @@ inline const char* ItemOf(unsigned pic) {
 
 // ---- textures -------------------------------------------------------------
 
-// Where the block (x, y) is in a texture laid out for the graphics chip: `row` bytes in a
-// row of blocks, `size` bytes a block, 2^high rows of eight on top of each other.
-inline uint32_t BlockAt(uint32_t x, uint32_t y, uint32_t row, uint32_t size, uint32_t high) {
-    const uint32_t wide = (row + 63) / 64, tall = 1u << high, xb = x * size;
-    const uint32_t gob = (y / 8 / tall) * wide * tall + (xb / 64) * tall + (y / 8) % tall, xi = xb % 64, yi = y % 8;
-    return gob * 512 + (xi / 32) * 256 + (yi / 2) * 64 + (xi % 32) / 16 * 32 + (yi % 2) * 16 + xi % 16;
-}
+using ui::impl::Bc4;
+using ui::impl::BlockAt;
 
 struct Pixel { uint32_t r, g, b, a; };
 
@@ -91,7 +86,7 @@ inline bool ItemIcon(const uint8_t* file, uint32_t n, uint8_t* cell) {
     const uint64_t at = static_cast<uint64_t>(bntx) + v.U32(static_cast<uint64_t>(bntx) + v.U32(t + 0x70));
     if (high > 5 || !v.Has(at, kIconBytes)) return false;
     Shrink(cell, kIconWidth, [&](uint32_t x, uint32_t y) {
-        const uint64_t o = at + BlockAt(x, y, kIconWidth * 4, 4, high);
+        const uint64_t o = at + BlockAt(x, y, kIconWidth * 4, 4, 1u << high);
         return v.Has(o, 4) ? Pixel{file[o], file[o + 1], file[o + 2], file[o + 3]} : Pixel{};
     });
     return true;
@@ -108,20 +103,10 @@ struct Places { uint32_t at[2]; };                       // in the unpacked Comm
 inline constexpr uint32_t kSymbolBytes = 0x9000;
 inline constexpr uint8_t kSymbolOf[4] = {2, 1, 0, 3};    // Medoh, Ruta, Rudania, Naboris
 
-inline uint32_t Bc4(const uint8_t* p, uint32_t i) {
-    const uint32_t a = p[0], b = p[1];
-    uint64_t v = 0;
-    for (int k = 0; k < 6; ++k) v |= static_cast<uint64_t>(p[2 + k]) << (8 * k);
-    const uint32_t c = static_cast<uint32_t>(v >> (3 * i)) & 7;
-    if (c == 0) return a;
-    if (c == 1) return b;
-    if (a > b) return ((8 - c) * a + (c - 1) * b) / 7;
-    return c == 6 ? 0 : c == 7 ? 255 : ((6 - c) * a + (c - 1) * b) / 5;
-}
 inline void Symbol(const uint8_t* got, unsigned pic, uint8_t* cell) {        // white, to be coloured when drawn
-    if (pic == kOrb) return Shrink(cell, 64, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, got[BlockAt(x, y, 64, 1, 3)]}; });
+    if (pic == kOrb) return Shrink(cell, 64, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, got[BlockAt(x, y, 64, 1, 8)]}; });
     const uint8_t* t = got + kWanted[0].size + 0x2000u * kSymbolOf[pic - kBeast0];
-    Shrink(cell, 120, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, Bc4(t + BlockAt(x / 4, y / 4, 30 * 8, 8, 2), y % 4 * 4 + x % 4)}; });
+    Shrink(cell, 120, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, Bc4(t + BlockAt(x / 4, y / 4, 30 * 8, 8, 4), y % 4 * 4 + x % 4)}; });
 }
 
 // Unpacks Yaz0 piece by piece and keeps only what is in kWanted, one after the other.

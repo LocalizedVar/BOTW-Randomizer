@@ -98,15 +98,12 @@ inline void Settle() {
     for (Slot& s : g_Slots) if (s.file && Want(s)) Turn(s, true);
 }
 
-// Which parameter `key` is, -1: none.
+// Which parameter `key` is, -1: none, or there are more than a Slot has room for.
 inline int ParamIndex(uintptr_t box, const char* key) {
-    if (!InMemory(box) || *reinterpret_cast<const uint8_t*>(box) != 1) return -1;
-    const uintptr_t dict = U64(box + 8);
-    if (!InMemory(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return -1;
-    const uint32_t n = *reinterpret_cast<const uint32_t*>(dict + 4);
-    if (n > kMaxParams || n != *reinterpret_cast<const uint16_t*>(box + 2)) return -1;
-    for (uint32_t i = 1; i <= n; ++i) if (ResStrEq(U64(dict + 8 + 0x10 * i + 8), key)) return static_cast<int>(i) - 1;
-    return -1;
+    const int i = Events::impl::ParamIndex(box, key);
+    if (i < 0) return -1;
+    const uint32_t n = *reinterpret_cast<const uint32_t*>(U64(box + 8) + 4);
+    return n > kMaxParams || n != *reinterpret_cast<const uint16_t*>(box + 2) ? -1 : i;
 }
 
 // Fills everything but `file`, `on` and what is in the game's memory.
@@ -302,8 +299,8 @@ inline void SetLocked(bool talk, bool ride) {
 
 inline void Init() {
     if (game::g_Column == game::k100) TalkTable::g_Table = &TalkTable::v100::kTable;
-    Events::impl::g_OnLoad[0] = impl::OnLoad;
-    Events::impl::g_OnUnload[0] = impl::OnUnload;
+    Events::impl::g_OnLoad.Add(impl::OnLoad);
+    Events::impl::g_OnUnload.Add(impl::OnUnload);
     impl::BuildHook.Set(game::Builder_Build, impl::OnBuild);
     impl::SetHook.Set(game::MessageMgr_getMessageSet, impl::OnSet);
 }

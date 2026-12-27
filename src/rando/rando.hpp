@@ -54,7 +54,7 @@ inline void Init() {
     OwnItems::Init();
     Abilities::Init();
     Win::Init();
-    Slots::Init(PosHud::impl::g_OnTick[6]);
+    PosHud::impl::g_OnTick.Add(Slots::impl::OnTick);         // here, because pos_hud.hpp needs slots.hpp
     Sword::Init();
     Welcome::Init();
     Stats::Init();

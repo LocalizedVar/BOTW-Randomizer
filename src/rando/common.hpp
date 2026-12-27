@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #if SWITCH_BUILD
+#include "base/log.hpp"
 #include "base/thread.hpp"
 #else
 #include <thread>
@@ -31,6 +32,26 @@ private:
     static void Rest() { std::this_thread::yield(); }
 #endif
     static inline std::atomic_flag s_Held;
+};
+
+// Functions that others want called. Added while the mod starts, on one thread.
+template <class Function, unsigned kMost> class Callbacks {
+public:
+    void Add(Function f) {
+        if (m_Count < kMost) m_List[m_Count++] = f;
+        else Full();
+    }
+    const Function* begin() const { return m_List; }
+    const Function* end() const { return m_List + m_Count; }
+
+private:
+#if SWITCH_BUILD
+    static void Full() { base::Log("Callbacks: no room, a part of the randomizer will do nothing"); }
+#else
+    static void Full() {}
+#endif
+    Function m_List[kMost] = {};
+    unsigned m_Count = 0;
 };
 
 // Where `hash` is in a table that is in the order of its hashes, -1: not there.

@@ -26,18 +26,18 @@ inline uintptr_t Mgr() {                       // uking::ui::PauseMenuDataMgr
 
 // The game can only say whether there are at least n.
 inline int Count(const char* item) {
-    PlainSafeString name;
     const uintptr_t pouch = Mgr(), fn = base::At(game::PauseMenuDataMgr_checkAddOrRemoveItem);
-    if (!item || !pouch || !fn || !MakeString(name, item)) return 0;
+    if (!item || !pouch) return 0;
+    const PlainSafeString name = MakeString(item);
     auto atLeast = [&](int n) { return reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*, int, bool)>(fn)(pouch, &name, -n, false); };
     int lo = 0, hi = 1000;
     while (hi - lo > 1) { const int mid = (lo + hi) / 2; if (atLeast(mid)) lo = mid; else hi = mid; }
     return lo;
 }
 inline bool Has(const char* item) {
-    PlainSafeString name;
+    const PlainSafeString name = MakeString(item);
     const uintptr_t pouch = Mgr(), fn = base::At(game::PauseMenuDataMgr_hasItem);
-    return pouch && fn && MakeString(name, item) && reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*)>(fn)(pouch, &name);
+    return pouch && reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*)>(fn)(pouch, &name);
 }
 
 enum Kind : int { kWeapon, kBow, kArrow, kShield, kHead, kUpper, kLower };
@@ -49,9 +49,9 @@ inline uintptr_t Worn(int kind) {              // the item of that kind he wears
 enum class Gave : uint32_t { Yes, NoRoom, Enough, Failed };
 // One of it. The game itself never asks whether there is room, or whether hearts and stamina are full.
 inline Gave Give(const char* item) {
-    PlainSafeString name;
+    const PlainSafeString name = MakeString(item);
     const uintptr_t pouch = Mgr(), player = *reinterpret_cast<const uintptr_t*>(base::At(game::var_PlayerInfo));
-    if (!pouch || !Plausible(player) || !MakeString(name, item)) return Gave::Failed;
+    if (!pouch || !Plausible(player)) return Gave::Failed;
     if (Eq(item, kItemNames[kHeartItem])) {
         if (*reinterpret_cast<const float*>(player + game::in::playerInfo::maxLife) >= 120.0f) return Gave::Enough;      // quarters of a heart
     } else if (Eq(item, kItemNames[kStaminaItem])) {

@@ -121,8 +121,8 @@ inline void SetStatus(const char* msg) {
     g_StatusFrames = 150;
 }
 
-// The in-game menus' share of the frame: debug_host.hpp, hint_host.hpp, abilities.hpp, win.hpp, tracker_host.hpp, welcome_host.hpp.
-inline void (*g_OnTick[8])(uintptr_t player) = {};
+using OnTick = void (*)(uintptr_t player);
+inline Callbacks<OnTick, 8> g_OnTick;
 
 inline void Tick(uintptr_t p) {
     const float x = *reinterpret_cast<const float*>(p + game::in::actor::matrix + 0x0c);
@@ -134,7 +134,7 @@ inline void Tick(uintptr_t p) {
     Events::Tick();
     Challenges::Tick();
     Entrances::Tick();
-    for (auto* f : g_OnTick) if (f && g_Valid) f(p);
+    if (g_Valid) for (const OnTick f : g_OnTick) f(p);
 }
 
 // "-1032.4" style: sign, integer part, one decimal.

@@ -12,6 +12,7 @@
 //   kSaveFormat         layout of the randomizer file in a save (run_state.hpp).
 //                       Bump it only for a change old readers can't skip.
 #include <cstdint>
+#include "text_util.hpp"
 
 namespace Rando {
 
@@ -25,6 +26,11 @@ inline constexpr uint32_t Pack(Version v) {
 }
 inline constexpr Version Unpack(uint32_t v) {
     return {static_cast<uint8_t>(v >> 16), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v)};
+}
+inline Str<24> VersionText(Version v) {
+    Str<24> s;
+    s.Num(v.major).Ch('.').Num(v.minor).Ch('.').Num(v.patch);
+    return s;
 }
 
 }  // namespace Rando

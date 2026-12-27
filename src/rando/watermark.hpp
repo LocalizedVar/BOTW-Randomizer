@@ -1,17 +1,17 @@
 #pragma once
-// "Randomizer 0.12.0" in the bottom right corner, always: on the title screen,
+// The name and version in the bottom right corner, always: on the title screen,
 // while loading, in the game and over every menu. Draws the notices, too (notice.hpp).
 #include <cstdint>
 #include "notice.hpp"
 #include "text_util.hpp"
-#include "ui_draw.hpp"
+#include "ui_widgets.hpp"
 #include "version.hpp"
 
 namespace Rando::Watermark {
 
 inline Str<32> Label() {
     Str<32> s;
-    return s.Add("Randomizer ").Num(kRandomizerVersion.major).Ch('.').Num(kRandomizerVersion.minor).Ch('.').Num(kRandomizerVersion.patch);
+    return s.Add("Randomizer ").Add(VersionText(kRandomizerVersion).s);
 }
 // Below the menus' button hints and the game's minimap.
 inline void Draw(Ui::Canvas& c) {

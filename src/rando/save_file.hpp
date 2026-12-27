@@ -128,7 +128,7 @@ inline void OnLoad(const char* path) {
     if (ok) AskSpoiler();
     const bool over = Challenges::OnLoaded();
     base::Log("Save: %s: %u bytes, result %u, RandomizerVersion %s (this build %s), seed '%s'", path, n, static_cast<unsigned>(res),
-              VersionText(r.version).s, VersionText(Pack(kRandomizerVersion)).s, r.seedText);
+              VersionText(Unpack(r.version)).s, VersionText(kRandomizerVersion).s, r.seedText);
     if (over) {
         Toast("This run is over", "Link has fallen. Start a new game to play again.", true);
         return;
@@ -143,7 +143,7 @@ inline void OnLoad(const char* path) {
     // The seed is on the save selection screen; only trouble is worth a message.
     if (res == LoadResult::Ok || res == LoadResult::OkOlder || res == LoadResult::NoFile) return;
     if (ok) {
-        Str<64> t; t.Add("This save was made with Randomizer ").Add(VersionText(r.version).s);
+        Str<64> t; t.Add("This save was made with Randomizer ").Add(VersionText(Unpack(r.version)).s);
         Toast(t.s, "It is newer than yours. Consider updating.", true);
     } else {
         Toast(res == LoadResult::TooNew ? "This save needs a newer Randomizer" : "Randomizer data is damaged",

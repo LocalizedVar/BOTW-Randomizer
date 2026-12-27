@@ -53,8 +53,7 @@ inline void AllowFrom(unsigned kind, int least) {
     static constexpr uint32_t kHash[kSlotCount] = {0x8c270c56, 0xe7ce4453, 0x2fc0d2ab};
     static constexpr int kGreatest[kSlotCount] = {20, 14, 20};
     auto ptr = [](uintptr_t at) { return Plausible(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0; };
-    Pouch::PlainSafeString key;
-    if (!Pouch::MakeString(key, kFlags[kind])) return;
+    const Pouch::PlainSafeString key = Pouch::MakeString(kFlags[kind]);
     const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_GdtManager));
     for (unsigned set = 0; set < 2; ++set) {
         const uintptr_t flags = ptr(ptr(mgr + game::in::gdt::sets + 8 * set));
@@ -103,7 +102,6 @@ inline void OnTick(uintptr_t) {
 
 // Another run, or another save of it.
 inline void Reset(bool fresh) { for (int& n : impl::g_Had) n = -1; impl::g_Fresh = fresh; }
-inline void Init(void (*&onTick)(uintptr_t)) { onTick = impl::OnTick; }     // a place on the game's own frame (pos_hud.hpp, which needs this file)
 
 #else
 inline void Reset(bool) {}

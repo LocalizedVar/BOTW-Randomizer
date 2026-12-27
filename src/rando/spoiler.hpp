@@ -27,7 +27,7 @@
 #include "run_state.hpp"
 #include "shops.hpp"
 #include "stats.hpp"
-#include "ui_font.hpp"
+#include "ui_widgets.hpp"
 
 namespace Rando::Spoiler {
 
@@ -280,7 +280,6 @@ inline void WriteSettings(Text& t, const Run& run) {
         }
 }
 
-inline constexpr const char* kChampionNames[kBeastCount] = {"Revali", "Mipha", "Daruk", "Urbosa"};
 
 // The items hints are about, with where to go for them.
 inline void WriteKeyItems(Text& t, const Run& run, const Names& names) {

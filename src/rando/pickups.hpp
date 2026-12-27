@@ -57,7 +57,8 @@ inline void OnChestItem(uintptr_t chest, const PlainSafeString* item, bool fits,
     PlainSafeString now;
     if (run.active && fits && Plausible(chest) && Plausible(reinterpret_cast<uintptr_t>(item)) && item->top && Eq(item->top, kStandIn)) {
         const int i = FindChest(HashOf(chest));
-        if (i >= 0 && NeedsStandIn(run.placement.item[i]) && MakeString(now, kItemNames[run.placement.item[i]])) {
+        if (i >= 0 && NeedsStandIn(run.placement.item[i])) {
+            now = MakeString(kItemNames[run.placement.item[i]]);
             base::Log("Pickup: chest %u gives %s", kChests[i].hash, now.top);
             item = &now;
         } else {

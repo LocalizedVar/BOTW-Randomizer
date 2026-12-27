@@ -16,7 +16,7 @@ import zlib
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from formats import Sarc, byml_load  # noqa: E402
+from formats import Sarc, aamp, byml_load  # noqa: E402
 
 KINDS = ('Weapon_Sword_', 'Weapon_Lsword_', 'Weapon_Spear_', 'Weapon_Bow_', 'Weapon_Shield_', 'Armor_')
 OBLITERATOR = 'Weapon_Sword_502'
@@ -27,20 +27,8 @@ def crc(s):
 
 
 def general_params(d):
-    """{(object, parameter): raw u32} of a .bgparamlist (AAMP, version 2)."""
-    assert d[:4] == b'AAMP' and struct.unpack_from('<I', d, 4)[0] == 2
-    root = 0x30 + struct.unpack_from('<I', d, 0x14)[0]
-    _, _, _, off, n = struct.unpack_from('<IHHHH', d, root)
-    out = {}
-    for i in range(n):
-        o = root + 4 * off + 8 * i
-        name, po, pn = struct.unpack_from('<IHH', d, o)
-        for k in range(pn):
-            p = o + 4 * po + 8 * k
-            key, packed = struct.unpack_from('<II', d, p)
-            if packed >> 24 in (0, 1, 2):
-                out[name, key] = struct.unpack_from('<I', d, p + 4 * (packed & 0xffffff))[0]
-    return out
+    """{(object, parameter): raw u32} of a .bgparamlist: its truth values (0), floats (1) and numbers (2)."""
+    return {(name, key): struct.unpack_from('<I', d, at)[0] for name, key, kind, at in aamp(d) if kind in (0, 1, 2)}
 
 
 def main():

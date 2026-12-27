@@ -45,8 +45,7 @@ public:
             if (k == KeyResult::Typing) return true;
             m_Typing = false;
             if (k == KeyResult::Done) {
-                while (m_Field.n && m_Field.s[m_Field.n - 1] == ' ') m_Field.s[--m_Field.n] = '\0';
-                m_Search.Clear().Add(m_Field.s);
+                m_Search.Clear().Add(Typed());
                 m_Cur[kShrines] = m_Top[kShrines] = 0;
                 Fill();
                 Play(Sfx::Decide);
@@ -138,8 +137,7 @@ private:
     }
     Str<48> RegionName(unsigned r) const { return Plain([&](Spoiler::Text& t) { Spoiler::Region(t, *m_W.names, r); }); }
     static const char* ChampionName(unsigned i) {
-        static constexpr const char* kNames[kBeastCount] = {"Revali", "Mipha", "Daruk", "Urbosa"};
-        return kNames[i];
+        return kChampionNames[i];
     }
     // What the region hint tells: "In a shrine, Great Plateau". For anything inside a
     // shrine or beast it is the region of the entrance that leads there.

@@ -65,8 +65,8 @@ inline base::Hook<uintptr_t(uintptr_t mgr, const char* name, bool* created)> All
 inline uintptr_t OnAllocParam(uintptr_t mgr, const char* name, bool* created) { return AllocParamHook.original(mgr, Data(name), created); }
 inline base::Hook<bool(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x)> ActorPackHook;
 inline bool OnActorPack(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x) {
-    PlainSafeString model;
-    if (Ours(name) >= 0 && MakeString(model, kItemNames[kSeedItem])) {
+    if (Ours(name) >= 0) {
+        const PlainSafeString model = MakeString(kItemNames[kSeedItem]);
         base::Log("Own items: an object of %s is made", name->top);
         return ActorPackHook.original(mgr, path, request, &model, x);
     }
@@ -75,8 +75,8 @@ inline bool OnActorPack(uintptr_t mgr, void* path, void* request, const PlainSaf
 // Versions 1.0.0 and 1.6.0 make the path themselves, and the others have moved up by one.
 inline base::Hook<bool(uintptr_t mgr, void* request, const PlainSafeString* name, uint32_t x)> FirstActorPackHook;
 inline bool OnFirstActorPack(uintptr_t mgr, void* request, const PlainSafeString* name, uint32_t x) {
-    PlainSafeString model;
-    if (Ours(name) >= 0 && MakeString(model, kItemNames[kSeedItem])) {
+    if (Ours(name) >= 0) {
+        const PlainSafeString model = MakeString(kItemNames[kSeedItem]);
         base::Log("Own items: an object of %s is made", name->top);
         return FirstActorPackHook.original(mgr, request, &model, x);
     }
@@ -130,16 +130,17 @@ inline MessageString OnFindMessage(const void* set, const char* label) {
 // inventory item's name is a SafeString.
 inline base::Hook<void(const PlainSafeString* name, void* out, int n)> IconHook;
 inline void OnIcon(const PlainSafeString* name, void* out, int n) {
-    PlainSafeString icon;
     const int own = Ours(name);
-    IconHook.original(own >= 0 && MakeString(icon, Own(static_cast<unsigned>(own)).icon) ? &icon : name, out, n);
+    if (own < 0) return IconHook.original(name, out, n);
+    const PlainSafeString icon = MakeString(Own(static_cast<unsigned>(own)).icon);
+    IconHook.original(&icon, out, n);
 }
 inline base::Hook<void(uintptr_t item, void* out)> PouchIconHook;
 inline void OnPouchIcon(uintptr_t item, void* out) {
     const uintptr_t make = base::At(game::makeItemIconPath);
     const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + game::in::pouchItem::name)) : -1;
-    PlainSafeString icon;
-    if (own < 0 || !MakeString(icon, Own(static_cast<unsigned>(own)).icon)) return PouchIconHook.original(item, out);
+    if (own < 0) return PouchIconHook.original(item, out);
+    const PlainSafeString icon = MakeString(Own(static_cast<unsigned>(own)).icon);
     reinterpret_cast<void (*)(const PlainSafeString*, void*, int)>(make)(&icon, out, -1);
 }
 

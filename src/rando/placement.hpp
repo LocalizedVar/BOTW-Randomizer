@@ -35,6 +35,7 @@ inline constexpr uint16_t kNoItem = 0xFFFF;
 //   1062-     the side quests of QuestTable::kQuests, whoever hands out the reward, and at the
 //            end the four songs of the Champions' Ballad (kFirstBallad), which are the DLC's
 inline constexpr unsigned kMonkCount = 120, kStatueCount = 30, kBeastCount = 4;
+inline constexpr const char* kChampionNames[kBeastCount] = {"Revali", "Mipha", "Daruk", "Urbosa"};
 inline constexpr unsigned kFirstStatue = kMonkCount, kFirstChampion = kFirstStatue + kStatueCount;
 inline constexpr unsigned kFirstHeart = kFirstChampion + kBeastCount, kFirstKorok = kFirstHeart + kBeastCount;
 inline constexpr uint8_t kDlcMonks[] = {120, 122, 123, 135};

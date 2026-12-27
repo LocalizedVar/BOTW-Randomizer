@@ -447,7 +447,7 @@ inline void Init() {
     impl::EatMotionHook.Set(game::OnUiActorMgr_playUseItemAnim, impl::OnEatMotion);
     impl::CookHook.Set(game::CookPotRoot_handleMessage, impl::OnCook);
     Notice::g_Ready.store(true, std::memory_order_relaxed);
-    PosHud::impl::g_OnTick[2] = impl::OnTick;
+    PosHud::impl::g_OnTick.Add(impl::OnTick);
 }
 
 #else
