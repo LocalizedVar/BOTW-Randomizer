@@ -2,7 +2,7 @@
 // The panel in the top right corner (section On-Screen Tracker): the time, and what the
 // Divine Beasts, the Great Plateau and Ganon still take.
 //
-// What a Divine Beast takes is written down here by hand, unlike needs_table.hpp, which is on
+// What a Divine Beast takes is written down by hand (beast_quests.hpp), unlike needs_table.hpp, which is on
 // the safe side and would light up a dozen icons for each. It never decides where anything is.
 // Only abilities that are items in this run are shown. With shuffled entrances a beast is
 // reached through another gate, so its row has what THAT way takes; a shrine only a quest or a
@@ -10,6 +10,7 @@
 //
 // No game access here; tracker_host.hpp has it.
 #include <cstdint>
+#include "beast_quests.hpp"
 #include "entrances.hpp"
 #include "icons.hpp"
 #include "needs_table.hpp"
@@ -45,8 +46,7 @@ struct Needs {
     }
 };
 
-inline constexpr uint32_t kFight = Bit(Ability::Weapon) | Bit(Ability::Bow);
-inline constexpr uint32_t kWarmth = Bit(Ability::Armor) | Bit(Ability::Eat);     // against heat, too: elixirs
+using BeastQuests::kFight, BeastQuests::kQuest, BeastQuests::kWarmth;
 
 // One of `any` is needed. If one of them isn't an item in this run, Link can already.
 inline void AddAny(Needs& n, const Run& r, const State& s, uint32_t any) {
@@ -61,16 +61,6 @@ inline void AddAny(Needs& n, const Run& r, const State& s, uint32_t any) {
     }
     if (show >= 0) n.Add(static_cast<Icons::Pic>(show), have);
 }
-
-// What the way to each Divine Beast takes: its quest, until it can be entered.
-inline constexpr uint32_t kQuest[kBeastCount][5] = {
-    {Bit(Ability::Talk), Bit(Ability::Bow), kWarmth, 0, 0},    // Medoh: Teba, his targets and the cannons, the cold up there
-    {Bit(Ability::Talk), Bit(Ability::Ride), Bit(Ability::Bow), Bit(Ability::Swim),
-     Bit(Ability::Armor)},                                              // Ruta: on Sidon's back, shock arrows, up its waterfalls in Zora armor
-    {Bit(Ability::Talk), Bit(Ability::Whistle), kWarmth, kFight, 0},    // Rudania: Yunobo goes and stops by whistle, the heat, monsters at the bridge
-    {Bit(Ability::Talk), Bit(Ability::Armor), Bit(Ability::Ride), Bit(Ability::Shield),
-     Bit(Ability::Bow)},    // Naboris: dressed for Gerudo Town, on a sand seal with a shield, bomb arrows
-};
 
 inline constexpr uint32_t kAnything = 0xdfb18;           // gen_needs.py's QUEST
 

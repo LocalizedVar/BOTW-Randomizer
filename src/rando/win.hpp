@@ -10,6 +10,7 @@
 #include "entrances.hpp"
 #include "notice.hpp"
 #include "run_state.hpp"
+#include "win_places.hpp"
 
 namespace Rando::Win {
 
@@ -40,7 +41,6 @@ inline Str<112> Describe(const Values& v, const Progress& p) {
     return s;
 }
 
-inline constexpr float kSanctum[3] = {-254, 297, -1061};
 inline float AwayFrom(const float* at) {               // the distance on the map, squared
     const float x = at[0] - kSanctum[0], z = at[2] - kSanctum[2];
     return x * x + z * z;
@@ -49,8 +49,6 @@ inline bool Forbidden(const float* at) {
     const float d2 = AwayFrom(at), y = at[1] - kSanctum[1];
     return (y > -11 && y < 33 && d2 < 38.0f * 38.0f) || (y > -117 && y <= -11 && d2 < 55.0f * 55.0f);
 }
-// In front of the Shrine of Resurrection, where the game's own map point StartPoint_Start is.
-inline constexpr float kOutside[3] = {-1102.17f, 235.49f, 1880.04f};
 
 }  // namespace Rando::Win
 

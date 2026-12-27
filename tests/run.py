@@ -22,7 +22,7 @@ INC = os.path.join(ROOT, 'src')
 sys.path.insert(0, ROOT)
 from build import SDK  # noqa: E402
 TESTS = ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test',
-         'hint_test', 'stats_test', 'tracker_test', 'shop_test', 'message_test', 'old_runs_test')
+         'hint_test', 'stats_test', 'tracker_test', 'shop_test', 'message_test', 'route_test', 'old_runs_test')
 OLD_RUNS = 'e92c1f15'         # what old_runs_test.cpp printed with the headers of 1.1.0
 
 
@@ -92,6 +92,7 @@ def run_all(tmp):
         times.append(f'{time.time() - begun:5.1f} s  compiling')
         old = ex.submit(run, [f'{tmp}\\old_runs_test.exe'])
         jobs = [ex.submit(run, [f'{tmp}\\shop_test.exe']),
+                ex.submit(run, [f'{tmp}\\route_test.exe']),
                 ex.submit(run, [f'{tmp}\\entrance_test.exe']),
                 ex.submit(run, [f'{tmp}\\enemy_test.exe']),
                 ex.submit(run, [f'{tmp}\\stats_test.exe']),

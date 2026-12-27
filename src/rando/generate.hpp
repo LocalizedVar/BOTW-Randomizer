@@ -30,8 +30,8 @@ inline Ability PlateauHit(const Values& vals, uint64_t seed) {
     return in(Ability::Bow) && Stream(seed, "abilities/hit").Below(2) ? Ability::Bow : Ability::Weapon;
 }
 
-// The abilities that getting to a chest may take, and the runes. `hit` from PlateauHit.
-inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability hit) {
+// The abilities that getting to a chest may take, and the runes.
+inline uint32_t RawNeeds(unsigned chest, const Entrances::Map& doors) {
     const Entry& c = kChests[chest];
     uint32_t need = 0;
     if (c.shrine != kNoShrine) need = NeedsTable::kInside[c.shrine] | NeedsTable::kGate[doors.from[c.shrine]];
@@ -40,8 +40,12 @@ inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability 
         need = c.flags & (kWarm | kFirst) ? 0 : Bit(Ability::Eat);
         for (const NeedsTable::Chest& p : NeedsTable::kPlateauChests) if (p.hash == c.hash) need |= p.need;
     }
-    if (need & NeedsTable::kHit) need = (need & ~NeedsTable::kHit) | (hit == Ability::Count ? 0 : Bit(hit));
     return need;
+}
+// The same with an ability for kHit: `hit` from PlateauHit.
+inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability hit) {
+    const uint32_t need = RawNeeds(chest, doors);
+    return need & NeedsTable::kHit ? (need & ~NeedsTable::kHit) | (hit == Ability::Count ? 0 : Bit(hit)) : need;
 }
 
 // THE GREAT PLATEAU is a world of its own, as Link can't leave it before its four shrines are done and he has talked to the Old Man. So it holds

@@ -195,7 +195,8 @@ int main(int argc, char** argv) {
             Parts p = Read(n);
             CHECK(p["RUN"][2][1] == seed && Rows(p, "CHESTS") == there && Rows(p, "MASTER MODE CHESTS") == (dlc ? master : 0) &&
                   Rows(p, "SETTINGS") == kSettingCount - 6 && Rows(p, "KEYWORDS") == kSectionCount &&
-                  Rows(p, "KEY ITEMS") == Hints::kItemHints - 1 + (k % 5 == 1) - kAbilityCount + CountFlags(v[Id::LinkAbilities]));
+                  Rows(p, "KEY ITEMS") == Hints::kItemHints - 1 + (k % 5 == 1) - kAbilityCount + CountFlags(v[Id::LinkAbilities]) - (v[Id::LinkAbilities] == Val::AbilitiesAll));      // he starts with one
+            CHECK(Rows(p, "ROUTE") >= 6 && p["ROUTE"].back()[1] == "Calamity Ganon" && p["ROUTE"].back()[5] == "Central" && p["ROUTE"][1][5] == "Great Plateau");
             CHECK(Rows(p, "SHOPS") == (k % 4 != 3 ? Shops::kGoodCount : 0));
             CHECK(Rows(p, "KOROKS") == (k % 2 ? KorokTable::kKorokCount : 0));
             CHECK(Rows(p, "REWARDS") ==

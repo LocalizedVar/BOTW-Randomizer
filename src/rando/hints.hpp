@@ -94,6 +94,10 @@ struct Where {
     uint16_t index;             // Chest types: row of ChestPlaces::kRows; Statue, Champion, BeastHeart, Korok, Quest: counted from 0
     int8_t inside;              // the shrine or beast it is in, as entrances.hpp counts; -1: none
 };
+inline const char* From(Where::Type type) {
+    static constexpr const char* kFrom[] = {"Old Man", "Chest", "Chest", "Monk", "Goddess Statue", "Champion", "Heart Container", "Chest", "Korok", "Side Quest"};
+    return kFrom[type];
+}
 inline Where FindItem(const Run& r, unsigned item) {
     const uint16_t want = kItems[item].item;
     const Placement& p = r.placement;

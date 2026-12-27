@@ -12,6 +12,7 @@
 #include "entrances.hpp"
 #include "hints.hpp"
 #include "loose_items.hpp"
+#include "route.hpp"
 #include "run_state.hpp"
 #include "shops.hpp"
 #include "stats.hpp"
@@ -269,38 +270,50 @@ inline void WriteSettings(Text& t, const Run& run) {
         }
 }
 
+// "<from> | <place> | <way in> | <region>" of an answer. `from`: null for what it is by itself.
+inline void WhereTo(Text& t, const Names& names, const Hints::Answer& a, unsigned col, const char* from = nullptr) {
+    using W = Hints::Where;
+    t.Add(from ? from : Hints::From(a.where.type)).Bar(col);
+    if (a.where.type == W::Chest) Place(t, names, ChestPlaces::kRows[a.where.index]);
+    else if (a.where.type == W::Korok) { t.Add("Near "); Landmark(t, names, KorokTable::kKoroks[a.where.index].place); }
+    else if (a.where.type == W::Statue) t.Add("Trade ").Num(a.where.index + 1);
+    else if (a.where.type == W::Quest) t.Add(QuestTable::kQuests[a.where.index].title);
+    else if (a.where.type == W::Nowhere) t.Add("Temple of Time");
+    else ShrineOrBeast(t, names, static_cast<unsigned>(a.where.inside));
+    t.Bar(col + 32);
+    if (a.gate >= 0) ShrineOrBeast(t, names, static_cast<unsigned>(a.gate));
+    t.Bar(col + 64);
+    if (a.star) Region(t, names, a.spot.region);
+}
+
+// From waking up to Calamity Ganon. Takes: what to have for it by then, on the safe side.
+inline void WriteRoute(Text& t, const Run& run, const Names& names) {
+    static Route::Steps s_Steps;                           // too big for the stack of the thread that writes this
+    Route::Build(run, s_Steps);
+    t.Part("ROUTE").Add("Step").Bar(6).Add("Get").Bar(32).Add("From").Bar(50).Add("Place").Bar(82).Add("Way In").Bar(114).Add("Region").Bar(132).Add("Takes").Line();
+    for (unsigned i = 0; i < s_Steps.count; ++i) {
+        const Route::Step& s = s_Steps.list[i];
+        t.Num(i + 1).Bar(6).Add(Route::Name(run, s).s).Bar(32);
+        const char* const place = Route::PlaceOf(s);
+        if (!place) WhereTo(t, names, Route::Inside(s), 50, Route::From(s));
+        else {
+            t.Add(Route::From(s)).Bar(50).Add(place).Bar(82).Bar(114);
+            if (s.at.star) Region(t, names, s.at.spot.region);
+        }
+        t.Bar(132).Add(Route::Takes(run, s).s).Line();
+    }
+}
 
 // The items hints are about, with where to go for them.
 inline void WriteKeyItems(Text& t, const Run& run, const Names& names) {
     const Entrances::Map gates = Entrances::Build(run.values, run.seed);
     t.Part("KEY ITEMS").Add("Item").Bar(24).Add("From").Bar(42).Add("Place").Bar(74).Add("Way In").Bar(106).Add("Region").Line();
     for (unsigned i = 0; i < Hints::kItemHints; ++i) {
-        using W = Hints::Where;
         if ((IsAbility(Hints::kItems[i].item) || Hints::kItems[i].item == kMasterSword) && !Hints::Hidden(run, i)) continue;
         const Hints::Answer a = Hints::Ask(run, gates, 0, Hints::kFirstItem + i);
         Item(t, names, Hints::kItems[i].item);
         t.Bar(24);
-        switch (a.where.type) {
-            case W::Nowhere: t.Add("Old Man"); break;
-            case W::Monk: t.Add("Monk"); break;
-            case W::Statue: t.Add("Goddess Statue"); break;
-            case W::Champion: t.Add("Champion"); break;
-            case W::BeastHeart: t.Add("Heart Container"); break;
-            case W::Korok: t.Add("Korok"); break;
-            case W::Quest: t.Add("Side Quest"); break;
-            default: t.Add("Chest");
-        }
-        t.Bar(42);
-        if (a.where.type == W::Chest) Place(t, names, ChestPlaces::kRows[a.where.index]);
-        else if (a.where.type == W::Korok) { t.Add("Near "); Landmark(t, names, KorokTable::kKoroks[a.where.index].place); }
-        else if (a.where.type == W::Statue) t.Add("Trade ").Num(a.where.index + 1);
-        else if (a.where.type == W::Quest) t.Add(QuestTable::kQuests[a.where.index].title);
-        else if (a.where.type == W::Nowhere) t.Add("Temple of Time");
-        else ShrineOrBeast(t, names, static_cast<unsigned>(a.where.inside));
-        t.Bar(74);
-        if (a.gate >= 0) ShrineOrBeast(t, names, static_cast<unsigned>(a.gate));
-        t.Bar(106);
-        if (a.star) Region(t, names, a.spot.region);
+        WhereTo(t, names, a, 42);
         t.Line();
     }
 }
@@ -518,6 +531,7 @@ inline uint32_t Write(const Run& run, const Names& names, char* out, uint32_t ca
     Text t(out, cap);
     WriteRun(t, run);
     WriteSettings(t, run);
+    WriteRoute(t, run, names);
     WriteKeyItems(t, run, names);
     WriteEntrances(t, run, names);
     WriteRewards(t, run, names);
