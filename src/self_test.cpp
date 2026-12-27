@@ -74,7 +74,7 @@ base::Hook<void(void* timeMgr)> g_Clock;
 int g_Hour = -1;
 void OnClock(void* timeMgr) {
     if (const uintptr_t info = g_Hour >= 0 ? Rando::Challenges::impl::PlayerInfo() : 0; info && Rando::Challenges::impl::Life(info) > 0) Rando::Challenges::impl::SetLife(info, 12);       // and he can't die
-    if (g_Hour >= 0 && game::Has(game::at->TimeMgr_setTime)) base::Call<void(void*, float)>(game::at->TimeMgr_setTime)(timeMgr, static_cast<float>(g_Hour * 15));
+    if (g_Hour >= 0 && game::Has(game::TimeMgr_setTime)) base::Call<void(void*, float)>(game::TimeMgr_setTime)(timeMgr, static_cast<float>(g_Hour * 15));
     g_Clock.original(timeMgr);
 }
 void ReadHour() {
@@ -142,7 +142,7 @@ void ReadAutopilot() {
         while (*c >= '0' && *c <= '9') v = v * 10 + (*c++ - '0');
         if (minus) v = -v;
     }
-    base::pad::Pretend(mask, static_cast<float>(stick[0]) / 100.0f, static_cast<float>(stick[1]) / 100.0f);
+    base::pad::Pretend(mask, {.leftX = static_cast<float>(stick[0]) / 100.0f, .leftY = static_cast<float>(stick[1]) / 100.0f});
 #if SELF_TEST == 2
     // "sd:/enemies.txt": one digit, the choice of Enemy Spawns, under the newest rules whatever the save says.
     ReadHour();
@@ -169,7 +169,7 @@ void ReadAutopilot() {
         if (stick[3] == 9999) {                 // into shrine number stick[4]
             const auto& t = Rando::Entrances::impl::Inside(static_cast<unsigned>(stick[4]));
             base::Log("test: into %s %s", t.map.s, t.pos.s);
-            base::Call<void(const char*, const char*, void*)>(game::at->startWarpDemo)(t.map.s, t.pos.s, nullptr);
+            base::Call<void(const char*, const char*, void*)>(game::startWarpDemo)(t.map.s, t.pos.s, nullptr);
             return;
         }
         for (int i = 0; i < 3; ++i) Rando::DebugHost::impl::g_WarpTo[i] = static_cast<float>(stick[3 + i]);
@@ -208,8 +208,8 @@ void SelfTest() {
               "text", 0x123456789abcul);
     base::Log("test: readable: main %x, nothing %x", static_cast<unsigned>(base::Readable(base::g_Main, 0x1000)), static_cast<unsigned>(base::Readable(0x1000, 0x1000)));
 #if SELF_TEST == 2
-    g_Clock.Set(game::at->TimeMgr_calc, OnClock);
+    g_Clock.Set(game::TimeMgr_calc, OnClock);
 #endif
-    base::Log("test: hook %d", g_Frame.Set(game::at->GameFrameworkNx_procDraw, OnFrame));
+    base::Log("test: hook %d", g_Frame.Set(game::GameFrameworkNx_procDraw, OnFrame));
 }
 #endif

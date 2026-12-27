@@ -31,16 +31,16 @@
 // Our own texts are looked up by their label, which own_item_hooks.hpp answers.
 #include <atomic>
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
 #include "events.hpp"
 #include "notice.hpp"
 #include "own_items.hpp"
 #include "talk_table.hpp"
 #include "talk_table_100.hpp"
-#include "../game/versions.hpp"
+#include "game/version.hpp"
 
 namespace Rando::TalkTable { inline const Table* g_Table = &v190::kTable; }     // the running game's
 
@@ -117,7 +117,7 @@ inline bool Prepare(Slot& s, uintptr_t fc, unsigned row) {
     s.entries = U64(fc + 0x40);
     s.row = static_cast<uint16_t>(row);
     // Of the flows in the table, 1.6.0 has one with an event less at its end, and is the same otherwise.
-    const uint16_t events = game::running->content == game::Content::k160 && Eq(r.flow, "MiniGame_HorseRace") ? 262 : r.events;
+    const uint16_t events = game::g_Column == game::k160 && Eq(r.flow, "MiniGame_HorseRace") ? 262 : r.events;
     if (*reinterpret_cast<const uint16_t*>(fc + 0x16) != events || !Plausible(s.events) || !Plausible(s.entries)) return false;
     const uint16_t entries = *reinterpret_cast<const uint16_t*>(fc + 0x18);
     for (unsigned i = 0; i < r.count; ++i) {
@@ -301,11 +301,11 @@ inline void SetLocked(bool talk, bool ride) {
 }
 
 inline void Init() {
-    if (game::running->content == game::Content::k100) TalkTable::g_Table = &TalkTable::v100::kTable;
+    if (game::g_Column == game::k100) TalkTable::g_Table = &TalkTable::v100::kTable;
     Events::impl::g_OnLoad[0] = impl::OnLoad;
     Events::impl::g_OnUnload[0] = impl::OnUnload;
-    impl::BuildHook.Set(game::at->Builder_Build, impl::OnBuild);
-    impl::SetHook.Set(game::at->MessageMgr_getMessageSet, impl::OnSet);
+    impl::BuildHook.Set(game::Builder_Build, impl::OnBuild);
+    impl::SetHook.Set(game::MessageMgr_getMessageSet, impl::OnSet);
 }
 
 #else

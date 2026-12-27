@@ -11,10 +11,11 @@
 // TextInfo (both builds): +0 const char16_t* text, +8 int length, +0xc int length
 // of the buffer to make. A text box's name is at +0xb8.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chests.hpp"
 
 namespace Rando::IntroText {
@@ -44,8 +45,8 @@ struct TextInfo { const char16_t* text; int32_t length, buffer; };
 inline base::Hook<void(uintptr_t searcher, TextInfo* out, const char* label, void* layout, uintptr_t box)> SearchTextHook;
 inline void OnSearchText(uintptr_t searcher, TextInfo* out, const char* label, void* layout, uintptr_t box) {
     SearchTextHook.original(searcher, out, label, layout, box);
-    if (!g_Set || !out || !box || *reinterpret_cast<const uintptr_t*>(searcher + game::in->textSearcher.messages) != g_Set) return;
-    const char* pane = reinterpret_cast<const char*>(box + game::in->textBox.name);
+    if (!g_Set || !out || !box || *reinterpret_cast<const uintptr_t*>(searcher + game::in::textSearcher::messages) != g_Set) return;
+    const char* pane = reinterpret_cast<const char*>(box + game::in::textBox::name);
     for (const Line& l : kLines) {
         if (!Eq(pane, l.pane)) continue;
         int n = 0;
@@ -58,8 +59,8 @@ inline void OnSearchText(uintptr_t searcher, TextInfo* out, const char* label, v
 }  // namespace impl
 
 inline void Init() {
-    impl::MessageSetHook.Set(game::at->MessageMgr_getLayoutMessageSet, impl::OnMessageSet);
-    impl::SearchTextHook.Set(game::at->TextSearcher_SearchText, impl::OnSearchText);
+    impl::MessageSetHook.Set(game::MessageMgr_getLayoutMessageSet, impl::OnMessageSet);
+    impl::SearchTextHook.Set(game::TextSearcher_SearchText, impl::OnSearchText);
 }
 
 #else

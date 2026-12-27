@@ -23,10 +23,11 @@
 #include <cstdint>
 #include "placement.hpp"
 #if SWITCH_BUILD
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chests.hpp"
 #include "notice.hpp"
 #include "skip.hpp"
@@ -55,7 +56,7 @@ inline bool Special(const char* name) { const int own = FindOwn(name); return ow
 inline base::Hook<bool(uintptr_t info, void* row, const char* name, bool log)> ActorRowHook;
 inline bool OnActorRow(uintptr_t info, void* row, const char* name, bool log) {
     // The window that shows what was found: there it has the Paraglider's row.
-    const bool shown = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) == base::At(game::at->return_ScreenMessageGet_onOpenStart);
+    const bool shown = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) == base::At(game::return_ScreenMessageGet_onOpenStart);
     return ActorRowHook.original(info, row, shown && Special(name) ? kItemNames[kParagliderItem] : Data(name), log);
 }
 inline base::Hook<bool(uintptr_t info, const char* name, uint32_t tag)> TagHook;
@@ -135,8 +136,8 @@ inline void OnIcon(const PlainSafeString* name, void* out, int n) {
 }
 inline base::Hook<void(uintptr_t item, void* out)> PouchIconHook;
 inline void OnPouchIcon(uintptr_t item, void* out) {
-    const uintptr_t make = base::At(game::at->makeItemIconPath);
-    const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + game::in->pouchItem.name)) : -1;
+    const uintptr_t make = base::At(game::makeItemIconPath);
+    const int own = make && Plausible(item) ? Ours(reinterpret_cast<const PlainSafeString*>(item + game::in::pouchItem::name)) : -1;
     PlainSafeString icon;
     if (own < 0 || !MakeString(icon, Own(static_cast<unsigned>(own)).icon)) return PouchIconHook.original(item, out);
     reinterpret_cast<void (*)(const PlainSafeString*, void*, int)>(make)(&icon, out, -1);
@@ -145,16 +146,16 @@ inline void OnPouchIcon(uintptr_t item, void* out) {
 }  // namespace impl
 
 inline void Init() {
-    impl::ActorRowHook.Set(game::at->InfoData_getActorIter, impl::OnActorRow);
-    impl::TagHook.Set(game::at->InfoData_hasTag, impl::OnTag);
-    impl::AllocParamHook.Set(game::at->ActorParamMgr_allocParam, impl::OnAllocParam);
-    if (game::running->content != game::Content::k180)
-        impl::FirstActorPackHook.Set(game::at->ActorParamMgr_requestLoadActorPack, impl::OnFirstActorPack);
-    else impl::ActorPackHook.Set(game::at->ActorParamMgr_requestLoadActorPack, impl::OnActorPack);
-    if (game::Has(game::at->MessageSet_findMessageToo)) impl::FindMessageHook.Set(game::at->MessageSet_findMessageToo, impl::OnFindMessage);
-    impl::FindMessageHook.Set(game::at->MessageSet_findMessage, impl::OnFindMessage);
-    impl::IconHook.Set(game::at->makeItemIconPath, impl::OnIcon);
-    impl::PouchIconHook.Set(game::at->makePouchItemIconPath, impl::OnPouchIcon);
+    impl::ActorRowHook.Set(game::InfoData_getActorIter, impl::OnActorRow);
+    impl::TagHook.Set(game::InfoData_hasTag, impl::OnTag);
+    impl::AllocParamHook.Set(game::ActorParamMgr_allocParam, impl::OnAllocParam);
+    if (game::g_Column > game::k182)
+        impl::FirstActorPackHook.Set(game::ActorParamMgr_requestLoadActorPack, impl::OnFirstActorPack);
+    else impl::ActorPackHook.Set(game::ActorParamMgr_requestLoadActorPack, impl::OnActorPack);
+    if (game::Has(game::MessageSet_findMessageToo)) impl::FindMessageHook.Set(game::MessageSet_findMessageToo, impl::OnFindMessage);
+    impl::FindMessageHook.Set(game::MessageSet_findMessage, impl::OnFindMessage);
+    impl::IconHook.Set(game::makeItemIconPath, impl::OnIcon);
+    impl::PouchIconHook.Set(game::makePouchItemIconPath, impl::OnPouchIcon);
 }
 
 #else

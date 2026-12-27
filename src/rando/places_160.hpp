@@ -1,5 +1,5 @@
 #pragma once
-// Version 1.6.0: places inside functions, for what its compiler made a part of its callers. rando/inlined.hpp uses them.
+// Version 1.6.0: places inside functions, for what its compiler made a part of its callers. inlined.hpp uses them.
 #include <cstdint>
 
 namespace game::v160 {

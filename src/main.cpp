@@ -3,7 +3,7 @@
 #include "base/log.hpp"
 #include "base/pad.hpp"
 #include "base/screen.hpp"
-#include "game/versions.hpp"
+#include "game/version.hpp"
 #include "rando/rando.hpp"
 
 #if SELF_TEST
@@ -12,7 +12,7 @@ void SelfTest();
 
 // Before the game's own main function; see base/start.cpp.
 void ModMain() {
-    base::Log("started, game version %s", game::running->name);
+    base::Log("started, game version %s", game::g_Running->name);
     base::StartFiles();
     base::pad::Start();
     base::screen::Start();

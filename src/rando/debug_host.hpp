@@ -17,12 +17,13 @@
 //   named kSpotName that no map has. uking::SceneMgr::getMapPosition (0x89646c /
 //   0xcf5dac), through which every such name goes, answers it with our numbers.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
-#include "../base/pad.hpp"
-#include "../base/screen.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
+#include "base/pad.hpp"
+#include "base/screen.hpp"
 #include "debug_menu.hpp"
 #include "pouch.hpp"
 #include "title_menu.hpp"
@@ -106,14 +107,14 @@ inline bool Overworld() {
 
 inline bool Move(uintptr_t player, const float (&to)[3], bool first) {
     float mtx[12];
-    for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(player + game::in->actor.matrix + 4 * i);
+    for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(player + game::in::actor::matrix + 4 * i);
     mtx[3] = to[0]; mtx[7] = to[1]; mtx[11] = to[2];
     return PosHud::impl::SetPlayerMtx(reinterpret_cast<void*>(player), mtx, first);
 }
 
 // The game's own fast travel to any place in the overworld; false: not possible here.
 inline bool Travel(const float (&to)[3]) {
-    const uintptr_t travel = base::At(game::at->startWarpDemo);
+    const uintptr_t travel = base::At(game::startWarpDemo);
     if ((!MapPositionHook.original && !FindPositionHook.original) || !travel || !Overworld()) return false;
     for (int i = 0; i < 3; ++i) g_Spot[i] = to[i];
     g_Square = Ui::MapSquare(to[0], to[2]);
@@ -242,8 +243,8 @@ inline void OnDraw(base::screen::Size) {
 }  // namespace impl
 
 inline void Init() {
-    if (game::running->content == game::Content::k160) impl::FindPositionHook.Set(game::at->SceneMgr_getMapPosition, impl::OnFindPosition);
-    else impl::MapPositionHook.Set(game::at->SceneMgr_getMapPosition, impl::OnMapPosition);
+    if (game::g_Column == game::k160) impl::FindPositionHook.Set(game::SceneMgr_getMapPosition, impl::OnFindPosition);
+    else impl::MapPositionHook.Set(game::SceneMgr_getMapPosition, impl::OnMapPosition);
     PosHud::impl::g_OnTick[0] = impl::OnTick;
     base::screen::OnFrame(impl::OnDraw);
 }

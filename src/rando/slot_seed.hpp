@@ -13,10 +13,11 @@
 #include "run_state.hpp"
 #include "text_util.hpp"
 #if SWITCH_BUILD
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #endif
 
 namespace Rando::SlotSeed {
@@ -82,8 +83,8 @@ inline base::Hook<uintptr_t(uintptr_t saves, uint32_t rank, bool c)> SlotInfoHoo
 inline uintptr_t OnSlotInfo(uintptr_t saves, uint32_t rank, bool c) {
     const uintptr_t r = SlotInfoHook.original(saves, rank, c);
     if (g_InSlot) {
-        const uintptr_t off = r - saves - game::in->saves.slots;     // wraps for the game's "no such slot"
-        const uint32_t size = game::in->saves.slotSize;
+        const uintptr_t off = r - saves - game::in::saves::slots;     // wraps for the game's "no such slot"
+        const uint32_t size = game::in::saves::slotSize;
         g_Slot = off % size == 0 && off / size < kSlots ? static_cast<int>(off / size) : -1;
     }
     return r;
@@ -125,11 +126,11 @@ inline void OnSlotButton(void* screen, uint32_t row) { InSlot([](void* s, uint32
 }  // namespace impl
 
 inline void Init() {
-    if (game::running->content == game::Content::k160) impl::SlotNumberHook.Set(game::at->SaveSystem_getSlotInfoByRecency, impl::OnSlotNumber);
-    else impl::SlotInfoHook.Set(game::at->SaveSystem_getSlotInfoByRecency, impl::OnSlotInfo);
-    impl::FormatDateHook.Set(game::at->formatDate, impl::OnFormatDate);
-    impl::SlotPanesHook.Set(game::at->ScreenSystemWindow01_setSaveSlotInfoPanes, impl::OnSlotPanes);
-    impl::SlotButtonHook.Set(game::at->ScreenSystemWindow01_setSaveSlotButtonInfoPanes, impl::OnSlotButton);
+    if (game::g_Column == game::k160) impl::SlotNumberHook.Set(game::SaveSystem_getSlotInfoByRecency, impl::OnSlotNumber);
+    else impl::SlotInfoHook.Set(game::SaveSystem_getSlotInfoByRecency, impl::OnSlotInfo);
+    impl::FormatDateHook.Set(game::formatDate, impl::OnFormatDate);
+    impl::SlotPanesHook.Set(game::ScreenSystemWindow01_setSaveSlotInfoPanes, impl::OnSlotPanes);
+    impl::SlotButtonHook.Set(game::ScreenSystemWindow01_setSaveSlotButtonInfoPanes, impl::OnSlotButton);
 }
 
 #else

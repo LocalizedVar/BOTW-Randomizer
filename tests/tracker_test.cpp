@@ -3,10 +3,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <string>
 #include "test_ui.hpp"
-#include "game/versions/v100.hpp"
-#include "game/versions/v160.hpp"
-#include "game/versions/v182.hpp"
-#include "game/versions/v190.hpp"
+#include "rando/game_places.hpp"
 #include "rando/tracker.hpp"
 #include "rando/notice.hpp"
 #include "rando/welcome.hpp"
@@ -35,12 +32,13 @@ struct PcFiles {
         return ok;
     }
 };
-static const game::Layout* LayoutOf(const std::string& version) {        // of the dump the test reads
-    if (version == "1.9.0") return &game::v190::kLayout;
-    if (version == "1.0.0") return &game::v100::kLayout;
-    if (version == "1.6.0") return &game::v160::kLayout;
-    if (version == "1.8.2" || version == "1.8.1") return &game::v182::kLayout;
-    return nullptr;
+static bool Choose(const std::string& version) {               // the one of the dump the test reads
+    if (version == "1.9.0") game::g_Column = game::k190;
+    else if (version == "1.8.2" || version == "1.8.1") game::g_Column = game::k182;
+    else if (version == "1.6.0") game::g_Column = game::k160;
+    else if (version == "1.0.0") game::g_Column = game::k100;
+    else return false;
+    return true;
 }
 static bool PutCell(unsigned x, unsigned y, unsigned w, unsigned h, const uint8_t* p) {
     CHECK(y >= 512 && x + w <= (unsigned)kAtlasW && y + h <= (unsigned)kAtlasH);
@@ -75,10 +73,10 @@ int main(int argc, char** argv) {
     int reads = 0, steps = 0;
     if (argc > 2 && argv[2][0] != '-') {
         const std::vector<uint8_t> version = Load((std::string(argv[2]) + "/System/Version.txt").c_str());
-        const game::Layout* const in = LayoutOf(std::string(version.begin(), version.end()));
-        CHECK(in);
-        if (!in) return 1;
-        const Icons::Places places = {{in->symbols.orb, in->symbols.beasts}};
+        const bool known = Choose(std::string(version.begin(), version.end()));
+        CHECK(known);
+        if (!known) return 1;
+        const Icons::Places places = {{game::in::symbols::orb, game::in::symbols::beasts}};
         static Icons::Loader none;                                 // no files at all: gives up, breaks nothing
         for (steps = 0; !none.Finished() && steps < 100; ++steps) none.Step(PcFiles{"no such folder", &reads}, PutCell, {});
         CHECK(none.Finished() && none.Count() == 0);

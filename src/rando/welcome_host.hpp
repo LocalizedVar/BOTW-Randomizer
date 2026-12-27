@@ -3,10 +3,10 @@
 #include <cstdint>
 #include "welcome.hpp"
 #if SWITCH_BUILD
-#include "../base/files.hpp"
-#include "../base/game_module.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/files.hpp"
+#include "base/game_module.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
 #include "entrance_hooks.hpp"
 #include "pos_hud.hpp"
 #include "presets.hpp"
@@ -110,7 +110,7 @@ inline void OnFlowUnload(uintptr_t file) {
 enum Stage : uint8_t { kNothing, kAsleep, kAwake, kTalking };
 inline volatile uint8_t g_Stage = kNothing;
 
-inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::at->var_EventMgr); return Plausible(m) ? m : 0; }
+inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::var_EventMgr); return Plausible(m) ? m : 0; }
 
 inline bool Start(uintptr_t mgr) { return GameCalls::StartEvent(mgr, kFlow); }
 inline void Remember() {

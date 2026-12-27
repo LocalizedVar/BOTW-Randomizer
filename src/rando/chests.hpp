@@ -18,10 +18,11 @@
 // piece of jewellery instead (kStandIn), and pickups.hpp makes it the real
 // thing when it is handed over.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chest_table.hpp"
 #include "game_calls.hpp"
 #include "run_state.hpp"
@@ -53,15 +54,15 @@ inline bool Assign(uintptr_t value, const char* s) {
     const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(value);
     if (!Plausible(vtbl) || !MakeString(tmp, s)) return false;
     using AssignFn = void* (*)(uintptr_t, const PlainSafeString*);
-    reinterpret_cast<AssignFn>(*reinterpret_cast<const uintptr_t*>(vtbl + game::in->string.assign))(value, &tmp);
+    reinterpret_cast<AssignFn>(*reinterpret_cast<const uintptr_t*>(vtbl + game::in::string::assign))(value, &tmp);
     return true;
 }
 // The actor an AI belongs to, 0 if it isn't that actor's root.
 inline uintptr_t ActorOf(uintptr_t rootAi) {
-    const uintptr_t actor = Plausible(rootAi) ? *reinterpret_cast<const uintptr_t*>(rootAi + game::in->ai.actor) : 0;
-    return Plausible(actor) && *reinterpret_cast<const uintptr_t*>(actor + game::in->actor.rootAi) == rootAi ? actor : 0;
+    const uintptr_t actor = Plausible(rootAi) ? *reinterpret_cast<const uintptr_t*>(rootAi + game::in::ai::actor) : 0;
+    return Plausible(actor) && *reinterpret_cast<const uintptr_t*>(actor + game::in::actor::rootAi) == rootAi ? actor : 0;
 }
-inline uint32_t HashOf(uintptr_t actor) { return *reinterpret_cast<const uint32_t*>(actor + game::in->actor.mapId); }
+inline uint32_t HashOf(uintptr_t actor) { return *reinterpret_cast<const uint32_t*>(actor + game::in::actor::mapId); }
 
 // Never found in a chest and an ordinary pickup, so it works there.
 inline constexpr const char* kStandIn = "Obj_Head_024";
@@ -118,7 +119,7 @@ inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key)
 inline void Init() {
 #if SWITCH_BUILD
     // 1.5.0 reference offset; module_port.hpp maps it per build.
-    impl::RootAiGetMapUnitStringHook.Set(game::at->RootAi_getMapUnitParam_string, impl::OnRootAiGetMapUnitString);
+    impl::RootAiGetMapUnitStringHook.Set(game::RootAi_getMapUnitParam_string, impl::OnRootAiGetMapUnitString);
 #endif
 }
 

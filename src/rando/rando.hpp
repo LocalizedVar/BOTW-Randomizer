@@ -2,7 +2,7 @@
 // The randomizer. Everything is in every build and
 // asks the current run (run_state.hpp) whether it is on; a save without
 // randomizer data plays as the original game.
-#include "../game/versions.hpp"
+#include "game/version.hpp"
 #include "abilities.hpp"
 #include "challenges.hpp"
 #include "chests.hpp"
@@ -32,7 +32,7 @@
 namespace Rando {
 
 inline void Init() {
-    g_FirstVersion = game::running->content == game::Content::k100;
+    g_FirstVersion = game::g_Column == game::k100;
     ClearRun(g_Runs[0]);
     ClearRun(g_Runs[1]);
     base::Log("Randomizer %u.%u.%u (logic %u, save format %u)", kRandomizerVersion.major, kRandomizerVersion.minor,

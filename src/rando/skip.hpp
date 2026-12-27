@@ -41,12 +41,13 @@
 #include <atomic>
 #include <cstdint>
 #include "settings.hpp"
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
-#include "../base/pad.hpp"
-#include "../base/system.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
+#include "base/pad.hpp"
+#include "base/system.hpp"
 
 namespace Rando::Skip {
 
@@ -115,10 +116,10 @@ inline uint8_t g_Scene = kOther;
 inline Scene LastScene() { return static_cast<Scene>(__atomic_load_n(&g_Scene, __ATOMIC_RELAXED)); }
 // An event's name is in it, the text itself or a pointer to it.
 inline bool IsNamed(uintptr_t ev, const char* name) {
-    if (base::Readable(ev, game::in->event.name + 0x20) < game::in->event.name + 0x20) return false;
+    if (base::Readable(ev, game::in::event::name + 0x20) < game::in::event::name + 0x20) return false;
     unsigned len = 0;
-    if (const char* s = reinterpret_cast<const char*>(ev + game::in->event.name); PrintableRun(s, 0x20, len)) return Eq(s, name);
-    const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + game::in->event.name);
+    if (const char* s = reinterpret_cast<const char*>(ev + game::in::event::name); PrintableRun(s, 0x20, len)) return Eq(s, name);
+    const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + game::in::event::name);
     return p >= 0x1000000 && p < 0x8000000000ull && base::Readable(p, 64) == 64 && PrintableRun(reinterpret_cast<const char*>(p), 64, len) &&
            Eq(reinterpret_cast<const char*>(p), name);
 }
@@ -128,10 +129,10 @@ inline void OnHandleEventSkip(void* player) {
     __atomic_fetch_add(&g_EventFrames, 1u, __ATOMIC_RELAXED);
     const uintptr_t p = reinterpret_cast<uintptr_t>(player);
     if (!Plausible(p)) return;
-    uint32_t& state = *reinterpret_cast<uint32_t*>(p + game::in->eventPlayer.skipState);
-    const uintptr_t ev = *reinterpret_cast<const uintptr_t*>(p + game::in->eventPlayer.event);
+    uint32_t& state = *reinterpret_cast<uint32_t*>(p + game::in::eventPlayer::skipState);
+    const uintptr_t ev = *reinterpret_cast<const uintptr_t*>(p + game::in::eventPlayer::event);
     if (!Plausible(ev)) return;
-    uint64_t& flags = *reinterpret_cast<uint64_t*>(ev + game::in->event.flags);
+    uint64_t& flags = *reinterpret_cast<uint64_t*>(ev + game::in::event::flags);
 
     static uintptr_t s_Player = 0, s_Event = 0;
     static uint32_t s_LastState = 0xFFFFFFFFu;
@@ -180,7 +181,7 @@ inline base::Hook<void(void* anim, float dt)> LetterAnimUpdateHook;
 inline void OnLetterAnimUpdate(void* anim, float dt) {
     if (Active(Id::InstantText)) {
         const uintptr_t a = reinterpret_cast<uintptr_t>(anim);
-        if (*reinterpret_cast<const uint8_t*>(a + game::in->letters.typing)) *reinterpret_cast<uint8_t*>(a + game::in->letters.speed) = 2;
+        if (*reinterpret_cast<const uint8_t*>(a + game::in::letters::typing)) *reinterpret_cast<uint8_t*>(a + game::in::letters::speed) = 2;
     }
     LetterAnimUpdateHook.original(anim, dt);
 }
@@ -194,9 +195,9 @@ inline void OnMessageDialogUpdate(void* dialog) {
     const uintptr_t d = reinterpret_cast<uintptr_t>(dialog);
     if (!Plausible(d)) return;
 
-    const uint32_t state = *reinterpret_cast<const uint32_t*>(d + game::in->dialog.state);
-    const uintptr_t cp = *reinterpret_cast<const uintptr_t*>(d + game::in->dialog.choices);
-    const unsigned choices = Plausible(cp) ? *reinterpret_cast<const uint8_t*>(cp + game::in->dialog.choiceCount) : 0xFFu;
+    const uint32_t state = *reinterpret_cast<const uint32_t*>(d + game::in::dialog::state);
+    const uintptr_t cp = *reinterpret_cast<const uintptr_t*>(d + game::in::dialog::choices);
+    const unsigned choices = Plausible(cp) ? *reinterpret_cast<const uint8_t*>(cp + game::in::dialog::choiceCount) : 0xFFu;
 
     static uintptr_t s_Dialog = 0;
     static uint32_t s_State = 0xFFFFFFFFu;
@@ -226,10 +227,10 @@ inline void OnMessageDialogUpdate(void* dialog) {
 inline void LetRead(unsigned frames = impl::kReadFrames) { impl::g_Read.store(frames, std::memory_order_relaxed); }
 
 inline void Init() {
-    impl::HandleEventSkipHook.Set(game::at->EventPlayer_handleEventSkip, impl::OnHandleEventSkip);
-    impl::IsForbidSkipHook.Set(game::at->DemoInfo_isForbidSkip, impl::OnIsForbidSkip);
-    impl::LetterAnimUpdateHook.Set(game::at->LetterAnimControl_Update, impl::OnLetterAnimUpdate);
-    impl::MessageDialogUpdateHook.Set(game::at->ScreenMessageDialog_onUpdate, impl::OnMessageDialogUpdate);
+    impl::HandleEventSkipHook.Set(game::EventPlayer_handleEventSkip, impl::OnHandleEventSkip);
+    impl::IsForbidSkipHook.Set(game::DemoInfo_isForbidSkip, impl::OnIsForbidSkip);
+    impl::LetterAnimUpdateHook.Set(game::LetterAnimControl_Update, impl::OnLetterAnimUpdate);
+    impl::MessageDialogUpdateHook.Set(game::ScreenMessageDialog_onUpdate, impl::OnMessageDialogUpdate);
 }
 
 #else

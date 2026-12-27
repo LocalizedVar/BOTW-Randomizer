@@ -1,4 +1,4 @@
-"""Which version of the game a dumped `main` is, and the line for it in src/game/versions.cpp.
+"""Which version of the game a dumped `main` is, and the line for it in the SDK's targets/switch/game/version.hpp.
 
 Usage: python -I build_id.py <main> [<main> ...]
 """
@@ -6,17 +6,18 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+from build import SDK  # noqa: E402
 from import_check import load_image  # noqa: E402
 
-VERSIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'game', 'versions.cpp')
+VERSIONS = os.path.join(SDK, 'targets', 'switch', 'game', 'version.hpp')
 
 
 def known():
     """build id -> (name, where it is, ported)"""
     out = {}
-    for name, at, ident, rest in re.findall(r'\{"([\d.]+)", (0x[0-9a-f]+), \{([^}]*)\}, (.*?)\},', open(VERSIONS, encoding='utf-8').read()):
-        out[bytes(int(b, 16) for b in ident.split(','))] = name, int(at, 16), 'nullptr' not in rest
+    for name, at, ident, rest in re.findall(r'\{"([\d.]+)", (0x[0-9a-f]+), \{([^}]*)\}, (\w+)\},', open(VERSIONS, encoding='utf-8').read()):
+        out[bytes(int(b, 16) for b in ident.split(','))] = name, int(at, 16), rest != 'kNoColumn'
     return out
 
 
@@ -33,9 +34,9 @@ def main():
         name, listed, ported = versions.get(ident, (None, 0, False))
         wrong = name and listed != at
         bad += bool(wrong)
-        print(f'{path}\n  {"version " + name + (", ported" if ported else ", not ported yet") if name else "not in versions.cpp"}'
+        print(f'{path}\n  {"version " + name + (", ported" if ported else ", not ported yet") if name else "not in version.hpp"}'
               f'{f"  WRONG PLACE THERE: {listed:#x}" if wrong else ""}')
-        print(f'  {{"{name or "?"}", {at:#x}, {{{", ".join(f"0x{b:02X}" for b in ident)}}}, nullptr, nullptr}},')
+        print(f'  {{"{name or "?"}", {at:#x}, {{{", ".join(f"0x{b:02X}" for b in ident)}}}, kNoColumn}},')
     return bad
 
 

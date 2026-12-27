@@ -23,10 +23,11 @@
 #include "run_state.hpp"
 #include "stats.hpp"
 #if SWITCH_BUILD
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chests.hpp"
 #endif
 
@@ -77,7 +78,7 @@ inline int OnGetIntByKey(const void* row, const char* key, int def, uintptr_t x3
     if (!Now().on || !key || (!Eq(key, "generalLife") && !Eq(key, "armorDefenceAddLevel"))) return was;
     const char* name = nullptr;             // al::ByamlIter: tryGetStringByKey(row, &out, key)
     using StringFn = bool (*)(const void*, const char**, const char*);
-    const bool ok = reinterpret_cast<StringFn>(base::At(game::at->ByamlIter_tryGetStringByKey))(row, &name, "name");
+    const bool ok = reinterpret_cast<StringFn>(base::At(game::ByamlIter_tryGetStringByKey))(row, &name, "name");
     return ok && name ? Shown(name, key, was) : was;
 }
 
@@ -85,8 +86,8 @@ inline int16_t g_Put[kRowCount][kStatCount];    // what we last wrote, by the ro
 inline uint32_t g_Unknown = 0;
 
 inline void Set(uintptr_t params, uint32_t object, uint32_t offset, int was, int now, int16_t& put, const char* name) {
-    if (was <= 0 || *reinterpret_cast<const uint32_t*>(params + game::in->params.count) <= object) return;
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(params + game::in->params.objects);
+    if (was <= 0 || *reinterpret_cast<const uint32_t*>(params + game::in::params::count) <= object) return;
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(params + game::in::params::objects);
     const uintptr_t at = Plausible(list) ? reinterpret_cast<const uintptr_t*>(list)[object] : 0;
     if (!Plausible(at)) return;
     int32_t& value = *reinterpret_cast<int32_t*>(at + offset);
@@ -101,21 +102,21 @@ inline void Set(uintptr_t params, uint32_t object, uint32_t offset, int was, int
 
 inline base::Hook<bool(uintptr_t weapon, void* heap, void* x2)> WeaponInitHook;
 inline bool OnWeaponInit(uintptr_t weapon, void* heap, void* x2) {
-    const char* name = *reinterpret_cast<const char* const*>(weapon + game::in->actor.name + 8);
+    const char* name = *reinterpret_cast<const char* const*>(weapon + game::in::actor::name + 8);
     const int row = g_Rows.Find(name);
-    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(weapon + game::in->actor.params);
-    const uintptr_t params = Plausible(actor) ? *reinterpret_cast<const uintptr_t*>(actor + game::in->params.list) : 0;
+    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(weapon + game::in::actor::params);
+    const uintptr_t params = Plausible(actor) ? *reinterpret_cast<const uintptr_t*>(actor + game::in::params::list) : 0;
     if (row >= 0 && Plausible(params)) {
-        const auto& in = game::in->params;
+        namespace in = game::in::params;
         const Table& t = Now();
         const GearTable::Row& r = kRows[row];
         int16_t (&put)[kStatCount] = g_Put[r.like];
-        Set(params, in.general, in.generalLife, r.life, t.now[row][Life], put[Life], name);
-        Set(params, in.attack, in.attackPower, r.attack, t.now[row][Attack], put[Attack], name);
-        Set(params, in.guard, in.guardPower, r.guard, t.now[row][Guard], put[Guard], name);
+        Set(params, in::general, in::generalLife, r.life, t.now[row][Life], put[Life], name);
+        Set(params, in::attack, in::attackPower, r.attack, t.now[row][Attack], put[Attack], name);
+        Set(params, in::guard, in::guardPower, r.guard, t.now[row][Guard], put[Guard], name);
         if (row == static_cast<int>(GearTable::kMasterSword)) {
             static int16_t s_Glow = 0;
-            Set(params, in.masterSword, in.masterSwordPower, r.attack + GearTable::kMasterSwordGlow, MasterSwordGlow(t), s_Glow, name);
+            Set(params, in::masterSword, in::masterSwordPower, r.attack + GearTable::kMasterSwordGlow, MasterSwordGlow(t), s_Glow, name);
         }
         static uint32_t s_Logged = 0;
         if (t.on && s_Logged < 5) {
@@ -130,8 +131,8 @@ inline base::Hook<int(uintptr_t link)> ArmorHook;
 inline int OnArmor(uintptr_t link) {
     const int was = ArmorHook.original(link);
     if (was <= 0 || !Now().on) return was;  // 0 also if the actor is gone
-    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + game::in->ai.actor);
-    return Plausible(actor) ? Shown(*reinterpret_cast<const char* const*>(actor + game::in->actor.name + 8), "armorDefenceAddLevel", was) : was;
+    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + game::in::ai::actor);
+    return Plausible(actor) ? Shown(*reinterpret_cast<const char* const*>(actor + game::in::actor::name + 8), "armorDefenceAddLevel", was) : was;
 }
 
 }  // namespace impl
@@ -145,10 +146,10 @@ inline void Prepare(const Values& v, uint64_t seed, uint32_t logic) {
 
 inline void Init() {
     Prepare(VanillaValues(), 0, kLogicVersion);
-    impl::GetIntHook.Set(game::at->InfoData_getInt, impl::OnGetInt);
-    impl::GetIntByKeyHook.Set(game::at->InfoData_getIntByKey, impl::OnGetIntByKey);
-    impl::WeaponInitHook.Set(game::at->Weapon_prepareInit, impl::OnWeaponInit);
-    impl::ArmorHook.Set(game::at->act_getArmorDefenceAddLevelForActor, impl::OnArmor);
+    impl::GetIntHook.Set(game::InfoData_getInt, impl::OnGetInt);
+    impl::GetIntByKeyHook.Set(game::InfoData_getIntByKey, impl::OnGetIntByKey);
+    impl::WeaponInitHook.Set(game::Weapon_prepareInit, impl::OnWeaponInit);
+    impl::ArmorHook.Set(game::act_getArmorDefenceAddLevelForActor, impl::OnArmor);
 }
 
 #else

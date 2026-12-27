@@ -8,10 +8,10 @@
 // (<NukiGameDekuHint>, event 57 on). That entry starts at the first of his lines instead (event 10),
 // and talk.hpp (Answer) gives him other words.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
 #include "events.hpp"
 
 namespace Rando::Sword {
@@ -67,7 +67,7 @@ inline void OnUnload(uintptr_t file) {
 inline void Init() {
     Events::impl::g_OnLoad[2] = impl::OnLoad;
     Events::impl::g_OnUnload[2] = impl::OnUnload;
-    impl::PullHook.Set(game::at->PlayerPullSword_calc, impl::OnPull);
+    impl::PullHook.Set(game::PlayerPullSword_calc, impl::OnPull);
 }
 
 #else

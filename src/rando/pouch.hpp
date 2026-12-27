@@ -6,8 +6,9 @@
 // that reads "TargetActorName" (1.9.0 0x650f0c) and calls giveItem (0xbe1630) with it. It
 // adds hearts, stamina and rupees where they belong, and everything else to the inventory.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chests.hpp"
 
 namespace Rando::Pouch {
@@ -19,14 +20,14 @@ using Chests::impl::PlainSafeString;
 using Chests::impl::Plausible;
 
 inline uintptr_t Mgr() {                       // uking::ui::PauseMenuDataMgr
-    const uintptr_t m = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_PauseMenuDataMgr));
+    const uintptr_t m = *reinterpret_cast<const uintptr_t*>(base::At(game::var_PauseMenuDataMgr));
     return Plausible(m) ? m : 0;
 }
 
 // The game can only say whether there are at least n.
 inline int Count(const char* item) {
     PlainSafeString name;
-    const uintptr_t pouch = Mgr(), fn = base::At(game::at->PauseMenuDataMgr_checkAddOrRemoveItem);
+    const uintptr_t pouch = Mgr(), fn = base::At(game::PauseMenuDataMgr_checkAddOrRemoveItem);
     if (!item || !pouch || !fn || !MakeString(name, item)) return 0;
     auto atLeast = [&](int n) { return reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*, int, bool)>(fn)(pouch, &name, -n, false); };
     int lo = 0, hi = 1000;
@@ -35,13 +36,13 @@ inline int Count(const char* item) {
 }
 inline bool Has(const char* item) {
     PlainSafeString name;
-    const uintptr_t pouch = Mgr(), fn = base::At(game::at->PauseMenuDataMgr_hasItem);
+    const uintptr_t pouch = Mgr(), fn = base::At(game::PauseMenuDataMgr_hasItem);
     return pouch && fn && MakeString(name, item) && reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*)>(fn)(pouch, &name);
 }
 
 enum Kind : int { kWeapon, kBow, kArrow, kShield, kHead, kUpper, kLower };
 inline uintptr_t Worn(int kind) {              // the item of that kind he wears, 0: none
-    const uintptr_t pouch = Mgr(), fn = base::At(game::at->PauseMenuDataMgr_getEquippedItem);
+    const uintptr_t pouch = Mgr(), fn = base::At(game::PauseMenuDataMgr_getEquippedItem);
     return pouch && fn ? reinterpret_cast<uintptr_t (*)(uintptr_t, int)>(fn)(pouch, kind) : 0;
 }
 
@@ -49,16 +50,16 @@ enum class Gave : uint32_t { Yes, NoRoom, Enough, Failed };
 // One of it. The game itself never asks whether there is room, or whether hearts and stamina are full.
 inline Gave Give(const char* item) {
     PlainSafeString name;
-    const uintptr_t pouch = Mgr(), player = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_PlayerInfo));
+    const uintptr_t pouch = Mgr(), player = *reinterpret_cast<const uintptr_t*>(base::At(game::var_PlayerInfo));
     if (!pouch || !Plausible(player) || !MakeString(name, item)) return Gave::Failed;
     if (Eq(item, kItemNames[kHeartItem])) {
-        if (*reinterpret_cast<const float*>(player + game::in->playerInfo.maxLife) >= 120.0f) return Gave::Enough;      // quarters of a heart
+        if (*reinterpret_cast<const float*>(player + game::in::playerInfo::maxLife) >= 120.0f) return Gave::Enough;      // quarters of a heart
     } else if (Eq(item, kItemNames[kStaminaItem])) {
-        if (*reinterpret_cast<const float*>(player + game::in->playerInfo.maxStamina) >= 3000.0f) return Gave::Enough;     // three wheels
+        if (*reinterpret_cast<const float*>(player + game::in::playerInfo::maxStamina) >= 3000.0f) return Gave::Enough;     // three wheels
     } else if (Eq(item, "Weapon_Sword_070") && Has(item)) {
         return Gave::Enough;                                                                    // the Master Sword can't be thrown away
     } else if (!StartsWith(item, "PutRupee")) {
-        const auto cannot = reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*, int)>(base::At(game::at->PauseMenuDataMgr_cannotGetItem));
+        const auto cannot = reinterpret_cast<bool (*)(uintptr_t, const PlainSafeString*, int)>(base::At(game::PauseMenuDataMgr_cannotGetItem));
         if (cannot(pouch, &name, 1)) return Gave::NoRoom;
     }
     GameCalls::GiveItem(item);

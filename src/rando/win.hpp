@@ -55,8 +55,8 @@ inline constexpr float kOutside[3] = {-1102.17f, 235.49f, 1880.04f};
 }  // namespace Rando::Win
 
 #if SWITCH_BUILD
-#include "../base/log.hpp"
-#include "../base/pad.hpp"
+#include "base/log.hpp"
+#include "base/pad.hpp"
 #include "debug_host.hpp"
 #include "pouch.hpp"
 #endif

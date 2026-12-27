@@ -39,11 +39,12 @@
 //         used only when their bit in +0x0e is set
 // Our items replace table 0 and the other tables are switched off.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../base/system.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "base/system.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "enemies.hpp"
 #include "loose_items.hpp"
 #include "run_state.hpp"
@@ -69,7 +70,7 @@ inline const char* NameAt(uintptr_t safeString) { return *reinterpret_cast<const
 // "HashId" from a map object's data: ksys::map::MubinIter::tryGetParamUIntByKey(
 // this, uint*, const SafeString&), as PreActor::getHashIdStringDebug reads it.
 inline uint32_t ReadHash(uintptr_t iter) {
-    const uintptr_t get = base::At(game::at->MubinIter_tryGetParamUIntByKey);
+    const uintptr_t get = base::At(game::MubinIter_tryGetParamUIntByKey);
     PlainSafeString key;
     uint32_t hash = 0;
     if (!get || !MakeString(key, "HashId")) return 0;
@@ -79,13 +80,13 @@ inline uint32_t ReadHash(uintptr_t iter) {
 // the same map data (+0x648) just before. 0 for one the map didn't place.
 inline uint32_t MapId(uintptr_t actor) {
     if (const uint32_t h = HashOf(actor)) return h;
-    return Plausible(*reinterpret_cast<const uintptr_t*>(actor + game::in->actor.mapData)) ? ReadHash(actor + game::in->actor.mapData) : 0;
+    return Plausible(*reinterpret_cast<const uintptr_t*>(actor + game::in::actor::mapData)) ? ReadHash(actor + game::in::actor::mapData) : 0;
 }
 
 template <class Original> inline bool LooseItem(Original original, const PlainSafeString* name, uintptr_t obj, const char** out) {
     const Run& run = CurrentRun();
     PlainSafeString vt;
-    const uint32_t hash = ReadHash(obj + game::in->mapObject.data);
+    const uint32_t hash = ReadHash(obj + game::in::mapObject::data);
     const Loose::Spot* s = hash ? Loose::FindSpot(hash) : nullptr;
     if (!s && hash) s = Loose::FindPatch(hash);
     const int thing = s ? Loose::Pick(run.values, run.seed, *s) : -1;
@@ -103,7 +104,7 @@ template <class Original> inline bool Scaled(Original original, const PlainSafeS
     const Run& run = CurrentRun();
     if (g_OnCounter && Wanted(Id::Shops) && name && name->top && Plausible(obj) &&
         (StartsWith(name->top, "Item_") || StartsWith(name->top, "Obj_") || StartsWith(name->top, "Mannequin_"))) {
-        const uint32_t hash = ReadHash(obj + game::in->mapObject.data);
+        const uint32_t hash = ReadHash(obj + game::in::mapObject::data);
         if (const char* now = g_OnCounter(hash)) {
             static unsigned s_Logged = 0;
             if (s_Logged++ < 80) base::Log("Shops: %u %s -> %s", hash, name->top, now);
@@ -117,7 +118,7 @@ template <class Original> inline bool Scaled(Original original, const PlainSafeS
     if (!Wanted(Id::EnemySpawns) || !name || !name->top || !StartsWith(name->top, "Enemy_") || !Plausible(obj))
         return original(name);
     PlainSafeString vt;
-    const uint32_t hash = ReadHash(obj + game::in->mapObject.data);
+    const uint32_t hash = ReadHash(obj + game::in::mapObject::data);
     if (!hash || !MakeString(vt, "")) return original(name);
     const Enemies::Who to = Enemies::At(run.values, run.seed, hash);
     if (!to) return original(name);
@@ -176,11 +177,11 @@ inline Loose::Wield WieldOf(uintptr_t actor) {
 }
 inline base::Hook<void(uintptr_t ai, void* params)> WeaponEnterHook;
 inline void OnWeaponEnter(uintptr_t ai, void* params) {
-    const uintptr_t actor = Wanted(Id::WildItems) && Plausible(ai) ? *reinterpret_cast<const uintptr_t*>(ai + game::in->ai.actor) : 0;
-    const uintptr_t setMtx = base::At(game::at->Actor_setMtx);      // Actor::setMtx(const Matrix34f&, bool, bool)
+    const uintptr_t actor = Wanted(Id::WildItems) && Plausible(ai) ? *reinterpret_cast<const uintptr_t*>(ai + game::in::ai::actor) : 0;
+    const uintptr_t setMtx = base::At(game::Actor_setMtx);      // Actor::setMtx(const Matrix34f&, bool, bool)
     if (actor && setMtx && WieldOf(actor) == Loose::Wield::Lift) {
         float mtx[12];
-        for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(actor + game::in->actor.matrix + 4 * i);
+        for (int i = 0; i < 12; ++i) mtx[i] = *reinterpret_cast<const float*>(actor + game::in::actor::matrix + 4 * i);
         mtx[7] += 0.4f;
         reinterpret_cast<void (*)(uintptr_t, const float*, bool, bool)>(setMtx)(actor, mtx, true, false);
         static unsigned s_Logged = 0;
@@ -225,7 +226,7 @@ inline void OnDropDataInit(uintptr_t data, uintptr_t actor, uintptr_t dropActor)
     DropDataInitHook.original(data, actor, dropActor);
     if ((!Wanted(Id::EnemyDrops) && !Wanted(Id::EnemySpawns)) || !Plausible(data) || !Plausible(actor) || !Plausible(dropActor)) return;
     const char* only = NameAt(dropActor);
-    const char* name = NameAt(actor + game::in->actor.name);
+    const char* name = NameAt(actor + game::in::actor::name);
     const Run& run = CurrentRun();
     if (!only || *only || !name || !Enemies::IsDropper(name, run.values[Id::AllEnemies] != 0)) return;      // the map asked for one certain item
     const uint32_t hash = MapId(actor);
@@ -236,17 +237,17 @@ inline void OnDropDataInit(uintptr_t data, uintptr_t actor, uintptr_t dropActor)
     auto item = [&](unsigned i) { return zora ? Enemies::kZoraDrop : EnemyTable::kDrops[pick[i]].name; };
     // How the items fly out: as the enemy's own would, else as the game
     // does for a single item (type 2, speed 0).
-    uint8_t* e = reinterpret_cast<uint8_t*>(data + game::in->drops.first);
+    uint8_t* e = reinterpret_cast<uint8_t*>(data + game::in::drops::first);
     const bool had = *reinterpret_cast<const uint16_t*>(e) != 0;
     const uint8_t approach = had ? e[2] : 2, speed = had ? e[3] : 0;
-    for (unsigned i = 0; i < 16; ++i, e += game::in->drops.entry) {
+    for (unsigned i = 0; i < 16; ++i, e += game::in::drops::entry) {
         *reinterpret_cast<uint16_t*>(e) = i < n ? 1 : 0;
         if (i >= n) continue;
         e[2] = approach; e[3] = speed;
-        *reinterpret_cast<const char**>(e + game::in->drops.entryItem) = item(i);
+        *reinterpret_cast<const char**>(e + game::in::drops::entryItem) = item(i);
     }
-    *reinterpret_cast<uint16_t*>(data + game::in->drops.tables) = 1;
-    *reinterpret_cast<uint16_t*>(data + game::in->drops.flags) |= 0x100;
+    *reinterpret_cast<uint16_t*>(data + game::in::drops::tables) = 1;
+    *reinterpret_cast<uint16_t*>(data + game::in::drops::flags) |= 0x100;
     static unsigned s_Logged = 0;
     if (s_Logged < 40 + kLogAll) { ++s_Logged; base::Log("Drops: %u %s leaves %u, first %s", hash, name, n, item(0)); }
 }
@@ -268,7 +269,7 @@ template <class Whose> inline int OnMapText(Whose whose, uintptr_t value, const 
     if (StartsWith(k, "EquipItem") && k[9] >= '1' && k[9] <= '5' && !k[10]) slot = static_cast<unsigned>(k[9] - '0');
     else if (!Eq(k, "ArrowName")) return -1;
     const uintptr_t actor = whose();
-    const char* name = actor ? NameAt(actor + game::in->actor.name) : nullptr;
+    const char* name = actor ? NameAt(actor + game::in::actor::name) : nullptr;
     const Run& run = CurrentRun();
     if (!name || !StartsWith(name, "Enemy_") || Enemies::KeepsArms(name, run.values[Id::AllEnemies] != 0)) return -1;
     const uint32_t hash = MapId(actor);
@@ -286,14 +287,14 @@ inline int OnMapParam(uintptr_t ai, uintptr_t value, uintptr_t key, bool found) 
 }
 
 inline void Init() {
-    if (game::running->content == game::Content::k160) impl::ScaleActorAtHook.Set(game::at->LevelSensor_scaleActor, impl::OnScaleActorAt);
-    else impl::ScaleActorHook.Set(game::at->LevelSensor_scaleActor, impl::OnScaleActor);
-    impl::AmbientHook.Set(game::at->PlacementRequest_get, impl::OnAmbient);
-    impl::DropDataInitHook.Set(game::at->DropData_init, impl::OnDropDataInit);
-    impl::MapBoolHook.Set(game::at->RootAi_getMapUnitParam_bool, impl::OnMapBool);
-    impl::MapFloatHook.Set(game::at->RootAi_getMapUnitParam_float, impl::OnMapFloat);
-    impl::MapIntHook.Set(game::at->RootAi_getMapUnitParam_int, impl::OnMapInt);
-    impl::WeaponEnterHook.Set(game::at->WeaponRootAI_enter, impl::OnWeaponEnter);
+    if (game::g_Column == game::k160) impl::ScaleActorAtHook.Set(game::LevelSensor_scaleActor, impl::OnScaleActorAt);
+    else impl::ScaleActorHook.Set(game::LevelSensor_scaleActor, impl::OnScaleActor);
+    impl::AmbientHook.Set(game::PlacementRequest_get, impl::OnAmbient);
+    impl::DropDataInitHook.Set(game::DropData_init, impl::OnDropDataInit);
+    impl::MapBoolHook.Set(game::RootAi_getMapUnitParam_bool, impl::OnMapBool);
+    impl::MapFloatHook.Set(game::RootAi_getMapUnitParam_float, impl::OnMapFloat);
+    impl::MapIntHook.Set(game::RootAi_getMapUnitParam_int, impl::OnMapInt);
+    impl::WeaponEnterHook.Set(game::WeaponRootAI_enter, impl::OnWeaponEnter);
 }
 
 #else

@@ -5,11 +5,12 @@
 // too. The run is over with the last hit: HyruleCastle<BeastGanonDead> plays Demo147_0, then sets
 // the flag IsPlayed_Demo147_0, and saves with GameClear in the end.
 #include <cstdint>
+#include "game_places.hpp"
 #include "tracker.hpp"
 #if SWITCH_BUILD
-#include "../base/files.hpp"
-#include "../base/log.hpp"
-#include "../base/screen.hpp"
+#include "base/files.hpp"
+#include "base/log.hpp"
+#include "base/screen.hpp"
 #include "abilities.hpp"
 #include "entrance_hooks.hpp"
 #include "pos_hud.hpp"
@@ -98,7 +99,7 @@ struct GameFiles {
 };
 inline void LoadIcons() {
     if (g_Icons.Finished()) return;
-    g_Icons.Step(GameFiles{}, base::screen::ChangeTexture, {{game::in->symbols.orb, game::in->symbols.beasts}});
+    g_Icons.Step(GameFiles{}, base::screen::ChangeTexture, {{game::in::symbols::orb, game::in::symbols::beasts}});
     if (g_Icons.Finished()) base::Log("Tracker: %u of %u pictures", g_Icons.Count(), static_cast<unsigned>(Icons::kPicCount) - 1);
 }
 

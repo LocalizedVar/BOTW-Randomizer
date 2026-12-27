@@ -27,10 +27,11 @@
 // Nothing that doesn't match exactly (magic, name, event type, key, vanilla
 // value) is touched.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chests.hpp"
 
 namespace Rando::Events {
@@ -251,7 +252,7 @@ inline void PointAll() {
 inline base::Hook<void(uintptr_t ai)> KorokHook;
 inline void OnKorok(uintptr_t ai) {
     if (CurrentRun().active) {
-        const uintptr_t actor = Plausible(ai) ? U64(ai + game::in->ai.actor) : 0;
+        const uintptr_t actor = Plausible(ai) ? U64(ai + game::in::ai::actor) : 0;
         const uint32_t hash = Plausible(actor) ? EnemyHooks::impl::MapId(actor) : 0;
         const int spot = FindKorok(hash);
         base::Log("Korok: %u is spot %d", hash, spot);
@@ -279,9 +280,9 @@ inline void Tick() {
 
 inline void Init() {
     impl::BuildNames();
-    impl::ResCastHook.Set(game::at->ResEventFlowFile_ResCast, impl::OnResCast);
-    impl::UnrelocateHook.Set(game::at->ResEventFlowFile_Unrelocate, impl::OnUnrelocate);
-    impl::KorokHook.Set(game::at->HiddenKorokRoot_callHiddenKorokFoundDemo, impl::OnKorok);
+    impl::ResCastHook.Set(game::ResEventFlowFile_ResCast, impl::OnResCast);
+    impl::UnrelocateHook.Set(game::ResEventFlowFile_Unrelocate, impl::OnUnrelocate);
+    impl::KorokHook.Set(game::HiddenKorokRoot_callHiddenKorokFoundDemo, impl::OnKorok);
 }
 
 #else

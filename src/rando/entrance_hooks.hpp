@@ -27,10 +27,11 @@
 // Clearing one plays its scenes outside at the beast's own place, as they are made
 // for it; after them Link is taken to the gate he came in by.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "chests.hpp"
 #include "entrances.hpp"
 #include "events.hpp"
@@ -104,10 +105,10 @@ inline unsigned g_AfterQuiet = 0, g_AfterTicks = 0;
 class WithEvent {
 public:
     WithEvent(uintptr_t action, const Target& t)
-        : m_Action(action), m_Event(Text(action, game::in->changeScene.event)), m_Entry(Text(action, game::in->changeScene.entry)) {
-        Text(action, game::in->changeScene.event) = t.event; Text(action, game::in->changeScene.entry) = t.entry;
+        : m_Action(action), m_Event(Text(action, game::in::changeScene::event)), m_Entry(Text(action, game::in::changeScene::entry)) {
+        Text(action, game::in::changeScene::event) = t.event; Text(action, game::in::changeScene::entry) = t.entry;
     }
-    ~WithEvent() { Text(m_Action, game::in->changeScene.event) = m_Event; Text(m_Action, game::in->changeScene.entry) = m_Entry; }
+    ~WithEvent() { Text(m_Action, game::in::changeScene::event) = m_Event; Text(m_Action, game::in::changeScene::entry) = m_Entry; }
 private:
     uintptr_t m_Action; const char* m_Event; const char* m_Entry;
 };
@@ -151,7 +152,7 @@ inline bool Redirect(const char* map, const char* pos, const char* event) {
 
 inline base::Hook<void(uintptr_t action, void* params)> ChangeSceneHook;
 inline void OnChangeScene(uintptr_t action, void* params) {
-    if (!On() || !Redirect(Safe(Text(action, game::in->changeScene.map)), Safe(Text(action, game::in->changeScene.position)), Safe(Text(action, game::in->changeScene.event)))) {
+    if (!On() || !Redirect(Safe(Text(action, game::in::changeScene::map)), Safe(Text(action, game::in::changeScene::position)), Safe(Text(action, game::in::changeScene::event)))) {
         g_Changing = true;
         ChangeSceneHook.original(action, params);
         g_Changing = false;
@@ -159,17 +160,17 @@ inline void OnChangeScene(uintptr_t action, void* params) {
     }
     static int s_StartType;
     s_StartType = g_Target.startType;
-    const char* map = Text(action, game::in->changeScene.map); const char* pos = Text(action, game::in->changeScene.position);
-    int*& type = *reinterpret_cast<int**>(action + game::in->changeScene.startType);
+    const char* map = Text(action, game::in::changeScene::map); const char* pos = Text(action, game::in::changeScene::position);
+    int*& type = *reinterpret_cast<int**>(action + game::in::changeScene::startType);
     int* const typeWas = type;
     {
         WithEvent event(action, g_Target);
-        Text(action, game::in->changeScene.map) = g_Target.map.s; Text(action, game::in->changeScene.position) = g_Target.pos.s; type = &s_StartType;
+        Text(action, game::in::changeScene::map) = g_Target.map.s; Text(action, game::in::changeScene::position) = g_Target.pos.s; type = &s_StartType;
         g_Changing = true;
         ChangeSceneHook.original(action, params);
         g_Changing = false;
     }
-    Text(action, game::in->changeScene.map) = map; Text(action, game::in->changeScene.position) = pos; type = typeWas;
+    Text(action, game::in::changeScene::map) = map; Text(action, game::in::changeScene::position) = pos; type = typeWas;
 }
 
 inline base::Hook<void(uintptr_t action, PlainSafeString* map, PlainSafeString* pos)> WarpEventHook;
@@ -180,7 +181,7 @@ inline void OnWarpEvent(uintptr_t action, PlainSafeString* map, PlainSafeString*
         WarpEventHook.original(action, map, pos);
         return;
     }
-    if (g_Changing || !On() || !Eq(Safe(Text(action, game::in->changeScene.event)), "Demo008_2") || !StartsWith(Safe(map->top), "CDungeon/")) return WarpEventHook.original(action, map, pos);
+    if (g_Changing || !On() || !Eq(Safe(Text(action, game::in::changeScene::event)), "Demo008_2") || !StartsWith(Safe(map->top), "CDungeon/")) return WarpEventHook.original(action, map, pos);
     const int gate = FromMapName(map->top + 9);
     const unsigned to = gate < 0 ? 0 : In(static_cast<unsigned>(gate));
     PlainSafeString newMap, newPos;
@@ -189,7 +190,7 @@ inline void OnWarpEvent(uintptr_t action, PlainSafeString* map, PlainSafeString*
     if (!MakeString(newMap, t.map.s) || !MakeString(newPos, t.pos.s)) return WarpEventHook.original(action, map, pos);
     base::Log("Entrances: gate %d leads to %u", gate, to);
     *map = newMap; *pos = newPos;                     // the caller's own, which it changes the scene with next
-    *reinterpret_cast<int*>(action + game::in->changeScene.startTypeNow) = t.startType;
+    *reinterpret_cast<int*>(action + game::in::changeScene::startTypeNow) = t.startType;
     WithEvent event(action, t);
     WarpEventHook.original(action, map, pos);
 }
@@ -208,7 +209,7 @@ inline base::Hook<void(int startType, uintptr_t mapOut, uintptr_t posOut)> Leave
 inline void OnLeaveShrine(int startType, uintptr_t mapOut, uintptr_t posOut) {
     const int inside = On() ? FromMapName(Events::impl::MapName()) : -1;
     const unsigned gate = inside < 0 ? 0 : Out(static_cast<unsigned>(inside));
-    const uintptr_t change = base::At(game::at->changeSceneImpl);      // uking::changeSceneImpl
+    const uintptr_t change = base::At(game::changeSceneImpl);      // uking::changeSceneImpl
     PlainSafeString map, pos;
     if (inside < 0 || IsBeast(static_cast<unsigned>(inside)) || gate == static_cast<unsigned>(inside) || !change) return LeaveShrineHook.original(startType, mapOut, posOut);
     const Target& t = Outside(gate, true);
@@ -229,14 +230,14 @@ inline void Tick() {
     const char* map = Events::impl::MapName();
     if (!map || FromMapName(map) >= 0) return;            // still loading
     // The event manager's "an event is running", as in pickups.hpp.
-    const uintptr_t events = *reinterpret_cast<const uintptr_t*>(base::At(game::at->var_EventMgr));
+    const uintptr_t events = *reinterpret_cast<const uintptr_t*>(base::At(game::var_EventMgr));
     if (!Plausible(events)) return;
     ++g_AfterTicks;
-    if (*reinterpret_cast<const uint8_t*>(events + game::in->eventMgr.running)) { g_AfterQuiet = 0; return; }
+    if (*reinterpret_cast<const uint8_t*>(events + game::in::eventMgr::running)) { g_AfterQuiet = 0; return; }
     if (++g_AfterQuiet < 90 || g_AfterTicks < 150) return;
     const unsigned gate = static_cast<unsigned>(g_After);
     g_After = -1;
-    const uintptr_t warp = base::At(game::at->startWarpDemo);            // uking::ui::startWarpDemo(map, position, player or null)
+    const uintptr_t warp = base::At(game::startWarpDemo);            // uking::ui::startWarpDemo(map, position, player or null)
     if (!warp) return;
     const Target& t = Outside(gate, false);
     base::Log("Entrances: back to gate %u (%s, %s)", gate, t.map.s, t.pos.s);
@@ -250,9 +251,9 @@ inline void Reset() { impl::g_After = -1; impl::g_WarpIn = false; }
 inline unsigned ClearedBeasts() { return impl::Cleared(); }
 
 inline void Init() {
-    impl::ChangeSceneHook.Set(game::at->ChangeScene_enter, impl::OnChangeScene);
-    impl::WarpEventHook.Set(game::at->ChangeSceneBase_initWarpEventFlow, impl::OnWarpEvent);
-    impl::LeaveShrineHook.Set(game::at->changeSceneForCDungeonToMainField, impl::OnLeaveShrine);
+    impl::ChangeSceneHook.Set(game::ChangeScene_enter, impl::OnChangeScene);
+    impl::WarpEventHook.Set(game::ChangeSceneBase_initWarpEventFlow, impl::OnWarpEvent);
+    impl::LeaveShrineHook.Set(game::changeSceneForCDungeonToMainField, impl::OnLeaveShrine);
 }
 
 #else

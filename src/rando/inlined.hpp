@@ -11,11 +11,11 @@
 // The other direction, what the randomizer asks the game to do, is in game_calls.hpp.
 #if SWITCH_BUILD
 #include <cstdint>
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/versions.hpp"
-#include "../game/versions/v160.hpp"
-#include "../game/versions/v160_places.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/version.hpp"
+#include "game_places.hpp"
+#include "places_160.hpp"
 #include "abilities.hpp"
 #include "challenges.hpp"
 #include "chests.hpp"
@@ -132,7 +132,7 @@ inline void OnArmor(Registers& r) {
     const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(r.sp() + Places::kArmorAt);
     const int was = static_cast<int>(r.w(at));
     if (was <= 0 || !Stats::impl::Now().on || !Plausible(actor)) return;
-    const char* name = *reinterpret_cast<const char* const*>(actor + game::in->actor.name + 8);
+    const char* name = *reinterpret_cast<const char* const*>(actor + game::in::actor::name + 8);
     r.w(at, static_cast<uint32_t>(Stats::impl::Shown(name, "armorDefenceAddLevel", was)));
 #if SELF_TEST == 2
     static uint32_t s_Seen[3];
@@ -156,7 +156,7 @@ inline void OnGameOver(Registers& r) {         // which: the register with the b
 // ---- shops ----------------------------------------------------------------
 
 inline void OnGoodsName(Registers& r) {
-    if (const char* now = ShopHooks::impl::OnCounter(EnemyHooks::impl::ReadHash(r.x(23) + game::in->mapObject.data))) r.x(8) = reinterpret_cast<uintptr_t>(now);
+    if (const char* now = ShopHooks::impl::OnCounter(EnemyHooks::impl::ReadHash(r.x(23) + game::in::mapObject::data))) r.x(8) = reinterpret_cast<uintptr_t>(now);
 }
 inline void OnCounterPrice(Registers& r) { if (const int p = ShopHooks::impl::PriceOnCounter(r.x(20))) r.w(0, static_cast<uint32_t>(p)); }
 
@@ -218,7 +218,7 @@ inline int OnTextSize(const void* set, uint32_t index) {
 
 inline void Init() {
     using namespace impl;
-    if (game::at != &game::v160::kAddresses) return;
+    if (game::g_Column != game::k160) return;
     bool ok = true;
     for (unsigned i = 0; i < Places::kButtonCount; ++i) ok &= base::WatchPlace(Places::kButtons[i].at, OnButton, static_cast<uint16_t>(i));
     ok &= base::WatchPlace(Places::kFlurryAsked, OnFlurryAsked);
@@ -230,12 +230,12 @@ inline void Init() {
     ok &= base::WatchPlace(Places::kForbidSkip, OnEventFlags);
     ok &= base::WatchPlace(Places::kGameOverAction, OnGameOver, 0);
     ok &= base::WatchPlace(Places::kGameOverQuery, OnGameOver, 8);
-    MapParamsHook.Set(game::at->MapUnitParams_read, OnMapParams);
-    CrcHook.Set(game::at->crc32, OnCrc);
-    DataHook.Set(game::at->ByamlIter_tryGetDataByKey, OnData);
+    MapParamsHook.Set(game::MapUnitParams_read, OnMapParams);
+    CrcHook.Set(game::crc32, OnCrc);
+    DataHook.Set(game::ByamlIter_tryGetDataByKey, OnData);
     NameLabels();
     Talk::g_OnFile = OnFile;
-    TextSizeHook.Set(game::at->MessageSet_textSize, OnTextSize);
+    TextSizeHook.Set(game::MessageSet_textSize, OnTextSize);
     base::Log("1.6.0: %u places inside functions, %s", Places::kButtonCount + 12, ok ? "all watched" : "NOT all watched");
 }
 

@@ -15,11 +15,11 @@
 // that file, so the slot can't pick up someone else's run. A file this build
 // can't use is kept and written back as it was.
 #include <cstdint>
-#include "../base/files.hpp"
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/files.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
 #include "run_state.hpp"
 #include "dlc.hpp"
 #include "events.hpp"
@@ -179,7 +179,7 @@ inline bool OnOpenSaveFile(void* mgr, const void* device, const void* path, int 
 
 }  // namespace impl
 
-inline void Init() { impl::OpenSaveFileHook.Set(game::at->SaveMgr_openSaveFile, impl::OnOpenSaveFile); }
+inline void Init() { impl::OpenSaveFileHook.Set(game::SaveMgr_openSaveFile, impl::OnOpenSaveFile); }
 
 #else
 inline void Init() {}

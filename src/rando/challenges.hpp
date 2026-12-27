@@ -20,11 +20,12 @@
 //     PlayerNormal::calc_ (0x82e8f0 / 0xca8ed8) ends him on life <= 0, once
 //     fairies and Mipha's Grace are used up.
 #include <cstdint>
-#include "../base/files.hpp"
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/files.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 #include "fallen.hpp"
 #include "presets.hpp"
 #include "run_state.hpp"
@@ -55,7 +56,7 @@ inline void ReadFallen() {
 inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 // uking::act::PlayerInfo's instance, 0 until it exists.
 inline uintptr_t PlayerInfo() {
-    const uintptr_t p = base::Variable<uintptr_t>(game::at->var_PlayerInfo);
+    const uintptr_t p = base::Variable<uintptr_t>(game::var_PlayerInfo);
     return Ptr(p) ? p : 0;
 }
 using GameCalls::Life;
@@ -117,7 +118,7 @@ inline void Tick() {
     if (!info) return;
     ++g_Ticks;
     if (g_Lower) {
-        const int max = static_cast<int>(*reinterpret_cast<const float*>(info + game::in->playerInfo.maxLife));
+        const int max = static_cast<int>(*reinterpret_cast<const float*>(info + game::in::playerInfo::maxLife));
         if (max == 12) {
             GameCalls::SetMaxLife(info, 4);
             SetLife(info, 4);
@@ -135,8 +136,8 @@ inline void Tick() {
 }
 
 inline void Init() {
-    impl::GameOverOpenHook.Set(game::at->ScreenGameOver_onOpenStart, impl::OnGameOverOpen);
-    impl::GameOverResultHook.Set(game::at->getGameOverScreenResult, impl::OnGameOverResult);
+    impl::GameOverOpenHook.Set(game::ScreenGameOver_onOpenStart, impl::OnGameOverOpen);
+    impl::GameOverResultHook.Set(game::getGameOverScreenResult, impl::OnGameOverResult);
 }
 
 #else

@@ -2,7 +2,7 @@
 // Small text in the corner of the screen, from the 5 x 7 font: for the position
 // readout, which has to work whatever the game's own font does.
 #include <cstdint>
-#include "../base/screen.hpp"
+#include "base/screen.hpp"
 #include "font5x7.hpp"
 #include "ui_font.hpp"
 

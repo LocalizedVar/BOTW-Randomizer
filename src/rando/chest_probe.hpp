@@ -15,10 +15,11 @@
 //                   actor; and Actor+0x640 (1.5.0 Actor::mHashId).
 // Every pointer is validated before it is followed. Logs the first 400 chests.
 #include <cstdint>
-#include "../base/game_module.hpp"
-#include "../base/hook.hpp"
-#include "../base/log.hpp"
-#include "../game/addresses.hpp"
+#include "base/game_module.hpp"
+#include "base/hook.hpp"
+#include "base/log.hpp"
+#include "game/addresses.hpp"
+#include "game_places.hpp"
 
 namespace Rando::ChestProbe {
 
@@ -52,7 +53,7 @@ inline void OnTreasureBoxLoadParams(void* self) {
     if (Plausible(actor)) {
         const uintptr_t top = *reinterpret_cast<const uintptr_t*>(actor + 0x10);
         if (top == actor + 0x1c) name = reinterpret_cast<const char*>(top);
-        actorHash = *reinterpret_cast<const uint32_t*>(actor + game::in->actor.mapId);
+        actorHash = *reinterpret_cast<const uint32_t*>(actor + game::in::actor::mapId);
         const uintptr_t pre = *reinterpret_cast<const uintptr_t*>(actor + 0x7c8);
         if (Plausible(pre) && *reinterpret_cast<const uintptr_t*>(pre + 0x38) == actor) {
             preOk = 1;
@@ -68,7 +69,7 @@ inline void OnTreasureBoxLoadParams(void* self) {
 inline void Init() {
 #if SWITCH_BUILD
     // 1.5.0 reference offset; module_port.hpp maps it per build.
-    impl::TreasureBoxLoadParamsHook.Set(game::at->TreasureBox_loadParams, impl::OnTreasureBoxLoadParams);
+    impl::TreasureBoxLoadParamsHook.Set(game::TreasureBox_loadParams, impl::OnTreasureBoxLoadParams);
     base::Log("ChestProbe: TreasureBox::loadParams_ hook requested");
 #endif
 }

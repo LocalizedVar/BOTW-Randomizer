@@ -2,7 +2,7 @@
 // Drawing for the menu: everything becomes textured triangles from one atlas
 // (ui_font.hpp), in a fixed 1280 x 720 space scaled to the real screen.
 #include <cstdint>
-#include "../base/screen.hpp"
+#include "base/screen.hpp"
 #include "ui_font.hpp"
 
 namespace Rando::Ui {
