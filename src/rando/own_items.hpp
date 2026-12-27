@@ -45,7 +45,7 @@ enum class Ability : uint8_t {
 };
 static_assert(static_cast<unsigned>(Ability::Count) == kAbilityCount);
 // Is it an item to find in a world of that logic version, with these picked (setting
-// link_abilities, a bit each)? What isn't, Link can always do, except for jumping, which
+// locked_abilities, a bit each)? What isn't, Link can always do, except for jumping, which
 // comes and goes with climbing. Climb stands for both in the setting.
 inline constexpr bool IsAbilityIn(int32_t picked, Ability a, uint32_t logic) {
     if (a == Ability::Jump) return logic < 8 && (picked & 1);

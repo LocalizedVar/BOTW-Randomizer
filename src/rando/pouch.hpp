@@ -1,6 +1,6 @@
 #pragma once
 // Link's inventory (the game's PauseMenuDataMgr): what is in it, and putting things in it.
-// Only on the game's own frame (OnTick), or where the game itself asks for his gear.
+// Putting in only on the game's own frame (OnTick), or where the game itself asks for his gear. Looking also while it saves.
 //
 // Giving is what the monks, the Koroks and the Old Man do: their events end in an action
 // that reads "TargetActorName" and calls giveItem with it. It

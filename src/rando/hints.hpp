@@ -3,8 +3,9 @@
 //
 // Hints are about things there is only one of: the items in kItems, every shrine
 // and every Divine Beast. Each has up to two hints: the region, and the exact
-// spot. Of a region there is one hint: whether Link needs anything there (route.hpp). The answers follow shuffled entrances: "where a shrine is" always means
-// the entrance that leads to it now.
+// spot. Of a region there is one hint: whether Link needs anything there
+// (route.hpp). The answers follow shuffled entrances: "where a shrine is" always
+// means the entrance that leads to it now.
 //
 // TO ADD AN ITEM: append it to kItems (never reorder: saves count by position).
 // TO ADD A CURRENCY: append a choice to hint_currency (settings.hpp), and its name

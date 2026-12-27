@@ -337,7 +337,7 @@ inline void WriteEntrances(Text& t, const Run& run, const Names& names) {
         }
 }
 
-// Monks, statues, Champions and Divine Beasts: only what isn't the usual.
+// Everything that isn't in a chest or with a Korok, from the Old Man to the Champions' Ballad: only what isn't the usual.
 // The trades count all Goddess Statues together.
 inline void WriteRewards(Text& t, const Run& run, const Names& names) {
     static constexpr const char* kFrom[4] = {"Shrine Monk", "Goddess Statue", "Champion", "Divine Beast"};

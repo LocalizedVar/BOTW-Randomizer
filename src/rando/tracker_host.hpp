@@ -15,6 +15,7 @@
 #include "base/screen.hpp"
 #include "abilities.hpp"
 #include "entrance_hooks.hpp"
+#include "events.hpp"
 #include "hint_host.hpp"
 #include "pos_hud.hpp"
 #include "pouch.hpp"
@@ -99,7 +100,7 @@ inline State Look() {
     s.win = Win::impl::Look();
     return s;
 }
-// For the debug menu: the steps of the route that are done, a bit for each Route::Goal.
+// The steps of the route that are done, a bit for each Route::Goal. For the summary, the Hints page and the debug menu.
 inline uint64_t StepsDone() {
     const State s = Look();
     const Win::Progress& w = s.win;

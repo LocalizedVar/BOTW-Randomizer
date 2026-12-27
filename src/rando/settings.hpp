@@ -194,7 +194,7 @@ inline constexpr Choice kLengthChoices[] = {
     {"Normal", "The usual way."},
     {"Long", "Most of Link's Abilities take others that have to be found first."},
 };
-inline constexpr Choice kRegionChoices[] = {               // placement.hpp: kRegionsPicked
+inline constexpr Choice kRegionChoices[] = {               // how many: KeyRegions in generate.hpp
     {"Everywhere", "All of Hyrule."},
     {"8 Regions", "Eight regions, and the Great Plateau."},
     {"5 Regions", "Five regions, and the Great Plateau."},
