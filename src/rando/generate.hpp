@@ -16,6 +16,13 @@ namespace Rando {
 static_assert(kAbilityCount <= NeedsTable::kFirstRune);
 inline constexpr uint32_t Bit(Ability a) { return 1u << static_cast<unsigned>(a); }
 
+// Chests on the Great Plateau that Link can walk to: no climbing, no jumping, no rune.
+inline constexpr uint32_t kWalkChests[] = {946822747u, 1313140003u};
+inline constexpr bool IsWalkChest(const Entry& c) {
+    for (uint32_t h : kWalkChests) if (h == c.hash) return true;
+    return false;
+}
+
 // What stands in for NeedsTable::kHit: the one he is sure to find on the Great Plateau.
 inline Ability PlateauHit(const Values& vals, uint64_t seed) {
     const auto in = [&](Ability a) { return IsAbilityIn(vals[Id::LinkAbilities], a, kLogicVersion); };
@@ -38,7 +45,8 @@ inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability 
 }
 
 // THE GREAT PLATEAU is a world of its own, as Link can't leave it before its four shrines are done and he has talked to the Old Man. So it holds
-//   Climbing     in one of the two chests he wakes up next to: the way out takes it.
+//   Climbing     in one of the two chests he wakes up next to: the way out takes it. If all abilities are missing, he starts with it, or
+//                (Extreme) it is in one of kWalkChests.
 //   Talking      the Old Man won't hand over his reward without a word.
 //   Eating       two of the shrines are in the cold. It is never there, or behind them.
 //   PlateauHit   Using Weapons or Archery, if he can use neither: there is a boulder to be hit in Owa Daim. With only Using Weapons missing, that: he
@@ -66,12 +74,14 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
         return need;
     };
     auto place = [&](Ability a) {
-        if (!IsAbilityIn(vals[Id::LinkAbilities], a, kLogicVersion)) return;
+        if (!IsAbilityIn(vals[Id::LinkAbilities], a, kLogicVersion) || IsStartAbility(vals, a, kLogicVersion)) return;
+        const bool walk = a == Ability::Climb && IsStartAbility(vals, Ability::Sprint, kLogicVersion);
         const bool plateau = a == Ability::Talk || a == Ability::Eat || a == hit;
         auto fits = [&](unsigned i) {
             const Entry& c = kChests[i];
             if (!(c.flags & kAbility) || static_cast<int>(i) == out.paragliderChest || IsAbility(out.item[i])) return false;
-            if (((c.flags & kFirst) != 0) != (a == Ability::Climb) || (plateau && !(c.flags & kParaglider))) return false;
+            if (walk ? !IsWalkChest(c) : ((c.flags & kFirst) != 0) != (a == Ability::Climb)) return false;
+            if (plateau && !(c.flags & kParaglider)) return false;
             return !(all(ChestNeeds(i, doors, hit)) & Bit(a));
         };
         const bool shrine = a != Ability::Climb && rng.Below(3) == 0;

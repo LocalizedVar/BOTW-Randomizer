@@ -81,6 +81,10 @@ static uint32_t Play(const Run& r) {
     const Entrances::Map doors = Entrances::Build(r.values, r.seed);
     const uint32_t locks = (uint32_t)r.values[Id::LinkAbilities];
     uint32_t have = ~locks;
+    // He starts with something if everything is locked.
+    const bool all = locks == 0xFFFFBu, extreme = all && r.values[Id::AbilityStart] == 1;
+    if (extreme) have |= 1u << (int)Ability::Sprint | 1u << (int)Ability::Crouch;
+    else if (all) have |= 1u << (int)Ability::Climb;
     bool left = false;
     have &= ~(15u << NeedsTable::kFirstRune);
     auto can = [&](uint32_t need) {
@@ -112,7 +116,8 @@ static uint32_t Play(const Run& r) {
             const uint16_t it = r.placement.item[i];
             if (!IsAbility(it) || has((Ability)(it - kFirstAbility))) continue;
             const Entry& c = kChests[i];
-            if (!(c.flags & kFirst) && !has(Ability::Climb)) continue;    // still in the Shrine of Resurrection
+            // Still in the Shrine of Resurrection; or out of it by a clip, and can only walk to these two.
+            if (!(c.flags & kFirst) && !has(Ability::Climb) && !(extreme && (c.hash == 946822747u || c.hash == 1313140003u))) continue;
             if (!(c.flags & kParaglider) && !left) continue;              // still on the Great Plateau
             if (c.flags & kDlc || !reach(c)) continue;
             have |= 1u << (it - kFirstAbility);
@@ -255,7 +260,7 @@ static void CheckFirstVersion(int part, int parts) {
     printf("version 1.0.0: %u worlds\n", worlds);
 }
 int main(int argc, char** argv) {
-    if (argc == 13) {
+    if (argc == 14) {
         Values v = DefaultValues();
         v[Id::Chests] = atoi(argv[2]);
         v[Id::Progression] = atoi(argv[3]);
@@ -268,6 +273,7 @@ int main(int argc, char** argv) {
         v[Id::Dlc] = atoi(argv[10]);
         v[Id::MasterSword] = atoi(argv[11]);
         v[Id::InventorySlots] = atoi(argv[12]);
+        v[Id::AbilityStart] = atoi(argv[13]);
         BuildRun(a, v, argv[1]);
         printf("%d %d", a.placement.paragliderChest, a.placement.oldMan == kNoItem ? -1 : a.placement.oldMan);
         for (unsigned i = 0; i < kChestCount; i++) printf(" %u", a.placement.item[i]);
@@ -512,6 +518,7 @@ int main(int argc, char** argv) {
             open += (e.flags & kAbility) != 0;
             plateau += (e.flags & (kAbility | kParaglider | kFirst)) == (kAbility | kParaglider);
         }
+        unsigned walked[2] = {};
         for (int c = 0; c < 3; c++)
             for (int g = 0; g < 4; g++)
                 for (int kor = 0; kor < 2; kor++)
@@ -532,6 +539,9 @@ int main(int argc, char** argv) {
                             v[Id::BeastEntrances] = seed % 5 > 2;
                             v[Id::MasterSword] = seed % 3 == 1;
                             v[Id::InventorySlots] = seed % 4 == 1;
+                            v[Id::AbilityStart] = (seed / 3 + w) % 2;
+                            const bool all = locks == Val::AbilitiesAll, extreme = all && v[Id::AbilityStart] == Val::StartExtreme;
+                            const uint32_t given = extreme ? Bit(Ability::Sprint) | Bit(Ability::Crouch) : all ? Bit(Ability::Climb) : 0;
                             BuildRun(a, v, st);
                             CHECK(Play(a) == 0);
                             CheckDlc(a);
@@ -554,14 +564,15 @@ int main(int argc, char** argv) {
                                 const unsigned sh = kChests[i].shrine;
                                 inShrine[it - kFirstAbility] += sh != kNoShrine;
                                 if ((f & kParaglider) && sh != 9) hit |= it == AbilityItem(Ability::Weapon) || it == AbilityItem(Ability::Bow);
-                                CHECK(((f & kFirst) != 0) == (it == AbilityItem(Ability::Climb)));
+                                CHECK(((f & kFirst) != 0) == (it == AbilityItem(Ability::Climb) && !extreme));
+                                if (extreme && it == AbilityItem(Ability::Climb)) ++walked[kChests[i].hash == 946822747u];
                                 if (it == AbilityItem(Ability::Talk)) CHECK(f & kParaglider);
                                 if (it == AbilityItem(Ability::Eat))
                                     CHECK((f & kParaglider) && (sh == kNoShrine ? (f & kWarm) != 0 : doors.from[sh] != 9 && doors.from[sh] != 65));
                                 if (it == AbilityItem(Ability::Armor)) CHECK(!(f & kNeedsArmor));
                             }
                             CHECK(hit || !(locks >> (int)Ability::Weapon & 1));
-                            for (unsigned k = 0; k < kAbilityCount; k++) CHECK(n[kFirstAbility + k] == (unsigned)(locks >> k & 1));
+                            for (unsigned k = 0; k < kAbilityCount; k++) CHECK(n[kFirstAbility + k] == (unsigned)((locks & ~given) >> k & 1));
                             CHECK(n[kParagliderItem] == (g ? 1u : 0u));
                             for (unsigned i = 0; i < kSpotCount; i++) {
                                 const uint16_t it = a.placement.spot[i];
@@ -598,6 +609,7 @@ int main(int argc, char** argv) {
                                       !memcmp(&a.values, &b.values, sizeof(Values)));
                             }
                         }
+        CHECK(walked[0] && walked[1]);             // both chests he can walk to get their turn
         unsigned u = 0;
         for (bool x : used) u += x;
         printf("abilities: %u chests may hold one (%u on the Great Plateau for Talking), %u did\n", open, plateau, u);

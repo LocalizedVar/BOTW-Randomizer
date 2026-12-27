@@ -38,7 +38,7 @@ static_assert(sizeof(kSections) / sizeof(kSections[0]) == kSectionCount);
 enum class Id : uint8_t {
     Chests, Progression, World, Shops, ShrineEntrances, BeastEntrances, Dlc,
     EnemySpawns, EnemyWeapons, EnemyDrops,
-    OldMan, MasterSword, LinkAbilities, WinConditions,
+    OldMan, MasterSword, LinkAbilities, AbilityStart, WinConditions,
     HintCurrency, HintItemRegion, HintItemExact, HintShrineRegion, HintShrineExact, HintBeastRegion, HintBeastExact,
     Hearts, InventorySlots, Permadeath, RandomStats, StatsDeviation, StatsCustom,
     Cutscenes, InstantText, TextAdvance,
@@ -62,6 +62,7 @@ enum { HeartsThree, HeartsOne };
 enum { ShopsVanilla, ShopsRandom };
 enum { SwordVanilla, SwordChest };
 enum { SlotsUsual, SlotsOne };
+enum { StartSimple, StartExtreme };
 enum { DeviationMax, DeviationCustom };
 enum { CutOff, CutOn, CutExperimental };
 // Settings with flags: one bit per choice, any number of them at once.
@@ -167,6 +168,11 @@ inline constexpr Choice kAbilityChoices[] = {          // what he can't do befor
     {"Wear Armor", "Without it: no armor can be put on."},
     {"Cook", "Without it: cooking pots don't work. Roasting on a fire does."},
 };
+inline constexpr Choice kStartChoices[] = {
+    {"Simple", "Link starts with Climbing & Jumping."},
+    {"Extreme", "Link starts with Sprinting and Crouching, and nothing else. The way out of the first cave takes a clip. "
+                "Climbing & Jumping is on the Great Plateau, where he can walk to it."},
+};
 inline constexpr Choice kWinChoices[] = {
     {"Divine Beasts", "Clear all four."},
     {"Champion Abilities", "Have Revali's Gale, Mipha's Grace, Daruk's Protection and Urbosa's Fury."},
@@ -257,6 +263,9 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Logic, "locked_abilities", "Link's Abilities",
      "What Link has to learn again.",
      kAbilityChoices, 0, Val::AbilitiesAll, 1, 0, 0, "", Id::Chests, false, true},
+    {Section::Logic, "ability_start", "Starting Abilities",
+     "What Link still knows when he wakes up. For games in which he has to learn everything again.",
+     kStartChoices, 0, 1, 1, Val::StartSimple, Val::StartSimple, "", Id::LinkAbilities, true},
     {Section::Logic, "win_conditions", "Win Conditions",
      "What has to be done before Ganon can be fought.",
      kWinChoices, 0, Val::WinAll, 1, 0, 0, "", Id::Chests, false, true},
@@ -416,9 +425,12 @@ inline bool g_DlcInstalled = true;
 // (ChestTable::kLater, kLaterItems), and there is no DLC for it. rando.hpp sets it once at the start.
 inline bool g_FirstVersion = false;
 
+// It takes more than its `needs` not being at the vanilla value: everything there has to be picked.
+inline constexpr bool NeedsAll(unsigned i) { return i == static_cast<unsigned>(Id::AbilityStart); }
 // Does the setting do anything right now?
 inline bool IsRelevant(const Values& vals, unsigned i) {
     if (i == static_cast<unsigned>(Id::Dlc)) return g_DlcInstalled;
+    if (NeedsAll(i)) return vals[kSettings[i].needs] == Info(kSettings[i].needs).max;
     for (; kSettings[i].hasNeeds; i = static_cast<unsigned>(kSettings[i].needs))
         if (vals[kSettings[i].needs] == Info(kSettings[i].needs).vanilla) return false;
     return true;

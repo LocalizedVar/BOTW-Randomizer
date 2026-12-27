@@ -46,6 +46,13 @@ static void Fresh(const Values& v, const char* seed, uint32_t id = 1) {
     memset(g_World.done, 0, sizeof g_World.done);
 }
 
+// With everything locked, Link starts with one or two of them.
+static bool Given(const Values& v, uint16_t item) {
+    if (v[Id::LinkAbilities] != Val::AbilitiesAll) return false;
+    if (v[Id::AbilityStart] == Val::StartSimple) return item == AbilityItem(Ability::Climb);
+    return item == AbilityItem(Ability::Sprint) || item == AbilityItem(Ability::Crouch);
+}
+
 // Every answer of a run against what is really there.
 static unsigned g_Type[10];
 static void Answers(const Values& v, const char* seed) {
@@ -67,7 +74,7 @@ static void Answers(const Values& v, const char* seed) {
             for (uint16_t it : g_Run.placement.item) places += it == want;
             for (unsigned s = 0; s < kSpotCount; ++s) places += (g_Run.placement.spot[s] < kItemCount ? g_Run.placement.spot[s] : SpotVanilla(s)) == want;
             CHECK(places == ((want == kParagliderItem && g_Run.placement.paragliderChest < 0) ||
-                                     (IsAbility(want) && !(v[Id::LinkAbilities] >> (want - kFirstAbility) & 1)) ||
+                                     (IsAbility(want) && (!(v[Id::LinkAbilities] >> (want - kFirstAbility) & 1) || Given(v, want))) ||
                                      (want == kMasterSword && v[Id::MasterSword] != Val::SwordChest)
                                  ? 0u
                                  : 1u));    // one of a kind
@@ -105,6 +112,7 @@ int main(int argc, char** argv) {
             v[Id::BeastEntrances] = mode >= 4;
             v[Id::LinkAbilities] = s / 3 % 2 ? s % 2 ? Val::AbilitiesAll : 0x5A5A9 & Val::AbilitiesAll : 0;
             v[Id::WinConditions] = s / 4 % 4;
+            v[Id::AbilityStart] = s / 6 % 2;
             char seed[12];
             sprintf(seed, "%d", s * 77 + mode);
             Answers(v, seed);
@@ -266,11 +274,19 @@ int main(int argc, char** argv) {
     // Link's abilities are special items, too. Climbing and Talking have no region hint.
     v = DefaultValues();
     v[Id::LinkAbilities] = Val::AbilitiesAll;
+    for (int start : {Val::StartSimple, Val::StartExtreme}) {
+        v[Id::AbilityStart] = start;
+        Fresh(v, "abilities", 4);
+        Open(30);
+        CHECK(g_Menu.CountForTest() == Hints::kItemHints - (start == Val::StartSimple ? 3 : 4));      // nor what he starts with
+    }
+    v[Id::LinkAbilities] = Val::AbilitiesAll & ~(1 << (int)Ability::Cook);
     Fresh(v, "abilities", 5);
     Open(30);
-    CHECK(g_Menu.CountForTest() == Hints::kItemHints - 2);    // no Jumping, no Master Sword
+    CHECK(g_Menu.CountForTest() == Hints::kItemHints - 3);    // no Jumping, no Cooking, no Master Sword
     {
         Run old = g_Run;
+        old.values[Id::LinkAbilities] = Val::AbilitiesAll;
         old.logic = 7;
         CHECK(Hints::Hidden(old, 7) && !Hints::Hidden(g_Run, 7) && Hints::kItems[7].item == AbilityItem(Ability::Jump));
         // Riding, Swimming, Bullet Time and Charged Attack: only in worlds that have them.

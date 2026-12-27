@@ -180,7 +180,7 @@ inline void NameLabels() {
 inline const void* OnFile(const void* set, const char* name, bool talked) {
     static constexpr const char* kTalk[] = {"RandoTalk0", "RandoTalk1", "RandoTalk2", "RandoTalk3", "RandoTalk4",
                                             "RandoTalk5", "RandoTalk6", "RandoTalk7", "RandoTalkR"};
-    static constexpr const char* kHello[] = {"RandoHi0", "RandoHi1", "9701", "9702"};
+    static constexpr const char* kHello[] = {"RandoHi0", "RandoHi1", "RandoHi2", "RandoHi3", "9701", "9702"};
     static constexpr const char* kSay[] = {"RandoSay0", "RandoSay1"};
     static_assert(kBabbleCount == 8);
     const char* const* own;
@@ -189,7 +189,7 @@ inline const void* OnFile(const void* set, const char* name, bool talked) {
     else if (!set) return set;
     else if (talked && CurrentRun().active) { own = kTalk; n = 9; }
     else if (Eq(name, "ActorType/Item")) { own = g_ItemLabels; n = 2 * (kItemCount - kHintItem); }
-    else if (Eq(name, "DemoMsg/Demo007_1")) { own = kHello; n = 4; }
+    else if (Eq(name, "DemoMsg/Demo007_1")) { own = kHello; n = 6; }
     else return set;
     const void* copy;
     {

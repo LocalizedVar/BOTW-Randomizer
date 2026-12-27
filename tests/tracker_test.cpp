@@ -341,11 +341,10 @@ int main(int argc, char** argv) {
     // ---- the welcome ----
     CHECK(Welcome::Seen(Welcome::FileText(0x12ab34cd).s, 0x12ab34cd) && !Welcome::Seen(Welcome::FileText(0x12ab34cd).s, 0x12ab34ce) && !Welcome::Seen("", 1));
     CHECK(StartsWith(Welcome::FileText(0x12ab34cd).s, "build=12ab34cd\n"));
-    CHECK(Welcome::FindText("RandoHi0") && Welcome::FindText("RandoHi1") && !Welcome::FindText("RandoHi2") && !Welcome::FindText("0001") &&
+    CHECK(Welcome::FindText("RandoHi0") && Welcome::FindText("RandoHi1") && Welcome::FindText("RandoHi2") && Welcome::FindText("RandoHi3") && !Welcome::FindText("RandoHi4") && !Welcome::FindText("0001") &&
           !Welcome::FindText(nullptr));
     CHECK(Welcome::FindText("9701") && Welcome::FindText("9702") && !Notice::FindText("RandoHi0") && !FindText("RandoHi0"));
-    for (int i = 0; i < 2; ++i) {
-        const char* m = Welcome::kMessages[i];
+    for (const char* m : Welcome::kMessages) {
         while (*m != ':') ++m;
         CHECK(Welcome::FindText(m + 1) && Welcome::ToBeRead(m + 1));
     }

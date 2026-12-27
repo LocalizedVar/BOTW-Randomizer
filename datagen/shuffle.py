@@ -75,7 +75,9 @@ SLOT_KINDS, NEAR_HEARTS = ((8, 19), (5, 13), (4, 20)), 15
 DLC_MONKS = (120, 122, 123, 135)
 FROM_SHRINES, FROM_STATUES, FROM_BEASTS, FROM_KOROKS, FROM_QUESTS = 1, 2, 4, 8, 16
 DEFAULTS = {'chests': 1, 'reward_sources': 31, 'old_man_completion': 3, 'hint_currency': 1, 'locked_abilities': 0, 'win_conditions': 0,
-            'shrine_entrances': 0, 'beast_entrances': 0, 'dlc': 1, 'master_sword': 0, 'inventory_slots': 0}
+            'shrine_entrances': 0, 'beast_entrances': 0, 'dlc': 1, 'master_sword': 0, 'inventory_slots': 0, 'ability_start': 0}
+ALL_LOCKED = 0xFFFFB                        # what 'ability_start' is about
+WALK_CHESTS = (946822747, 1313140003)          # kWalkChests
 JUMP = 2                                    # part of Climb since logic 8
 
 
@@ -292,6 +294,7 @@ def place_abilities(items, rows, seed, opt, a, para, door):
     names = [n[12:] for n in ABILITIES]
     bit = {n: 1 << i for i, n in enumerate(names)}
     picked = [n for i, n in enumerate(names) if i != JUMP and opt['locked_abilities'] >> i & 1]
+    given = [] if opt['locked_abilities'] != ALL_LOCKED else ['Sprint', 'Crouch'] if opt['ability_start'] else ['Climb']      # IsStartAbility
     hit = None
     if 'Weapon' in picked:
         hit = 'Bow' if 'Bow' in picked and stream(seed, 'abilities/hit').below(2) else 'Weapon'
@@ -330,12 +333,12 @@ def place_abilities(items, rows, seed, opt, a, para, door):
 
     first = ['Climb', 'Eat', 'Talk'] + [hit] * bool(hit)
     for n in first + [n for n in names if n not in first]:
-        if n not in picked:
+        if n not in picked or n in given:
             continue
 
         def fits(i):
             fl = rows[i][2]
-            return (fl & ABILITY and i != para and a[i] not in own and bool(fl & FIRST) == (n == 'Climb')
+            return (fl & ABILITY and i != para and a[i] not in own and (rows[i][0] in WALK_CHESTS if n == 'Climb' and 'Sprint' in given else bool(fl & FIRST) == (n == 'Climb'))
                     and (n not in ('Eat', 'Talk', hit) or fl & PARA) and not everything(needs(i)) & bit[n])
 
         shrine = n != 'Climb' and rng.below(3) == 0
@@ -481,7 +484,7 @@ def check(items, rows, exe):
         opt = {'chests': k % 3, 'reward_sources': (31, 0, 31, 0, 1, 2, 4, 8, 16, 7, 21, 30, 23, 6)[k // 3 % 14], 'old_man_completion': k // 6 % 4, 'hint_currency': k // 24 % 2,
                'locked_abilities': LOCKS[k % 7], 'win_conditions': k % 7 % 2 + k % 4 // 2 * 2 + k % 3 // 2 * 12,
                'shrine_entrances': k % 4 % 3 and 1, 'beast_entrances': k % 8 // 4, 'dlc': int(k % 5 < 3),
-               'master_sword': k // 2 % 2, 'inventory_slots': k // 5 % 2}
+               'master_sword': k // 2 % 2, 'inventory_slots': k // 5 % 2, 'ability_start': k // 7 % 2}
         out = subprocess.run([exe, seed] + [str(opt[o]) for o in DEFAULTS], capture_output=True, text=True).stdout.split()
         a, p, o, r = shuffle(items, rows, seed_from_text(seed), opt)
         if [int(v) for v in out] != [p, o] + a + r:
@@ -534,7 +537,8 @@ def check_log(path, exe, romfs):
     n = 0
     for k in range(12):
         seed, opt = f'seed {k}', dict(zip(DEFAULTS, (k % 3, (0, 31, 31, 7, 31, 31, 4, 31, 24, 31, 0, 19)[k], k % 4, 1, LOCKS[k % 7], k // 2 % 2 + k // 3 % 2 * 2,
-                                                 int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9), k // 2 % 2, k // 4 % 2)))
+                                                 int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9), k // 2 % 2, k // 4 % 2,
+                                                 int(k % 7 == 1))))
         subprocess.run([exe, os.path.join(romfs, 'Pack', 'Bootup_USen.pack'), out, seed] + [str(v) for v in opt.values()],
                        check=True, capture_output=True)
         log = read_log(out)

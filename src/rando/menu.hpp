@@ -189,7 +189,7 @@ private:
         if (!IsRelevant(edit, u)) {
             Str<64> t;
             if (u == static_cast<unsigned>(Id::Dlc)) t.Add("The DLC isn't installed");
-            else t.Add("Change \"").Add(Info(Blocker(edit, u)).name).Add("\" first");
+            else t.Add(NeedsAll(u) ? "Pick all of \"" : "Change \"").Add(Info(Blocker(edit, u)).name).Add("\" first");
             Note(t.s, true); Play(Sfx::Error);
             return;
         }
@@ -382,6 +382,7 @@ private:
             }
         }
         if (s.choices || !IsRelevant(edit, i)) return;
+            else if (NeedsAll(i)) t.Add("Only counts if all of \"").Add(Info(by).name).Add("\" is picked.");
         const float k = static_cast<float>(edit.v[i] - s.min) / static_cast<float>(s.max - s.min);
         c.Rect(in, y + 14, tw, 4, {1, 1, 1, 0.18f});
         c.Rect(in, y + 14, tw * k, 4, Pal::kGold);

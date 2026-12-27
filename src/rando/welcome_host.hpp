@@ -8,6 +8,7 @@
 //   event 18  the first text, goes on at 0 instead of 20
 //   event 0   the second text, with the choices in it -> 1
 //   event 1   every answer leads to 39, its end
+// What he starts with is one box: event 27 goes on at 0. After a greeting the conversation runs a second time for it.
 //
 // It is started as the game starts one (evt::Metadata with the names of flow and entry, given to the event manager), which says no while another
 // event is on its way. Link has woken up when Demo102_0 ("Open your eyes") is over: skip.hpp sees every event.
@@ -59,6 +60,7 @@ inline uint64_t& Box(unsigned n) { return *reinterpret_cast<uint64_t*>(Event(n) 
 inline uint16_t& Case(unsigned n) { return *reinterpret_cast<uint16_t*>(U64(Event(1) + 0x18) + 8 * n + 4); }
 
 inline constexpr uint8_t kTalks[2] = {18, 0};
+enum Topic : uint8_t { kGreeting, kStart };
 inline constexpr struct { uint8_t event; uint16_t was, now; } kNexts[3] = {{27, 2, 18}, {18, 20, 0}, {0, 1, 1}};
 inline constexpr uint16_t kCases[4] = {14, 15, 16, 34}, kEnd = 39;
 
@@ -70,15 +72,16 @@ inline bool Expected() {                       // is it the flow this was writte
     for (unsigned i = 0; i < 4; ++i) for (unsigned k = 0; k < 4; ++k) if (Case(i) == kCases[k]) seen |= 1u << k;
     return seen == 15 && Type(kEnd) == 0 && Next(kEnd) == 0xffff;
 }
-inline bool Change() {
+inline bool Change(Topic topic) {
     if (g_Changed || !Expected()) return false;
     for (unsigned t = 0; t < 2; ++t) {
         const uintptr_t box = Box(kTalks[t]);
         const int text = Talk::impl::ParamIndex(box, "MessageId");
         if (text < 0) return false;
         Said& s = g_Said[t];
-        s.message.len = static_cast<uint16_t>(Len(kMessages[t]));
-        __builtin_memcpy(s.message.s, kMessages[t], sizeof(kMessages[t]));
+        const char (&message)[32] = kMessages[topic == kGreeting ? t : CurrentRun().values[Id::AbilityStart] == Val::StartExtreme ? 3 : 2];
+        s.message.len = static_cast<uint16_t>(Len(message));
+        __builtin_memcpy(s.message.s, message, sizeof(message));
         s.text = {5, 0, 1, 0, 0, reinterpret_cast<uintptr_t>(&s.message)};
         __builtin_memcpy(s.box, reinterpret_cast<const void*>(box), 0x10 + 8u * *reinterpret_cast<const uint16_t*>(box + 2));
         s.box[2 + text] = reinterpret_cast<uintptr_t>(&s.text);
@@ -86,6 +89,7 @@ inline bool Change() {
     }
     for (unsigned t = 0; t < 2; ++t) Box(kTalks[t]) = reinterpret_cast<uintptr_t>(g_Said[t].box);
     for (unsigned i = 0; i < 3; ++i) { g_WasNext[i] = Next(kNexts[i].event); Next(kNexts[i].event) = kNexts[i].now; }
+    if (topic == kStart) Next(kNexts[0].event) = kTalks[1];
     for (unsigned i = 0; i < 4; ++i) { g_WasCase[i] = Case(i); Case(i) = kEnd; }
     return g_Changed = true;
 }
@@ -120,6 +124,7 @@ inline void OnFlowUnload(uintptr_t file) {
 
 enum Stage : uint8_t { kNothing, kAsleep, kAwake, kTalking };
 inline volatile uint8_t g_Stage = kNothing;
+inline bool g_Greet = false, g_TellStart = false;      // what is still to be said
 
 inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::var_EventMgr); return InMemory(m) ? m : 0; }
 
@@ -158,7 +163,7 @@ inline void OnTick(uintptr_t) {
         if (s_Quiet < 45) return;                                  // on his feet, and nothing else going on
         s_Quiet = 0;
         bool changed;
-        { Events::impl::Lock lock; changed = Change(); }
+        { Events::impl::Lock lock; changed = Change(g_Greet ? kGreeting : kStart); }
         const bool ok = changed && Start(mgr);
         base::Log("Welcome: %s", ok ? "started" : changed ? "the game doesn't start it" : "the conversation is not what was expected");
         if (ok) { g_Stage = kTalking; return; }
@@ -171,9 +176,11 @@ inline void OnTick(uintptr_t) {
         if (s_Quiet < (s_Ran ? 45u : 1800u)) return;
         bool same;
         { Events::impl::Lock lock; PutBack(); same = Expected(); }
-        g_Stage = kNothing;
+        const bool greeted = g_Greet;
+        (greeted ? g_Greet : g_TellStart) = false;
+        g_Stage = g_TellStart ? kAwake : kNothing;
         base::Log("Welcome: over after %u frames, %u of them talking; the conversation is %s", s_Long, s_Ran, same ? "as it was" : "gone or changed");
-        Remember();
+        if (greeted) Remember();
     }
 }
 
@@ -184,7 +191,11 @@ inline void OnNewRun() {
     const bool seen = base::ReadWhole(kFile, text, sizeof(text) - 1, n) && Seen(text, BUILD_ID);
     { Events::impl::Lock lock; PutBack(); }
     __atomic_store_n(&Skip::impl::g_Scene, static_cast<uint8_t>(Skip::impl::kOther), __ATOMIC_RELAXED);
-    g_Stage = seen ? kNothing : kAsleep;
+    const Run& r = CurrentRun();
+    g_Greet = !seen;
+    g_TellStart = false;
+    for (unsigned a = 0; a < kAbilityCount; ++a) g_TellStart |= r.active && IsStartAbility(r.values, static_cast<Ability>(a), r.logic);
+    g_Stage = g_Greet || g_TellStart ? kAsleep : kNothing;
     base::Log("Welcome: build %08x %s", BUILD_ID, seen ? "has been seen" : "is new, Link will be greeted");
 }
 
@@ -194,6 +205,7 @@ inline void OnNewRun() {
 inline void OnLoad() {
     { Events::impl::Lock lock; impl::PutBack(); }
 #if SELF_TEST == 2 && !defined(NO_GREETING)
+    impl::g_Greet = impl::g_TellStart = true;
     impl::g_Stage = impl::kAsleep;             // to be tried without the way through a new game
 #else
     impl::g_Stage = impl::kNothing;

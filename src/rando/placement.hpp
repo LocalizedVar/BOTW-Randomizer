@@ -152,6 +152,12 @@ inline bool IsUnknownItem(unsigned item) {           // to the version that runs
     return false;
 }
 
+// An ability that Link starts with (since logic 16): it is given to him and lies nowhere.
+inline bool IsStartAbility(const Values& v, Ability a, uint32_t logic) {
+    if (logic < 16 || !IsRelevant(v, static_cast<unsigned>(Id::AbilityStart))) return false;
+    return v[Id::AbilityStart] == Val::StartExtreme ? a == Ability::Sprint || a == Ability::Crouch : a == Ability::Climb;
+}
+
 struct Placement {
     uint16_t item[kChestCount];   // index into kItemNames, per kChests row
     int paragliderChest;          // index into kChests, -1 = the Old Man has it

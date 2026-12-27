@@ -25,7 +25,7 @@ struct Item { uint16_t item; bool region; };     // region: has a region hint
 inline constexpr Item kItems[] = {
     {kParagliderItem, false},                    // always on the Great Plateau
     {kSpecials[3], true}, {kSpecials[4], true}, {kSpecials[5], true}, {kSpecials[6], true},   // Revali, Mipha, Daruk, Urbosa
-    // Link's abilities. Climbing is always next to where he wakes up, Talking on the Great Plateau.
+    // Link's abilities. Climbing and Talking are always on the Great Plateau.
     {AbilityItem(Ability::Climb), false}, {AbilityItem(Ability::Talk), false}, {AbilityItem(Ability::Jump), true},
     {AbilityItem(Ability::Sprint), true}, {AbilityItem(Ability::Crouch), true}, {AbilityItem(Ability::Whistle), true},
     {AbilityItem(Ability::Parry), true}, {AbilityItem(Ability::Flurry), true}, {AbilityItem(Ability::Throw), true},
@@ -80,8 +80,10 @@ inline void Buy(HintBook& b, unsigned target, Kind k, int price) {
 
 // Only what the settings hide is worth a hint.
 inline bool Hidden(const Run& r, unsigned item) {
-    if (const uint16_t it = kItems[item].item; IsAbility(it))
-        return IsAbilityIn(r.values[Id::LinkAbilities], static_cast<Ability>(it - kFirstAbility), r.logic);
+    if (const uint16_t it = kItems[item].item; IsAbility(it)) {
+        const Ability a = static_cast<Ability>(it - kFirstAbility);
+        return IsAbilityIn(r.values[Id::LinkAbilities], a, r.logic) && !IsStartAbility(r.values, a, r.logic);
+    }
     if (kItems[item].item == kMasterSword) return r.values[Id::MasterSword] == Val::SwordChest;
     return kItems[item].item == kParagliderItem ? r.placement.paragliderChest >= 0 : (r.values[Id::Progression] & Val::FromBeasts) != 0;
 }

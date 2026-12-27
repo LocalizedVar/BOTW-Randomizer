@@ -4,7 +4,7 @@
 // Which ones he has is asked of the inventory, on the game's own frame (OnTick), so a loaded save, a new run or an item just found are all
 // noticed the same way. The hooks only read g_Locked. Each says how its ability is taken away; Talking is in talk.hpp.
 //
-// Climbing and jumping are one item, Climbing: the way out of the Shrine of Resurrection needs both. Runs made before that (logic 7) have an
+// Climbing and jumping are one item, Climbing: the way out of the Shrine of Resurrection needs both, or a clip. Runs made before that (logic 7) have an
 // item for jumping, too; it still works. Riding, Swimming, Bullet Time and Charge came with logic 9, Shield and on with logic 10: in older
 // runs there is no such item, so nothing is locked (IsAbilityIn).
 #include <cstdint>
@@ -352,6 +352,16 @@ inline void WatchCharge(uintptr_t player) {
     if (++s_Held == 25) Notice::Show(Own(AbilityItem(Ability::Charge)).cant, "", 150);
 }
 
+// What he starts with is given to him once he is on his feet: like all of them it is an item in his inventory from then on.
+inline void GiveStart(const Run& r) {
+    static uint32_t s_Next = 0;
+    const uint32_t now = PosHud::impl::g_TickSeq;
+    if (now % 30 || now - g_EventTick < 30) return;
+    const Ability a = static_cast<Ability>(s_Next++ % kAbilityCount);
+    if (!IsStartAbility(r.values, a, r.logic) || !Locked(a) || Pouch::Has(kItemNames[AbilityItem(a)])) return;
+    base::Log("Abilities: starts with %s: %d", kItemNames[AbilityItem(a)], static_cast<int>(Pouch::Give(kItemNames[AbilityItem(a)])));
+}
+
 // Once per frame while Link exists and the game isn't paused.
 inline void OnTick(uintptr_t player) {
 #if SELF_TEST == 2
@@ -392,6 +402,7 @@ inline void OnTick(uintptr_t player) {
         __atomic_store_n(&g_Locked, locked, __ATOMIC_RELAXED);
         base::Log("Abilities: locked %x", locked);
     }
+    if (r.active && locked) GiveStart(r);
     // He isn't told about what he loads in with.
     if (Locked(Ability::Armor) && Undress() && s_Since > 300) Tell(Ability::Armor);
     if (const uint32_t tried = __atomic_exchange_n(&g_Refused, 0u, __ATOMIC_RELAXED))
