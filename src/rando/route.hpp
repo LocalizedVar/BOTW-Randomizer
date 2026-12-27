@@ -290,6 +290,11 @@ inline uint32_t RegionsLeft(const Steps& steps, uint64_t done) {
         if (const Step& s = steps.list[i]; !(done >> s.goal & 1) && s.goal != kGanon && s.at.star) left |= 1u << s.at.spot.region;
     return left;
 }
+// Memories are all over Hyrule: while some are missing, a region without a step may still have one.
+inline bool MemoriesLeft(const Steps& steps, uint64_t done) {
+    for (unsigned i = 0; i < steps.count; ++i) if (steps.list[i].goal == kMemories) return !(done >> kMemories & 1);
+    return false;
+}
 
 // What a step gets, in words. The Old Man gives the Paraglider, if no chest has it.
 inline Str<40> Name(const Run& run, const Step& s) {
@@ -304,7 +309,7 @@ inline Str<40> Name(const Run& run, const Step& s) {
     if (s.goal < kPower) return t.Add(kBeastNames[s.goal - kClear]);
     if (s.goal < kMemories) return t.Add(kPowers[s.goal - kPower]);
     if (s.goal == kMemories) return t.Num(Win::HowMany(run.values, 2)).Add(" Memories");
-    return t.Add( s.goal == kSword ? "Master Sword" : "Calamity Ganon");
+    return t.Add(s.goal == kSword ? "Master Sword" : "Calamity Ganon");
 }
 inline const char* From(const Step& s) {
     using W = Hints::Where;

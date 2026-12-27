@@ -301,8 +301,22 @@ int main(int argc, char** argv) {
         g_World.steps = ~0ull;
         Open(3);
         for (unsigned r = 0; r < kMapRegions; ++r) CHECK(!g_Menu.NeededForTest(Hints::kFirstRegion + r));
+        CHECK(!g_Menu.MemoriesForTest());
         g_World.steps = 0;
     }
+    // Memories have no region: the page says so, until he has enough of them.
+    v[Id::WinConditions] = Val::WinMemories;
+    Fresh(v, "memories", 6);
+    g_Run.hints.checked = kAllRegions;
+    Open(3);
+    Press(L);
+    CHECK(g_Menu.MemoriesForTest());
+    Shot("hint_regions_memories");
+    g_World.steps = Route::One(Route::kMemories);
+    Open(3);
+    CHECK(!g_Menu.MemoriesForTest());
+    g_World.steps = 0;
+    v[Id::WinConditions] = Val::WinBeasts;
     v[Id::HintCurrency] = Val::HintsOff;
     CHECK(Hints::HasPage(v) && !Hints::On(v) && !Hints::HasPage(VanillaValues()));
     Fresh(v, "regions", 7);

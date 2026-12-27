@@ -304,7 +304,7 @@ inline constexpr SettingInfo kSettings[] = {
      "How much it takes to win.",
      kLengthChoices, 0, 2, 1, Val::LengthNormal, Val::LengthNormal, "", Id::Chests, false},
     {Section::Logic, "needed_regions", "Regions with Key Items",
-     "Where Link's Abilities can be, and what else he has to find to win. The Hints page says which regions. Divine Beasts stay where they are.",
+     "Where Link's Abilities can be, and what else he has to find to win. The Hints page says which regions. Divine Beasts and memories stay where they are.",
      kRegionChoices, 0, 3, 1, Val::RegionsAll, Val::RegionsAll, "", Id::Chests, false},
 
     {Section::Hints, "hint_currency", "Hint Currency",

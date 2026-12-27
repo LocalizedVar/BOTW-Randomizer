@@ -23,8 +23,8 @@ What has been released is under [Releases](https://github.com/LocalizedVar/BOTW-
 New in 1.4.0:
 
 -   **Run Length** (Progression & Logic): how much it takes to win. **Regions with Key Items**: Link's Abilities, and what else he has to find to win, are in eight, five or three
-    regions and on the Great Plateau; the Hints page says which.
--   **Hints > Regions**: pay to learn whether a region has anything you still need.
+    regions and on the Great Plateau; the Hints page says which. Divine Beasts and memories stay where they are, all over Hyrule.
+-   **Hints > Regions**: pay to learn whether a region has anything you still need. Where memories are, it doesn't tell; while you need some, it says so.
 -   The preset **Mystery** rolls most settings from the seed and doesn't tell what came out. There is no spoiler log until Ganon is defeated.
 -   A **summary** once Ganon is defeated: the time, when what was found, how much was searched, and the settings. It is on the title screen, on the Hints page and in
     `BOTW Randomizer\Summaries` on the SD card.

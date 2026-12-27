@@ -111,6 +111,7 @@ public:
     Str<64> RegionForTest(unsigned t) const { return RegionText(t); }
     Str<64> ExactForTest(unsigned t) const { Str<64> line; Str<200> more; ExactText(t, Ask(t), line, more); return line; }
     bool NeededForTest(unsigned t) const { return Has(m_Needed, t); }
+    bool MemoriesForTest() const { return m_Memories; }
     unsigned TargetForTest() const { return m_Count ? Target() : HintBook::kTargets; }
 
     void Draw(Canvas& c) {
@@ -127,7 +128,7 @@ public:
                                                  "Is there anything you still need? Hyrule Castle, where Ganon is, doesn't count.",
                                                  "Calamity Ganon is defeated.",
                                                  "What this run was played with."};
-        SectionTitle(c, OnlyRegions() && m_Tab == kRegions ? "What you need to win can only be in some regions, and on the Great Plateau." : kHelp[m_Tab]);
+        SectionTitle(c, OnlyRegions() && m_Tab == kRegions ? "Key items can only be in some regions, and on the Great Plateau." : kHelp[m_Tab]);
         if (m_Tab == kSummary) DrawSummary(c);
         else if (m_Tab == kSettingsTab) DrawSettings(c);
         else { DrawBalance(c); DrawList(c); DrawSide(c); }
@@ -157,6 +158,7 @@ private:
                 if (Hints::kItems[i].item == Route::ItemOf(g) && Done(Hints::kFirstItem + i)) done |= Route::One(g);
         Route::Build(*m_W.run, m_Route, done);
         m_Needed = Route::RegionsLeft(m_Route, done);
+        m_Memories = Route::MemoriesLeft(m_Route, done);
     }
     Hints::Answer Ask(unsigned t) const { return Hints::Ask(*m_W.run, m_Gates, m_W.cleared, t); }
 
@@ -318,7 +320,7 @@ private:
             const unsigned t = m_List[i];
             if (Hints::IsRegion(t)) {
                 const bool known = Hints::Known(Book(), t, Kind::Region), out = !Has(m_Regions, t);
-                ListRow(c, i - top, i == cur, Name(t).s, known ? Has(m_Needed, t) ? "Something Needed" : "Nothing Needed" : out ? "No Key Items" : "",
+                ListRow(c, i - top, i == cur, Name(t).s, known ? Has(m_Needed, t) ? "Something Needed" : m_Memories ? "Memories at Most" : "Nothing Needed" : out ? "No Key Items" : "",
                         known ? Has(m_Needed, t) : !out);
                 continue;
             }
@@ -385,9 +387,10 @@ private:
         if (Hints::IsRegion(t)) {
             const bool known = Hints::Known(Book(), t, Kind::Region);
             if (Limited()) y = Fact(c, y, "Key items", Has(m_Regions, t) ? "Can be here" : "None are here");
-            if (n) y = Fact(c, y, "What you still need", !known ? "?" : Has(m_Needed, t) ? "Something is here" : "Nothing is here");
-            c.Wrapped(f, 764, y, 21, 422, 26, known && !Has(m_Needed, t) ? "You can win without going there." : known ? "An item, a Divine Beast or a shrine on the way to Ganon." :
-                      Limited() && !Has(m_Regions, t) ? "A Divine Beast you need can still be here." : "", Pal::kDim);
+            if (n) y = Fact(c, y, "What you still need", !known ? "?" : Has(m_Needed, t) ? "Something is here" : m_Memories ? "Memories at most" : "Nothing is here");
+            c.Wrapped(f, 764, y, 21, 422, 26, known && !Has(m_Needed, t) ? m_Memories ? "You still need memories, and those can be anywhere. For nothing else do you have to "
+                      "go there." : "You can win without going there." : known ? "An item, a Divine Beast or a shrine on the way to Ganon." :
+                      Limited() && !Has(m_Regions, t) ? m_Memories ? "A Divine Beast or a memory you need can still be here." : "A Divine Beast you need can still be here." : "", Pal::kDim);
         } else if (Hints::Sold(t, Kind::Region))
             y = Fact(c, y, item ? "Region" : "Region of the entrance", Hints::Known(Book(), t, Kind::Region) ? RegionText(t).s : "?");
         const char* label = item ? "Exact position" : "Entrance";
@@ -463,6 +466,7 @@ private:
     Summary::Lines m_Found;
     uint32_t m_Tabs = 0;                                   // that are there, a bit each
     uint32_t m_Regions = 0, m_Needed = 0;                  // that can have what Link needs; that do, and he hasn't got it yet
+    bool m_Memories = false;                               // some of those he needs are missing
     Str<24> m_Search;
     Str<48> m_Name[Entrances::kGateCount];
     uint8_t m_List[HintBook::kTargets] = {};

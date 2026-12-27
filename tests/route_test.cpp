@@ -122,6 +122,7 @@ static void Spared(const Run& r) {
     uint64_t all = 0;
     for (unsigned i = 0; i < g_Steps.count; ++i) all |= Route::One(g_Steps.list[i].goal);
     CHECK(Route::RegionsLeft(g_Steps, all) == 0);
+    CHECK(Route::MemoriesLeft(g_Steps, 0) == ((r.values[Id::WinConditions] & Val::WinMemories) != 0) && !Route::MemoriesLeft(g_Steps, all));
 }
 
 int main() {
