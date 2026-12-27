@@ -622,49 +622,50 @@ def check_log(path, exe, romfs):
     for i in items:
         en.setdefault(i, i)
     name = lambda i: en[items[i]].replace('\u2019', "'")
-    out = os.path.join(tempfile.mkdtemp(prefix='rando_log_'), 'log.txt')
     spots = re.findall(r'\{ \d+u, \d+, \d+, (-?\d+), (-?\d+), (-?\d+) \}', open(os.path.join(RANDO, 'korok_table.hpp')).read())
     assert len(spots) == FIRST_DLC - FIRST_KOROK
     n = 0
-    for k in range(12):
-        seed, opt = f'seed {k}', dict(zip(DEFAULTS, (k % 3, (0, 31, 31, 7, 31, 31, 4, 31, 24, 31, 0, 19)[k], k % 4, 1, LOCKS[k % 7], k // 2 % 2 + k // 3 % 2 * 2,
-                                                 int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9), k // 2 % 2, k // 4 % 2,
-                                                 int(k % 7 == 1), (1, 0, 2)[k // 2 % 3], k // 3 % 4)))
-        subprocess.run([exe, os.path.join(romfs, 'Pack', 'Bootup_USen.pack'), out, seed] + [str(v) for v in opt.values()],
-                       check=True, capture_output=True)
-        log = read_log(out)
-        a, para, old, rewards = shuffle(items, rows, seed_from_text(seed), opt)
-        parts = {}
-        parts['KOROKS'] = (sorted((r['X'], r['Y'], r['Z'], r['Item']) for r in log.get('KOROKS', [])),
-                           sorted((x, y, z, name(it)) for (x, y, z), it in zip(spots, rewards[FIRST_KOROK:FIRST_DLC]) if it >= 0))
-        want = [('Old Man', name(old))] if para >= 0 else []
-        for s, it in enumerate(rewards):
-            if FIRST_KOROK <= s < FIRST_DLC:
-                continue
-            if s >= FIRST_QUEST:
+    with tempfile.TemporaryDirectory(prefix='rando_log_') as tmp:
+        out = os.path.join(tmp, 'log.txt')
+        for k in range(12):
+            seed, opt = f'seed {k}', dict(zip(DEFAULTS, (k % 3, (0, 31, 31, 7, 31, 31, 4, 31, 24, 31, 0, 19)[k], k % 4, 1, LOCKS[k % 7], k // 2 % 2 + k // 3 % 2 * 2,
+                                                     int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9), k // 2 % 2, k // 4 % 2,
+                                                     int(k % 7 == 1), (1, 0, 2)[k // 2 % 3], k // 3 % 4)))
+            subprocess.run([exe, os.path.join(romfs, 'Pack', 'Bootup_USen.pack'), out, seed] + [str(v) for v in opt.values()],
+                           check=True, capture_output=True)
+            log = read_log(out)
+            a, para, old, rewards = shuffle(items, rows, seed_from_text(seed), opt)
+            parts = {}
+            parts['KOROKS'] = (sorted((r['X'], r['Y'], r['Z'], r['Item']) for r in log.get('KOROKS', [])),
+                               sorted((x, y, z, name(it)) for (x, y, z), it in zip(spots, rewards[FIRST_KOROK:FIRST_DLC]) if it >= 0))
+            want = [('Old Man', name(old))] if para >= 0 else []
+            for s, it in enumerate(rewards):
+                if FIRST_KOROK <= s < FIRST_DLC:
+                    continue
+                if s >= FIRST_QUEST:
+                    if it >= 0:
+                        want.append((title[ALL_QUESTS[s - FIRST_QUEST][0]], name(it)))
+                    continue
+                shrine = s if s < FIRST_DLC else DLC_MONKS[s - FIRST_DLC]
+                who = names[f'Dungeon{shrine:03}'].replace('\u2019', "'") if s < 120 or s >= FIRST_DLC else f'Trade {s - 119}' if s < 150 else \
+                    ('Revali', 'Mipha', 'Daruk', 'Urbosa', 'Vah Medoh', 'Vah Ruta', 'Vah Rudania', 'Vah Naboris')[s - 150]
                 if it >= 0:
-                    want.append((title[ALL_QUESTS[s - FIRST_QUEST][0]], name(it)))
-                continue
-            shrine = s if s < FIRST_DLC else DLC_MONKS[s - FIRST_DLC]
-            who = names[f'Dungeon{shrine:03}'].replace('\u2019', "'") if s < 120 or s >= FIRST_DLC else f'Trade {s - 119}' if s < 150 else \
-                ('Revali', 'Mipha', 'Daruk', 'Urbosa', 'Vah Medoh', 'Vah Ruta', 'Vah Rudania', 'Vah Naboris')[s - 150]
-            if it >= 0:
-                want.append((who, name(it)))
-        parts['REWARDS'] = ([(r['Who'], r['Item']) for r in log.get('REWARDS', [])], want)
-        want, master = [], []
-        for i, region, label, (x, y, z) in where:
-            if rows[i][2] & DLC and not opt['dlc']:
-                continue
-            place = f'{"In" if rows[i][2] & (SHRINE | BEAST | TRIAL) else "Near"} {names[label]}'.replace('\u2019', "'")
-            (master if rows[i][2] & MASTER else want).append((place, name(a[i]), str(x), str(y), str(z), name(rows[i][1])))
-        for part, rowset in (('CHESTS', want), ('MASTER MODE CHESTS', master)):
-            parts[part] = ([tuple(r[c] for c in ('Place', 'Item', 'X', 'Y', 'Z', 'Original')) for r in log.get(part, [])], rowset)
-        for part, (got, want) in parts.items():
-            if got != want:
-                bad = next((w for w in zip(got, want) if w[0] != w[1]), (len(got), len(want)))
-                print('shuffle.py: spoiler log DIFFERS in', part, seed, opt, bad)
-                return 1
-            n += len(got)
+                    want.append((who, name(it)))
+            parts['REWARDS'] = ([(r['Who'], r['Item']) for r in log.get('REWARDS', [])], want)
+            want, master = [], []
+            for i, region, label, (x, y, z) in where:
+                if rows[i][2] & DLC and not opt['dlc']:
+                    continue
+                place = f'{"In" if rows[i][2] & (SHRINE | BEAST | TRIAL) else "Near"} {names[label]}'.replace('\u2019', "'")
+                (master if rows[i][2] & MASTER else want).append((place, name(a[i]), str(x), str(y), str(z), name(rows[i][1])))
+            for part, rowset in (('CHESTS', want), ('MASTER MODE CHESTS', master)):
+                parts[part] = ([tuple(r[c] for c in ('Place', 'Item', 'X', 'Y', 'Z', 'Original')) for r in log.get(part, [])], rowset)
+            for part, (got, want) in parts.items():
+                if got != want:
+                    bad = next((w for w in zip(got, want) if w[0] != w[1]), (len(got), len(want)))
+                    print('shuffle.py: spoiler log DIFFERS in', part, seed, opt, bad)
+                    return 1
+                n += len(got)
     print(f'shuffle.py: {n} spoiler log lines match the raw game data')
     return 0
 
