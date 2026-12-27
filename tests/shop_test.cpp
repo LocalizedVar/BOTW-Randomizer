@@ -5,17 +5,10 @@
 #include <set>
 #include <thread>
 #include <string>
+#include "check.hpp"
 #include "rando/shops.hpp"
 using namespace Rando;
 using namespace Rando::Shops;
-static int g_Fails = 0;
-#define CHECK(c)                                                            \
-    do {                                                                    \
-        if (!(c)) {                                                         \
-            if (++g_Fails < 40) printf("FAIL line %d: %s\n", __LINE__, #c); \
-        }                                                                   \
-    } while (0)
-
 int main() {
     // The table: sorted objects, sellers and goods that exist, nothing the story needs.
     for (unsigned i = 1; i < kObjectCount; ++i) CHECK(kObjects[i - 1].hash < kObjects[i].hash);

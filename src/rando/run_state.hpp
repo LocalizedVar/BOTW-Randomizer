@@ -5,18 +5,7 @@
 // does the reading and writing). It holds the RandomizerVersion that made the
 // run, the seed, every setting, and the FINISHED placement of every item.
 //
-// Why a mod update can't break a save:
-//   - The placement is loaded, not regenerated, so a changed shuffle doesn't
-//     move items in a run already started.
-//   - Chests and items are stored by hash, not table position. One this build
-//     doesn't know is dropped and that chest is vanilla.
-//   - Settings are stored by key. One the save doesn't have gets its vanilla
-//     value; one this build doesn't know is ignored.
-//   - Enemies and loose items are not stored: enemies.hpp and loose_items.hpp
-//     work them out from the seed when they appear. If those rules ever change, the old ones must stay for runs
-//     with an older `logic`.
-//   - No file, a damaged file, or a file format newer than this build: the save
-//     loads as the plain game, and the player is told why.
+// Why an update of the mod can't break a save: DeserializeRun().
 //
 // Layout, little-endian:
 //   u32 magic 'BRSV'   u16 format   u16 header size
@@ -73,7 +62,9 @@ struct Run {
 };
 
 // Two of them: a new run is built in the spare one and then made current in a
-// single store, so the game's threads never see half a run.
+// single store, so whoever asks CurrentRun() never sees half a run. Active()
+// has its own copy of the settings: while that changes it can answer with some
+// of the old and some of the new ones. Nothing is played then.
 inline Run g_Runs[2];
 inline std::atomic<uint32_t> g_RunIndex{0};
 inline Run& CurrentRun() { return g_Runs[g_RunIndex.load(std::memory_order_acquire)]; }
@@ -83,7 +74,7 @@ inline void PublishRun() {
     g_RunIndex.fetch_xor(1u, std::memory_order_release);
 }
 
-enum class LoadResult : uint8_t { Ok, OkOlder, OkNewer, NoFile, Damaged, TooNew };
+enum class LoadResult : uint8_t { Ok, OkOlder, OkNewer, NoFile, Damaged, TooNew, Unread };
 
 inline void CopySeedText(char (&dst)[20], const char* src) {
     unsigned i = 0;
@@ -180,6 +171,14 @@ inline uint32_t SerializeRun(const Run& r, uint8_t* out, uint32_t cap) {
 }
 
 // Fills `r` only on success; the caller clears the run otherwise.
+//
+// Why an update of the mod can't break a save:
+//   - The placement is loaded, not made again, so a changed shuffle doesn't move items in a run that has begun.
+//   - Chests and items are stored by hash, not by their place in a table. One this build doesn't know is dropped, and that chest is vanilla.
+//   - Settings are stored by key. One the save doesn't have gets its vanilla value; one this build doesn't know is ignored.
+//   - Enemies and loose items are not stored: enemies.hpp and loose_items.hpp work them out from the seed when they appear. If those rules ever
+//     change, the old ones must stay for runs with an older `logic`.
+//   - No file, a damaged one, or a newer format: the save loads as the plain game, and the player is told why.
 inline LoadResult DeserializeRun(const uint8_t* data, uint32_t size, Run& r) {
     using namespace impl;
     if (size == 0) return LoadResult::NoFile;

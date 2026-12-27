@@ -5,20 +5,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "check.hpp"
 #include "rando/ui_widgets.hpp"
 #include "rando/watermark.hpp"
 
 using namespace Rando;
 using namespace Ui;
-
-static int g_Fails = 0;
-#define CHECK(c)                                        \
-    do {                                                \
-        if (!(c)) {                                     \
-            printf("FAIL line %d: %s\n", __LINE__, #c); \
-            ++g_Fails;                                  \
-        }                                               \
-    } while (0)
 
 static uint8_t g_Atlas[kAtlasW * kAtlasH * 4];
 static Fonts g_Fonts;
@@ -89,14 +81,3 @@ static bool Pad::* const kButtons[12] = {&Pad::up, &Pad::down, &Pad::left, &Pad:
                                          &Pad::x,  &Pad::y,    &Pad::l,    &Pad::r,     &Pad::plus, &Pad::minus};
 enum { Up, Down, Left, Right, A, B, X, Y, L, R, Plus, Minus };
 
-static std::vector<uint8_t> Load(const char* p) {
-    std::vector<uint8_t> v;
-    if (FILE* f = fopen(p, "rb")) {
-        fseek(f, 0, SEEK_END);
-        v.resize(ftell(f));
-        fseek(f, 0, SEEK_SET);
-        v.resize(fread(v.data(), 1, v.size(), f));
-        fclose(f);
-    }
-    return v;
-}

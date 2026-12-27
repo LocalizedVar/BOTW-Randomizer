@@ -11,6 +11,7 @@
 #include "rando/chest_table.hpp"
 #include "rando/message_copies.hpp"
 
+// Unlike check.hpp's it stops at once: what comes after would read where nothing is.
 #define CHECK(x)                                          \
     do {                                                  \
         if (!(x)) {                                       \

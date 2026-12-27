@@ -54,6 +54,23 @@ private:
     unsigned m_Count = 0;
 };
 
+// Names in order, "Race" and "race" as the same one.
+inline char Lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; }
+inline int CompareNames(const char* a, const char* b) {
+    while (*a && Lower(*a) == Lower(*b)) { ++a; ++b; }
+    return static_cast<uint8_t>(Lower(*a)) - static_cast<uint8_t>(Lower(*b));
+}
+
+// The number in the name of a shrine's map: "Dungeon012" -> 12, anything else -> -1.
+inline int ShrineNumber(const char* map) {
+    constexpr const char* kBefore = "Dungeon";
+    unsigned d = 0;
+    int n = 0;
+    for (; kBefore[d]; ++d) if (!map || map[d] != kBefore[d]) return -1;
+    for (; map[d] >= '0' && map[d] <= '9' && d < 10; ++d) n = n * 10 + (map[d] - '0');
+    return d == 10 && !map[d] ? n : -1;
+}
+
 // Where `hash` is in a table that is in the order of its hashes, -1: not there.
 template <class Row> inline uint32_t HashOf(const Row& row) { return row.hash; }
 inline uint32_t HashOf(uint32_t hash) { return hash; }        // a list of nothing but numbers

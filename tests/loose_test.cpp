@@ -3,18 +3,10 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include "check.hpp"
 #include "rando/loose_items.hpp"
 
 using namespace Rando;
-
-static int g_Fails = 0;
-#define CHECK(c)                                                          \
-    do {                                                                  \
-        if (!(c)) {                                                       \
-            if (g_Fails < 20) printf("FAIL line %d: %s\n", __LINE__, #c); \
-            ++g_Fails;                                                    \
-        }                                                                 \
-    } while (0)
 
 // Weapons 0-4, arrows 5, the rest 7.
 static int KindOf(unsigned t) { return t < Loose::kGearCount ? Loose::kGear[t].kind : Loose::kStuff; }

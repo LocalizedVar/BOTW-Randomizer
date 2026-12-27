@@ -2,6 +2,7 @@
 // What the menus opened while playing share: a list on the left, facts about
 // the selected row on the right (debug_menu.hpp, hint_menu.hpp).
 #include <cstdint>
+#include "common.hpp"
 #include "spoiler.hpp"
 #include "ui_widgets.hpp"
 
@@ -34,15 +35,10 @@ protected:
                 v[k] = t;
             }
     }
-    static char Low(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; }
-    static int Compare(const char* a, const char* b) {
-        while (*a && Low(*a) == Low(*b)) { ++a; ++b; }
-        return static_cast<int>(static_cast<uint8_t>(Low(*a))) - static_cast<int>(static_cast<uint8_t>(Low(*b)));
-    }
     static bool Contains(const char* s, const char* part) {
         for (; ; ++s) {
             unsigned i = 0;
-            while (part[i] && Low(s[i]) == Low(part[i])) ++i;
+            while (part[i] && Lower(s[i]) == Lower(part[i])) ++i;
             if (!part[i]) return true;
             if (!*s) return false;
         }

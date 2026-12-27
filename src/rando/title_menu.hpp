@@ -23,6 +23,8 @@
 #include "menu.hpp"
 #include "pos_hud.hpp"
 #include "run_state.hpp"
+#include "sd_card.hpp"
+#include "slot_file.hpp"
 #include "spoiler.hpp"
 #include "stats_hooks.hpp"
 
@@ -56,36 +58,24 @@ inline void ReleaseScreen() { __atomic_store_n(&g_ScreenTaken, 0u, __ATOMIC_RELE
 
 inline uint64_t Tick() { return base::Ticks(); }
 
-// The randomizer file of the loaded save when this build can't use it (damaged,
-// or from a newer format). Saving writes it back unchanged, so opening a save
-// in an older build never destroys its run.
-inline uint8_t g_Opaque[kRunFileMax];
-inline uint32_t g_OpaqueSize = 0;
-
 // ---- messages over the game -----------------------------------------------
 
-struct ToastText { Str<64> title, line; bool warn; };
+struct ToastText { Str<64> title; Str<80> line; bool warn; };
+// A text that is known to fit: one written in the code, or a Str<>.
+template <unsigned kSize> struct Fits {
+    const char* s;
+    template <unsigned N> constexpr Fits(const char (&text)[N]) : s(text) { static_assert(N <= kSize, "the message would be cut off"); }
+};
 inline ToastText g_Toast;
 inline uint32_t g_ToastLeft = 0;           // frames, counted once Link exists
 
-inline void Toast(const char* title, const char* line, bool warn) {
+inline void Toast(Fits<sizeof(ToastText::title.s)> title, Fits<sizeof(ToastText::line.s)> line, bool warn) {
     __atomic_store_n(&g_ToastLeft, 0u, __ATOMIC_RELEASE);
-    g_Toast.title.Clear().Add(title); g_Toast.line.Clear().Add(line); g_Toast.warn = warn;
+    g_Toast.title.Clear().Add(title.s); g_Toast.line.Clear().Add(line.s); g_Toast.warn = warn;
     __atomic_store_n(&g_ToastLeft, warn ? 420u : 240u, __ATOMIC_RELEASE);
 }
 
 // ---- preset files ---------------------------------------------------------
-
-struct SdCard {
-    bool Read(const char* path, char* to, size_t most, size_t& n) { return base::ReadWhole(path, to, most, n); }
-    bool Write(const char* path, const char* from, size_t n) { return base::WriteWhole(path, from, n); }
-    bool Move(const char* from, const char* to) { return base::MoveFile(from, to); }
-    bool Remove(const char* path) { return base::RemoveFile(path); }
-    void Folder(const char* path) { base::MakeFolder(path); }
-    template <typename F> void List(const char* folder, F&& f) {
-        base::ListFiles(folder, [](void* to, const char* name) { (*static_cast<F*>(to))(name); }, &f);
-    }
-};
 
 inline void LoadPresets() {
     SdCard sd;
@@ -97,7 +87,10 @@ inline void SavePresets() {
     const PresetChange c = g_Menu.TakeChange();
     if (c.kind == PresetChange::None) return;
     const bool ok = PresetFiles<SdCard>(sd).Follow(c);
-    if (!ok) g_Menu.Note("Could not write to the SD card", true);
+    if (!ok) {
+        LoadPresets();                                     // the menu has changed its list already: back to what is on the card
+        g_Menu.Note("Could not write to the SD card", true);
+    }
     base::Log("Menu: preset change %u '%s' %s", static_cast<unsigned>(c.kind), c.name, ok ? "done" : "FAILED");
 }
 
@@ -218,7 +211,6 @@ inline void OnDraw(base::screen::Size) {
 
 // ---- sounds (game thread) -------------------------------------------------
 
-
 // The game's sounds, by name, through the sound user of a UI screen. A name that doesn't resolve there is tried under its system sound name.
 // screen: the one to play it through, or 0 for the system sounds only.
 inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
@@ -259,21 +251,13 @@ inline NewGameWindows AllNewGameWindows() { return {{
     // does nothing unless mayClose is set: by a finished button press, cleared on every page change.
     {game::in::screenMgr::masterMode, game::in::masterMode::result, game::in::masterMode::mayClose, "Master Mode window"},
 }}; }
-inline uintptr_t WindowScreen(uint32_t index) {
-    // As ScreenTitle::onUpdate finds them: in ScreenMgr's list.
-    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
-    if (!Plausible(mgr) || *reinterpret_cast<const uint32_t*>(mgr + game::in::screenMgr::count) <= index) return 0;
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + game::in::screenMgr::screens);
-    const uintptr_t screen = Plausible(list) ? reinterpret_cast<const uintptr_t*>(list)[index] : 0;
-    return Plausible(screen) ? screen : 0;
-}
 // eui::Screen: 0 closed, 1 opening, 2 open, 3 closing.
 inline uint32_t WindowState(uintptr_t screen) { return *reinterpret_cast<const uint8_t*>(screen + game::in::screen::state); }
 
 inline void CloseNewGameWindows() {
     const NewGameWindows windows = AllNewGameWindows();
     for (const NewGameWindow& w : windows.all) {
-        const uintptr_t screen = WindowScreen(w.index);
+        const uintptr_t screen = GameCalls::Screen(w.index);
         const uint32_t state = screen ? WindowState(screen) : 0;
         if (state != 1 && state != 2) continue;
         if (w.result) *reinterpret_cast<int32_t*>(screen + w.result) = 7;
@@ -286,7 +270,7 @@ inline void CloseNewGameWindows() {
 inline bool NewGameWindowsClosed() {
     const NewGameWindows windows = AllNewGameWindows();
     for (const NewGameWindow& w : windows.all) {
-        const uintptr_t screen = WindowScreen(w.index);
+        const uintptr_t screen = GameCalls::Screen(w.index);
         if (screen && WindowState(screen) != 0) return false;
     }
     return true;
@@ -320,7 +304,7 @@ inline void StartRun(const Values& v, const char* seed) {
     if (g_OnNewRun) g_OnNewRun();
     g_NewGame = true; g_AtTitle = false;
     g_NewGameSeq = PosHud::impl::g_TickSeq;
-    g_OpaqueSize = 0;
+    g_SlotFile.Forget();
     const Run& r = CurrentRun();
     AskSpoiler();
     const int p = r.placement.paragliderChest;

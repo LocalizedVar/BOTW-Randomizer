@@ -28,7 +28,6 @@ namespace Rando::Abilities {
 
 namespace impl {
 
-inline constexpr uint32_t kAll = (1u << kAbilityCount) - 1;
 #if SELF_TEST == 2
 inline uint32_t g_Forced = ~0u;                // what self_test.cpp wants locked instead
 #endif
@@ -354,12 +353,14 @@ inline void WatchCharge(uintptr_t player) {
 
 // What he starts with is given to him once he is on his feet: like all of them it is an item in his inventory from then on.
 inline void GiveStart(const Run& r) {
-    static uint32_t s_Next = 0;
     const uint32_t now = PosHud::impl::g_TickSeq;
     if (now % 30 || now - g_EventTick < 30) return;
-    const Ability a = static_cast<Ability>(s_Next++ % kAbilityCount);
-    if (!IsStartAbility(r.values, a, r.logic) || !Locked(a) || Pouch::Has(kItemNames[AbilityItem(a)])) return;
-    base::Log("Abilities: starts with %s: %d", kItemNames[AbilityItem(a)], static_cast<int>(Pouch::Give(kItemNames[AbilityItem(a)])));
+    for (unsigned i = 0; i < kAbilityCount; ++i) {
+        const Ability a = static_cast<Ability>(i);
+        if (!IsStartAbility(r.values, a, r.logic) || !Locked(a) || Pouch::Has(kItemNames[AbilityItem(a)])) continue;
+        base::Log("Abilities: starts with %s: %d", kItemNames[AbilityItem(a)], static_cast<int>(Pouch::Give(kItemNames[AbilityItem(a)])));
+        return;                                            // the next one in a second
+    }
 }
 
 // Once per frame while Link exists and the game isn't paused.

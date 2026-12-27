@@ -66,6 +66,8 @@ def run_all(tmp):
     font = os.path.join(sys.argv[1], 'Font', 'Font_US.sbfarc') if len(sys.argv) > 1 else '-'
     first = len(sys.argv) > 1 and open(os.path.join(sys.argv[1], 'System', 'Version.txt')).read().strip() == '1.0.0'
     out = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None
+    if out:
+        os.makedirs(out, exist_ok=True)
 
     def build(name):
         bat = os.path.join(tmp, name + '.bat')

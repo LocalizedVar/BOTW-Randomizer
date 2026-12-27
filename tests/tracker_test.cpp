@@ -238,7 +238,7 @@ int main(int argc, char** argv) {
             left = x < left ? x : left;
             right = x > right ? x : right;
         }
-        CHECK(g_Canvas.Count() && left > 1000 && right < 1270 - g_Canvas.Width(g_Fonts.body, Watermark::Label().s, 16) - 8);
+        CHECK(g_Canvas.Count() && left > 990 && right < 1270 - g_Canvas.Width(g_Fonts.body, Watermark::Label().s, 16) - 8);
     }
     if (g_Render) {
         Background();

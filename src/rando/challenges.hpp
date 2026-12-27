@@ -17,6 +17,7 @@
 #include "fallen.hpp"
 #include "presets.hpp"
 #include "run_state.hpp"
+#include "sd_card.hpp"
 #include "slots.hpp"
 
 namespace Rando::Challenges {
@@ -25,21 +26,11 @@ namespace Rando::Challenges {
 
 namespace impl {
 
-inline FallenList g_Fallen;
-inline char g_File[kFallenFileMax];
-inline bool g_FileRead = false;
+inline FallenFile<SdCard> g_Fallen;
 inline bool g_Over = false;                // the run being played has ended
 inline bool g_Lower = false;               // the one heart still has to be set
 inline uint32_t g_Ticks = 0;               // with Link, since the run was started or loaded
 inline volatile bool g_ScreenOpen = false; // the Game Over screen of an ended run
-
-inline void ReadFallen() {
-    if (g_FileRead) return;
-    g_FileRead = true;
-    size_t n = 0;
-    if (base::ReadWhole(kFallenPath, g_File, sizeof(g_File) - 1, n)) g_Fallen.Parse(g_File, static_cast<unsigned>(n));
-    base::Log("Permadeath: %u ended run(s) on the list", g_Fallen.count);
-}
 
 // uking::act::PlayerInfo's instance, 0 until it exists.
 inline uintptr_t PlayerInfo() {
@@ -53,15 +44,12 @@ inline base::Hook<void(void* screen)> GameOverOpenHook;
 inline void OnGameOverOpen(void* screen) {
     const Run& r = CurrentRun();
     if (r.active && r.values[Id::Permadeath]) {
-        ReadFallen();
         g_Over = true;
         g_ScreenOpen = true;
         if (!g_Fallen.Has(r.id)) {
-            g_Fallen.Add(r.id, r.seedText);
-            const unsigned n = g_Fallen.Write(g_File, sizeof(g_File));
             base::MakeFolder(kFolder);
-            const bool ok = n && base::WriteWhole(kFallenPath, g_File, n);
-            base::Log("Permadeath: run %x (seed '%s') has ended, list %s", r.id, r.seedText, ok ? "saved" : "NOT saved");
+            const bool ok = g_Fallen.Add(r.id, r.seedText);
+            base::Log("Permadeath: run %x (seed '%s') has ended, list of %u %s", r.id, r.seedText, g_Fallen.Count(), ok ? "saved" : "NOT saved");
         }
     }
     GameOverOpenHook.original(screen);
@@ -79,7 +67,7 @@ inline int OnGameOverResult() { return AfterGameOver(GameOverResultHook.original
 
 }  // namespace impl
 
-inline bool Ended(uint32_t runId) { impl::ReadFallen(); return impl::g_Fallen.Has(runId); }
+inline bool Ended(uint32_t runId) { return impl::g_Fallen.Has(runId); }
 
 // The current run was just started, or loaded from a save.
 inline void OnNewRun() {

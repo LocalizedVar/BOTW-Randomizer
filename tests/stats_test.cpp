@@ -4,22 +4,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include "check.hpp"
 #include "rando/run_state.hpp"
 #include "rando/stats.hpp"
 
 using namespace Rando;
 using namespace Stats;
 
-static int g_Fails = 0;
 static void Fill(Table& t, const Values& v, uint64_t seed) { Stats::Fill(t, v, seed, kLogicVersion); }
-#define CHECK(c)                                                          \
-    do {                                                                  \
-        if (!(c)) {                                                       \
-            if (g_Fails < 40) printf("FAIL line %d: %s\n", __LINE__, #c); \
-            ++g_Fails;                                                    \
-        }                                                                 \
-    } while (0)
-
 static Values With(int on, int mode, int custom) {
     Values v = DefaultValues();
     v[Id::RandomStats] = (int16_t)on;

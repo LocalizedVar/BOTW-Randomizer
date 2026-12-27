@@ -115,8 +115,17 @@ inline void SetLife(uintptr_t info, int quarters) {
 }
 inline void SetMaxLife(uintptr_t info, int quarters) {
     if (Has(game::PlayerInfo_setMaxHeartValue)) { base::Call<void(uintptr_t, int)>(game::PlayerInfo_setMaxHeartValue)(info, quarters); return; }
-    SetS32("MaxHartValue", quarters);  
+    SetS32("MaxHartValue", quarters);
     *reinterpret_cast<float*>(info + game::in::playerInfo::maxLife) = static_cast<float>(quarters);
+}
+
+// One of the game's screens, 0: not made yet. As ScreenTitle::onUpdate finds them.
+inline uintptr_t Screen(uint32_t index) {
+    const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
+    if (!Plausible(mgr) || *reinterpret_cast<const uint32_t*>(mgr + game::in::screenMgr::count) <= index) return 0;
+    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(mgr + game::in::screenMgr::screens);
+    const uintptr_t screen = Plausible(list) ? reinterpret_cast<const uintptr_t*>(list)[index] : 0;
+    return Plausible(screen) ? screen : 0;
 }
 
 // One of it into the inventory, without an extra power, as events hand things over.

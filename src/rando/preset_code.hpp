@@ -73,7 +73,8 @@ inline Code Write(const Values& v) {
     };
     for (const Field& f : kFields) {
         const unsigned s = static_cast<unsigned>(f.id);
-        const int32_t x = IsRelevant(v, s) ? v.v[s] : f.usual;       // what does nothing isn't worth a letter
+        // What does nothing isn't worth a letter. The DLC does something for those who have it, even if it isn't here.
+        const int32_t x = f.id == Id::Dlc || IsRelevant(v, s) ? v.v[s] : f.usual;
         put(x != f.usual, 1);
         if (x == f.usual) continue;
         if (f.bits) put(static_cast<uint32_t>(x), f.bits);

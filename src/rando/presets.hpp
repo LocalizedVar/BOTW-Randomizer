@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include "common.hpp"
 #include "preset_code.hpp"
 #include "settings.hpp"
 
@@ -60,12 +61,7 @@ inline const BuiltinPreset* BuiltinPresets(unsigned& count) {
 
 // ---- names -----------------------------------------------------------------
 
-inline char Lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; }
 // An SD card doesn't tell "Race" from "race".
-inline int CompareNames(const char* a, const char* b) {
-    while (*a && Lower(*a) == Lower(*b)) { ++a; ++b; }
-    return static_cast<uint8_t>(Lower(*a)) - static_cast<uint8_t>(Lower(*b));
-}
 inline bool SameName(const char* a, const char* b) { return CompareNames(a, b) == 0; }
 inline bool FileChar(char c) {
     for (const char* p = "\\/:*?\"<>|"; *p; ++p) if (c == *p) return false;
@@ -109,7 +105,7 @@ inline void ReadSetting(SettingsReader& read, const char* b, const char* e) {
 }
 // Every line that says something, without the blanks around it.
 template <typename F> void EachLine(const char* text, unsigned size, F&& f) {
-    unsigned i = 0;
+    unsigned i = size >= 3 && text[0] == '\xEF' && text[1] == '\xBB' && text[2] == '\xBF' ? 3 : 0;       // the byte order mark of some editors
     while (i < size && text[i]) {
         unsigned b = i;
         while (i < size && text[i] && text[i] != '\n') ++i;
@@ -179,8 +175,8 @@ struct PresetChange {
     Values values{};
 };
 
-// Disk: bool Read(path, to, most, size&), bool Write(path, from, size), bool Move(from, to),
-// bool Remove(path), void Folder(path), void List(folder, f(name)).
+// Disk: bool Read(path, to, most, size&), bool Missing(path), bool Write(path, from, size), bool Move(from, to), which refuses if there is one called
+// `to`, bool Remove(path), void Folder(path), void List(folder, f(name)).
 template <typename Disk>
 class PresetFiles {
 public:
@@ -198,7 +194,7 @@ public:
             case PresetChange::Save: return WriteValues(PathOf(c.name).s, c.values);
             case PresetChange::Delete: return m_Disk.Remove(PathOf(c.name).s);
             case PresetChange::LastUsed: return WriteValues(kLastUsedPath, c.values);
-            case PresetChange::Rename: return m_Disk.Move(PathOf(c.before).s, PathOf(c.name).s);
+            case PresetChange::Rename: return Rename(PathOf(c.before), PathOf(c.name), SameName(c.before, c.name));
             default: return true;
         }
     }
@@ -230,20 +226,28 @@ public:
     }
 
 private:
+    // Only capitals changed: to the disk the new name is the old one, and taken. So it goes through another, which can be seen in the list if the
+    // game stops in between.
+    bool Rename(const PresetPath& from, const PresetPath& to, bool same) {
+        if (!same) return m_Disk.Move(from.s, to.s);
+        const PresetPath other = PathOf("_renaming");
+        if (!m_Disk.Move(from.s, other.s)) return false;
+        if (m_Disk.Move(other.s, to.s)) return true;
+        m_Disk.Move(other.s, from.s);
+        return false;
+    }
     // Never writes over a file that is there. The old file is only put aside once all of it is safe.
     void Import(char* text, unsigned cap) {
         size_t n = 0;
         if (!m_Disk.Read(kOldPresetPath, text, cap, n)) return;
         static PresetList s_Old;
         ReadOldPresets(text, static_cast<unsigned>(n), s_Old);
-        char probe;
-        size_t k = 0;
         bool ok = true;
         for (unsigned i = 0; i < s_Old.count; ++i) {
             const PresetPath path = PathOf(s_Old.items[i].name);
-            if (!m_Disk.Read(path.s, &probe, 1, k)) ok &= WriteValues(path.s, s_Old.items[i].values);
+            if (m_Disk.Missing(path.s)) ok &= WriteValues(path.s, s_Old.items[i].values);
         }
-        if (s_Old.hasLast && !m_Disk.Read(kLastUsedPath, &probe, 1, k)) ok &= WriteValues(kLastUsedPath, s_Old.last);
+        if (s_Old.hasLast && m_Disk.Missing(kLastUsedPath)) ok &= WriteValues(kLastUsedPath, s_Old.last);
         if (!ok) return;
         for (unsigned i = 1; i < 10; ++i) {
             Str<96> to; to.Add(kFolder).Add("/presets (old");

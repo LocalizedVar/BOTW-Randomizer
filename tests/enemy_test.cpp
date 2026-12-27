@@ -3,21 +3,13 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include "check.hpp"
 #include "rando/enemies.hpp"
 
 using namespace Rando;
 using namespace Rando::Enemies;
 
 static constexpr unsigned kPlateauRegion = 6;
-static int g_Fails = 0;
-#define CHECK(c)                                                          \
-    do {                                                                  \
-        if (!(c)) {                                                       \
-            if (g_Fails < 20) printf("FAIL line %d: %s\n", __LINE__, #c); \
-            ++g_Fails;                                                    \
-        }                                                                 \
-    } while (0)
-
 static const Weapon* Known(const char* n) {
     for (const Pool& p : kPools)
         for (unsigned i = 0; i < p.count; ++i)

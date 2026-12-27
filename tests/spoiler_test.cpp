@@ -1,7 +1,7 @@
 // The spoiler log (rando/spoiler.hpp) on a PC.
 //   spoiler_test <Bootup_USen.pack or "-">                      tests
 //   spoiler_test <pack> <out.txt> <botw_rando.sav>              log of a save
-//   spoiler_test <pack> <out.txt> <seed> <chests> <progression> <old man> <hint currency> <abilities> <win beasts> <win champions>
+//   spoiler_test <pack> <out.txt> <seed> <settings, as for data_test>
 // The last form is also how datagen/shuffle.py --check-log compares the log.
 #define _CRT_SECURE_NO_WARNINGS
 #include <cmath>
@@ -12,36 +12,17 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "check.hpp"
 #include "rando/spoiler.hpp"
 
 using namespace Rando;
 using QuestTable::kQuestCount, QuestTable::kSideQuestCount;
-
-static int g_Fails = 0;
-#define CHECK(c)                                        \
-    do {                                                \
-        if (!(c)) {                                     \
-            printf("FAIL line %d: %s\n", __LINE__, #c); \
-            ++g_Fails;                                  \
-        }                                               \
-    } while (0)
 
 static Run g_Run;
 static Spoiler::Names g_Names;
 static std::vector<uint8_t> g_Scratch(Spoiler::kMessageMax);
 static std::vector<char> g_Text(Spoiler::kPackMax);
 
-static std::vector<uint8_t> Load(const char* p) {
-    std::vector<uint8_t> v;
-    if (FILE* f = fopen(p, "rb")) {
-        fseek(f, 0, SEEK_END);
-        v.resize(ftell(f));
-        fseek(f, 0, SEEK_SET);
-        v.resize(fread(v.data(), 1, v.size(), f));
-        fclose(f);
-    }
-    return v;
-}
 static bool Names(const std::vector<uint8_t>& pack) {
     return Spoiler::LoadNames(g_Names, {pack.data(), (uint32_t)pack.size()}, Spoiler::kPacks[0][1], g_Scratch.data(), (uint32_t)g_Scratch.size());
 }

@@ -8,7 +8,8 @@
 //   # comment
 //   0123ABCD ganon        the run's id, then its seed for people to read
 //
-// No game access here: challenges.hpp does the reading and writing.
+// No game access here: challenges.hpp gives it the SD card.
+#include <cstddef>
 #include <cstdint>
 #include "text_util.hpp"
 
@@ -70,5 +71,46 @@ struct FallenList {
     }
 };
 static_assert(kFallenFileMax > 100 + kMaxFallen * 30);
+
+// The list and its file. As long as the file can't be read it isn't written either: what ends meanwhile is added to it once it can be.
+// Disk: as for PresetFiles (presets.hpp).
+template <typename Disk>
+class FallenFile {
+public:
+    Disk disk;
+
+    bool Has(uint32_t id) { Update(); return m_List.Has(id); }
+    // False: it isn't in the file yet. The next call of either tries again.
+    bool Add(uint32_t id, const char* seed) {
+        Update();
+        if (!m_List.Has(id)) { m_List.Add(id, seed); m_Unsaved = true; }
+        Update();
+        return !m_Unsaved;
+    }
+    unsigned Count() const { return m_List.count; }
+
+private:
+    void Update() {
+        if (!m_Known) Read();
+        if (!m_Known || !m_Unsaved) return;
+        const unsigned n = m_List.Write(m_Text, sizeof(m_Text));
+        m_Unsaved = !n || !disk.Write(kFallenPath, m_Text, n);
+    }
+    void Read() {
+        size_t n = 0;
+        if (disk.Read(kFallenPath, m_Text, sizeof(m_Text) - 1, n)) {
+            m_New = m_List;
+            m_List.Parse(m_Text, static_cast<unsigned>(n));
+            for (unsigned i = 0; i < m_New.count; ++i) m_List.Add(m_New.items[i].id, m_New.items[i].seed);
+            m_Known = true;
+        } else {
+            m_Known = disk.Missing(kFallenPath);
+        }
+    }
+
+    FallenList m_List{}, m_New{};
+    char m_Text[kFallenFileMax] = {};
+    bool m_Known = false, m_Unsaved = false;
+};
 
 }  // namespace Rando

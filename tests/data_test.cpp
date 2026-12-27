@@ -1,7 +1,7 @@
 // Seed -> placement, the save record, presets and keywords (rando/*.hpp) on a PC.
 // With arguments, prints one placement for datagen/shuffle.py --check:
 //   data_test <seed text> <chests> <progression> <old man> <hint currency> <locked abilities> <win conditions>
-//             <shrine entrances> <beast entrances> <dlc> <master sword> <inventory slots>
+//             <shrine entrances> <beast entrances> <dlc> <master sword> <inventory slots> <starting abilities>
 #define _CRT_SECURE_NO_WARNINGS
 #include <cstdio>
 #include <cstdlib>
@@ -11,27 +11,21 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "check.hpp"
 #include "rando/run_state.hpp"
 #include "rando/presets.hpp"
 #include "rando/fallen.hpp"
+#include "rando/slot_file.hpp"
 #include "rando/slot_seed.hpp"
 using namespace Rando;
-int fails = 0;
-#define CHECK(c)                                   \
-    do {                                           \
-        if (!(c)) {                                \
-            printf("FAIL %d: %s\n", __LINE__, #c); \
-            ++fails;                               \
-        }                                          \
-    } while (0)
 static Run a, b;
 static uint8_t buf[kRunFileMax + 64], buf2[kRunFileMax + 64];
 static char txt[kOldPresetFileMax];
 static PresetList pl, pl2;
-// An SD card for the presets. It doesn't tell capitals from small letters, and lists its files in no useful order.
+// An SD card. It doesn't tell capitals from small letters, refuses what the SDK's files.cpp refuses, and lists its files in no useful order.
 struct Disk {
     std::map<std::string, std::string> f;
-    bool full = false;
+    bool full = false, fails = false;      // fails: nothing can be read, though it is there
     static std::string Key(const char* p) {
         std::string s = p;
         for (char& c : s) c = Lower(c);
@@ -41,11 +35,12 @@ struct Disk {
     bool Read(const char* p, char* to, size_t most, size_t& n) {
         n = 0;
         auto i = f.find(Key(p));
-        if (i == f.end()) return false;
+        if (fails || i == f.end()) return false;
         n = i->second.size() < most ? i->second.size() : most;
         memcpy(to, i->second.data(), n);
         return true;
     }
+    bool Missing(const char* p) { return !fails && !f.count(Key(p)); }
     bool Write(const char* p, const char* d, size_t n) {
         if (full) return false;
         f[Key(p)] = std::string(d, n);
@@ -53,7 +48,7 @@ struct Disk {
         return true;
     }
     bool Move(const char* a, const char* b) {
-        if (!f.count(Key(a)) || (f.count(Key(b)) && Key(a) != Key(b))) return false;
+        if (full || !f.count(Key(a)) || f.count(Key(b))) return false;
         const std::string d = f[Key(a)];
         f.erase(Key(a));
         shown.erase(Key(a));
@@ -836,6 +831,67 @@ int main(int argc, char** argv) {
         }
         CHECK(!f.Write(t, 100));
     }
+    // Its file can't be read for a while: it isn't written over, and what ended meanwhile is in it afterwards.
+    {
+        static FallenFile<Disk> first, second, third;
+        CHECK(!first.Has(1) && first.Add(1, "one") && first.Add(2, "two") && first.Add(2, "two") && first.disk.f.size() == 1);
+        second.disk = first.disk;
+        second.disk.fails = true;
+        CHECK(!second.Has(1) && !second.Add(3, "three") && second.Has(3) && second.disk.f == first.disk.f);
+        second.disk.fails = false;
+        CHECK(second.Has(1) && second.Has(2) && second.Has(3));
+        third.disk = second.disk;
+        CHECK(third.Has(1) && third.Has(3) && third.Count() == 3);
+        third.disk.full = true;
+        CHECK(!third.Add(4, "four") && third.Has(4) && third.disk.f == second.disk.f);
+        third.disk.full = false;
+        CHECK(third.Has(4) && third.disk.f != second.disk.f);
+    }
+    // A save slot's file: what this build can't use or read isn't lost with the next save.
+    {
+        struct Slots {
+            std::map<std::string, std::string> f;
+            bool fails = false;
+            SlotRead Read(const char* p, uint8_t* to, uint32_t most, uint32_t& n) {
+                n = 0;
+                if (fails) return SlotRead::Failed;
+                if (!f.count(p)) return SlotRead::Missing;
+                if (f[p].size() > most) return SlotRead::Failed;
+                n = (uint32_t)f[p].size();
+                memcpy(to, f[p].data(), n);
+                return SlotRead::Read;
+            }
+            bool Write(const char* p, const uint8_t* from, uint32_t n) {
+                if (n || f.count(p)) f[p] = std::string((const char*)from, n);
+                return true;
+            }
+        };
+        static SlotFile<Slots> file;
+        auto& f = file.disk.f;
+        static Run plain;
+        ClearRun(plain);
+        BuildRun(a, DefaultValues(), "Zelda", 7);
+        CHECK(file.Load("2", b) == LoadResult::NoFile && !b.active && file.Save("2", plain) && f.empty());
+        CHECK(file.Save("2", a) && f["2"].size() == file.Size() && file.Load("2", b) == LoadResult::Ok && b.id == 7);
+        const std::string run = f["2"];
+        CHECK(file.Save("3", plain) && !f.count("3") && file.Save("2", plain) && f["2"].empty());       // the original game over a run
+        for (const std::string& other : {std::string("junk"), run.substr(0, 99)}) {
+            f = {{"2", other}, {"3", run}};
+            CHECK(file.Load("2", b) == LoadResult::Damaged && !b.active && !file.Unread() && file.Save("2", plain) && f["2"] == other);
+            CHECK(file.Save("3", plain) && f["3"] == other);
+        }
+        f = {{"2", run}, {"3", "another run"}, {"4", "another run"}};
+        file.disk.fails = true;
+        CHECK(file.Load("2", b) == LoadResult::Unread && !b.active && file.Unread());
+        CHECK(!file.Save("2", b) && f["2"] == run && file.Unread());                                     // still not: left alone
+        CHECK(!file.Save("3", b) && f["3"].empty() && f["2"] == run);
+        file.disk.fails = false;
+        CHECK(file.Save("4", b) && f["4"] == run && !file.Unread() && file.Save("2", b) && f["2"] == run);
+        f["2"] = std::string(kRunFileMax + 1, 'x');                                                     // longer than any of ours
+        CHECK(file.Load("2", b) == LoadResult::Unread && !file.Save("2", b) && f["2"].size() == kRunFileMax + 1);
+        file.Forget();                                                                                  // a new game, without a run
+        CHECK(file.Save("2", b) && f["2"].empty());
+    }
     // Presets: one text each. What is written comes back, and junk is never out of range.
     {
         Values p = DefaultValues();
@@ -852,6 +908,8 @@ int main(int argc, char** argv) {
         const char* j = "x=1\r\n[A]\r\n chests = 99 \nbogus=3\ntext_speed=-5\nprogression=1\n# no\nshops";
         const Values w = ReadPreset(j, strlen(j));
         CHECK(w[Id::Chests] == 2 && w[Id::Progression] == Val::FromAll && w[Id::Shops] == 0);
+        const char* marked = "\xEF\xBB\xBF" "chests=1\r\n";       // as some editors save it
+        CHECK(ReadPreset(marked, strlen(marked))[Id::Chests] == 1 && ReadPreset(marked, 3)[Id::Chests] == 0);
         CHECK(!memcmp(&(const Values&)ReadPreset("", 0), &(const Values&)VanillaValues(), sizeof p));
         for (int i = 0; i < 3000; i++) {
             memcpy(buf2, txt, m);
@@ -882,6 +940,18 @@ int main(int argc, char** argv) {
         for (const auto& f : fixed) {
             if (strcmp(Write(f.v).s, f.code)) printf("code %s\n", Write(f.v).s);
             CHECK(!strcmp(Write(f.v).s, f.code) && Decode(f.code, v) == Read::Ok && same(v, f.v));
+        }
+        // Where there is no DLC the code is the same: others may have it.
+        for (int without = 1; without < 3; ++without) {
+            for (const auto& f : fixed) {
+                g_DlcInstalled = false;
+                g_FirstVersion = without == 2;
+                const Code c = Write(f.v);
+                const bool read = Decode(f.code, v) == Read::Ok;
+                g_DlcInstalled = true;
+                g_FirstVersion = false;
+                CHECK(!strcmp(c.s, f.code) && read && same(v, f.v));
+            }
         }
         unsigned most = 0, missed = 0, tried = 0;
         for (int i = 0; i < 20000; ++i) {
@@ -952,10 +1022,17 @@ int main(int argc, char** argv) {
         v[Id::Hearts] = 1;
         CHECK(change(PresetChange::Delete, "test", "", v) && change(PresetChange::Save, "Alpha", "", v) &&
               change(PresetChange::Rename, "zeta", "What_ Me_You", v) && change(PresetChange::Rename, "Zeta", "zeta", v) &&
+              !change(PresetChange::Rename, "Alpha", "Zeta", v) && !change(PresetChange::Rename, "x", "none", v) &&
+              !change(PresetChange::Rename, "X", "x", v) &&
               change(PresetChange::LastUsed, "", "", v));
         files.Load(pl);
         CHECK(pl.count == 2 && !strcmp(pl.items[0].name, "Alpha") && !strcmp(pl.items[1].name, "Zeta") && !memcmp(&pl.items[0].values, &v, sizeof v) &&
               !memcmp(&pl.last, &v, sizeof v) && pl.items[1].values[Id::Chests] == 2);
+        disk.full = true;
+        CHECK(!change(PresetChange::Rename, "ZETA", "Zeta", v) && !change(PresetChange::Rename, "Beta", "Zeta", v));
+        disk.full = false;
+        files.Load(pl2);
+        CHECK(pl2.count == 2 && !strcmp(pl2.items[1].name, "Zeta"));
         // An old file again, with names that are there: they stay as they are, and so does the backup.
         disk.f[Disk::Key(kOldPresetPath)] = "[ALPHA]\nchests=2\n[new]\nchests=2\n";
         files.Load(pl);
@@ -1029,6 +1106,6 @@ int main(int argc, char** argv) {
         is("a seed of 18 chars", 30, "12/25/2026  a seed of 18 chars");
         is("295234445 - Game Over", 30, "295234445 - Game Over");
     }
-    printf("fails %d\n", fails);
-    return fails != 0;
+    printf("fails %d\n", g_Fails);
+    return g_Fails != 0;
 }

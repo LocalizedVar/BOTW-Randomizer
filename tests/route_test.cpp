@@ -5,17 +5,10 @@
 #include <cstring>
 #include <set>
 #include <string>
+#include "check.hpp"
 #include "rando/route.hpp"
 
 using namespace Rando;
-
-static int g_Fails = 0;
-#define CHECK(c)                                                                      \
-    do {                                                                              \
-        if (!(c)) {                                                                   \
-            if (++g_Fails < 20) printf("FAIL line %d: %s (%s)\n", __LINE__, #c, g_Now.c_str()); \
-        }                                                                             \
-    } while (0)
 
 static std::string g_Now;
 static Run g_Run;

@@ -12,10 +12,9 @@
 // when the slot's seed is read for display (slot_seed.hpp).
 //
 // A plain-game run saved over a slot that has an old randomizer file empties
-// that file, so the slot can't pick up someone else's run. A file this build
-// can't use is kept and written back as it was.
+// that file, so the slot can't pick up someone else's run. What happens to a
+// file this build can't use or read: slot_file.hpp.
 #include <cstdint>
-#include "base/files.hpp"
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
 #include "base/log.hpp"
@@ -24,6 +23,7 @@
 #include "run_state.hpp"
 #include "dlc.hpp"
 #include "events.hpp"
+#include "slot_file.hpp"
 #include "slot_seed.hpp"
 #include "title_menu.hpp"
 #include "tracker_host.hpp"
@@ -37,8 +37,6 @@ namespace impl {
 
 using Chests::impl::PlainSafeString;
 
-inline uint8_t g_Buffer[kRunFileMax];
-
 // "3/game_data.sav" -> "save:/3/botw_rando.sav", 3
 inline bool SidecarPath(const char* path, const char* file, Str<64>& out, unsigned& slot) {
     while (*path == '/') ++path;
@@ -50,49 +48,17 @@ inline bool SidecarPath(const char* path, const char* file, Str<64>& out, unsign
     return true;
 }
 
-// Not base::ReadWhole and WriteWhole: those are for the SD card. This file is a part of the game's save, which the system keeps or drops as a whole
-// when the game commits it; a second file to be safe would only be in the way.
-inline uint32_t Read(const char* path) {
-    nn::fs::FileHandle h{};
-    if (nn::fs::OpenFile(&h, path, nn::fs::kOpenRead) != 0) return 0;
-    long size = 0;
-    uint32_t n = 0;
-    if (nn::fs::GetFileSize(&size, h) == 0 && size > 0) {
-        // Too big to be ours: hand over a full buffer, which fails its CRC.
-        n = size > static_cast<long>(kRunFileMax) ? kRunFileMax : static_cast<uint32_t>(size);
-        if (nn::fs::ReadFile(h, 0, g_Buffer, n) != 0) { g_Buffer[0] = 0; n = 1; }   // reads as damaged
-    }
-    nn::fs::CloseFile(h);
-    return n;
-}
-
-inline bool Write(const char* path, uint32_t n) {
-    nn::fs::FileHandle h{};
-    if (nn::fs::OpenFile(&h, path, nn::fs::kOpenWrite) != 0) {
-        if (!n) return true;                                    // nothing there to empty
-        if (nn::fs::CreateFile(path, n) != 0 || nn::fs::OpenFile(&h, path, nn::fs::kOpenWrite) != 0) return false;
-    }
-    bool ok = nn::fs::SetFileSize(h, n) == 0;
-    if (ok && n) ok = nn::fs::WriteFile(h, 0, g_Buffer, n, nn::fs::kFlush) == 0;
-    ok = nn::fs::FlushFile(h) == 0 && ok;
-    nn::fs::CloseFile(h);
-    return ok;
-}
-
 inline void OnSave(const char* path, unsigned slot) {
     using namespace TitleMenu::impl;
     Tracker::BeforeSave();
     const Run& r = CurrentRun();
-    uint32_t n = r.active ? SerializeRun(r, g_Buffer, kRunFileMax) : 0;
-    if (!r.active && g_OpaqueSize) {
-        n = g_OpaqueSize;
-        for (uint32_t i = 0; i < n; ++i) g_Buffer[i] = g_Opaque[i];
-    }
     g_NewGame = false;
-    const bool ok = Write(path, n) && (n || !r.active);
-    base::Log("Save: %s %s (%u bytes)", path, ok ? "written" : "FAILED", n);
+    const bool ok = g_SlotFile.Save(path, r);
+    base::Log("Save: %s %s (%u bytes)", path, ok ? "written" : "FAILED", g_SlotFile.Size());
     SlotSeed::Set(slot, ok && r.active ? r.seedText : "");
-    if (!ok) Toast("Randomizer data was not saved", "Loading this save will play the original game.", true);
+    if (ok) return;
+    if (g_SlotFile.Unread()) Toast("Randomizer data still can't be read", "Close the game, then load the save you began with again.", true);
+    else Toast("Randomizer data was not saved", "Loading this save will play the original game.", true);
 }
 
 inline void OnLoad(const char* path) {
@@ -105,18 +71,9 @@ inline void OnLoad(const char* path) {
     g_AtTitle = g_NewGame = false;
     const bool wasActive = CurrentRun().active;
     const uint64_t wasSeed = CurrentRun().seed;
-    const uint32_t n = Read(path);
     Run& spare = SpareRun();
-    const LoadResult res = DeserializeRun(g_Buffer, n, spare);
+    const LoadResult res = g_SlotFile.Load(path, spare);
     const bool ok = res == LoadResult::Ok || res == LoadResult::OkOlder || res == LoadResult::OkNewer;
-    g_OpaqueSize = 0;
-    if (!ok) {
-        ClearRun(spare);
-        if (res != LoadResult::NoFile) {
-            for (uint32_t i = 0; i < n; ++i) g_Opaque[i] = g_Buffer[i];
-            g_OpaqueSize = n;
-        }
-    }
     Enemies::Prepare(spare.values, spare.seed);
     Stats::Prepare(spare.values, spare.seed, spare.logic);
     PublishRun();
@@ -127,7 +84,7 @@ inline void OnLoad(const char* path) {
     Welcome::OnLoad();
     if (ok) AskSpoiler();
     const bool over = Challenges::OnLoaded();
-    base::Log("Save: %s: %u bytes, result %u, RandomizerVersion %s (this build %s), seed '%s'", path, n, static_cast<unsigned>(res),
+    base::Log("Save: %s: %u bytes, result %u, RandomizerVersion %s (this build %s), seed '%s'", path, g_SlotFile.Size(), static_cast<unsigned>(res),
               VersionText(Unpack(r.version)).s, VersionText(kRandomizerVersion).s, r.seedText);
     if (over) {
         Toast("This run is over", "Link has fallen. Start a new game to play again.", true);
@@ -145,9 +102,12 @@ inline void OnLoad(const char* path) {
     if (ok) {
         Str<64> t; t.Add("This save was made with Randomizer ").Add(VersionText(Unpack(r.version)).s);
         Toast(t.s, "It is newer than yours. Consider updating.", true);
+    } else if (res == LoadResult::Unread) {
+        Toast("Randomizer data could not be read", "Don't save: close the game and load this save again.", true);
+    } else if (res == LoadResult::TooNew) {
+        Toast("This save needs a newer Randomizer", "Playing as the original game for now.", true);
     } else {
-        Toast(res == LoadResult::TooNew ? "This save needs a newer Randomizer" : "Randomizer data is damaged",
-              "Playing as the original game for now.", true);
+        Toast("Randomizer data is damaged", "Playing as the original game for now.", true);
     }
 }
 
@@ -169,9 +129,11 @@ inline bool OnOpenSaveFile(void* mgr, const void* device, const void* path, int 
     unsigned slot = 0;
     if (!StartsWith(dev, "save")) return ok;
     if (mode == 0 && SidecarPath(file, "caption.sav", side, slot)) {
-        const uint32_t n = Read(side.s);
-        const uint32_t id = SlotSeed::RunIdOf(g_Buffer, n);
-        SlotSeed::Set(slot, SlotSeed::SeedOf(g_Buffer, n).s, id && Challenges::Ended(id));
+        static uint8_t s_File[kRunFileMax];
+        uint32_t n = 0;
+        SaveDisk().Read(side.s, s_File, sizeof(s_File), n);
+        const uint32_t id = SlotSeed::RunIdOf(s_File, n);
+        SlotSeed::Set(slot, SlotSeed::SeedOf(s_File, n).s, id && Challenges::Ended(id));
         return ok;
     }
     if (!SidecarPath(file, "game_data.sav", side, slot)) return ok;

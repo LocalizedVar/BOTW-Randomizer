@@ -2,19 +2,12 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <cstdio>
 #include <cstring>
+#include "check.hpp"
 #include "rando/entrances.hpp"
 #include "rando/run_state.hpp"
 
 using namespace Rando;
 using namespace Rando::Entrances;
-
-static int g_Fails = 0;
-#define CHECK(c)                                                            \
-    do {                                                                    \
-        if (!(c)) {                                                         \
-            if (g_Fails++ < 20) printf("FAIL line %d: %s\n", __LINE__, #c); \
-        }                                                                   \
-    } while (0)
 
 int main() {
     Values v = DefaultValues();
