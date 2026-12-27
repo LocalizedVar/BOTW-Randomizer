@@ -13,6 +13,7 @@
 #include <vector>
 #include "check.hpp"
 #include "play.hpp"
+#include "rando/effects.hpp"
 #include "rando/run_state.hpp"
 #include "rando/presets.hpp"
 #include "rando/fallen.hpp"
@@ -889,7 +890,7 @@ int main(int argc, char** argv) {
         all[Id::Mystery] = 0;                              // or nothing else would count
         for (unsigned i = 0; i < 37; ++i) all13[kFields[i].id] = all[kFields[i].id];
         const struct { Values v; const char* code; } fixed[] = {{DefaultValues(), "1MWM"}, {VanillaValues(), "1H02-4RW0-G009-GN1G"}, {all13, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNMQ"},
-                                                                      {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNCH-MW"},
+                                                                      {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNCR-011"},
                                                                       {mystery, "1000-0000-0G44-K"}};
         for (const auto& f : fixed) {
             if (strcmp(Write(f.v).s, f.code)) printf("code %s\n", Write(f.v).s);
@@ -1059,11 +1060,35 @@ int main(int argc, char** argv) {
         for (unsigned i = 0; i < 1000; ++i)
             for (unsigned s = 0; s < kSettingCount; ++s) same[s] += IsRolled(s) && RollSetting((Id)s, Mix64(i)) == kSettings[s].def;
         for (Id id : {Id::Chests, Id::Progression, Id::World, Id::EnemySpawns, Id::ShrineEntrances, Id::LinkAbilities, Id::WinConditions, Id::RunLength,
-                      Id::NeededRegions, Id::RandomStats, Id::MasterSword})
+                      Id::NeededRegions, Id::RandomStats, Id::MasterSword, Id::FoodEffects, Id::ArmorEffects})
             CHECK(same[(unsigned)id] > 50 && same[(unsigned)id] < 950);
         Values off = DefaultValues();
         BuildRun(a, off, "1");
         CHECK(a.values[Id::EnemySpawns] == off[Id::EnemySpawns] && a.values[Id::RunLength] == Val::LengthNormal);
+    }
+    // Food and armor: every effect is still there as often as before, and an ingredient without room for a time gets one that needs none.
+    {
+        using namespace Effects;
+        Values v = DefaultValues();
+        const Effects::Table none = Effects::Build(v, 7);
+        v[Id::FoodEffects] = v[Id::ArmorEffects] = 1;
+        unsigned moved = 0;
+        for (uint64_t seed = 0; seed < 3000; ++seed) {
+            const Effects::Table t = Effects::Build(v, Mix64(seed)), again = Effects::Build(v, Mix64(seed));
+            bool food[kFoodCount] = {}, piece[kPieceCount] = {};
+            CHECK(!memcmp(&t, &again, sizeof t));
+            for (unsigned i = 0; i < kFoodCount; ++i) {
+                CHECK(t.food[i] < kFoodCount && !food[t.food[i]] && (kFoods[i].time || !NeedsTime(kFoods[t.food[i]].effect)));
+                food[t.food[i]] = true;
+                moved += kFoods[t.food[i]].effect != kFoods[i].effect;
+            }
+            for (unsigned i = 0; i < kPieceCount; ++i) { CHECK(t.piece[i] < kPieceCount && !piece[t.piece[i]]); piece[t.piece[i]] = true; }
+        }
+        CHECK(moved > 3000 * kFoodCount * 7 / 10);
+        for (unsigned i = 0; i < kFoodCount; ++i) CHECK(none.food[i] == i && (!NeedsTime(kFoods[i].effect) || kFoods[i].time));
+        for (unsigned i = 0; i < kPieceCount; ++i) CHECK(none.piece[i] == i && PieceOf(kPieces[i].name) == (int)i);
+        for (unsigned i = 0; i < kWornCount; ++i) CHECK(PieceOf(kWorn[i].name) == kWorn[i].piece);
+        CHECK(PieceOf("Armor_001_Head") == -1 && PieceOf("Weapon_Sword_001") == -1 && PieceOf(nullptr) == -1 && PieceOf("Armor_999") == -1);
     }
     // keywords
     Values v = DefaultValues();

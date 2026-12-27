@@ -9,6 +9,7 @@
 // No game access here: title_menu.hpp does the reading and writing, and tests/spoiler_test.cpp runs the same code on a PC.
 #include <cstdint>
 #include "chest_places.hpp"
+#include "effects.hpp"
 #include "entrances.hpp"
 #include "hints.hpp"
 #include "loose_items.hpp"
@@ -40,6 +41,7 @@ struct Names {
     View gear[Loose::kGearCount];
     View lying[Loose::kPlaceCount];
     View stats[Stats::kRowCount];
+    View food[Effects::kFoodCount], piece[Effects::kPieceCount];
     View seller[Shops::kSellerCount], shop[Shops::kPlaceCount], ware[Shops::kWareCount], sold[Shops::kGoodCount];
     bool ok;
 };
@@ -120,6 +122,8 @@ inline bool LoadNames(Names& out, const View& pack, const char* archive, uint8_t
         for (unsigned i = 0; i < EnemyTable::kDropCount; ++i) find(out.drop[i], EnemyTable::kDrops[i].name);
         for (unsigned i = 0; i < Loose::kGearCount; ++i) find(out.gear[i], Loose::kGear[i].name);
         for (unsigned i = 0; i < Stats::kRowCount; ++i) find(out.stats[i], Stats::kRows[i].name);
+        for (unsigned i = 0; i < Effects::kFoodCount; ++i) find(out.food[i], Effects::kFoods[i].name);
+        for (unsigned i = 0; i < Effects::kPieceCount; ++i) find(out.piece[i], Effects::kPieces[i].name);
         for (unsigned i = 0; i < Shops::kSellerCount; ++i) find(out.seller[i], Shops::kSellers[i].actor);
         for (unsigned i = 0; i < Shops::kWareCount; ++i) find(out.ware[i], Shops::kWares[i].item);
         for (unsigned i = 0; i < Shops::kGoodCount; ++i) if (Shops::FindWare(Shops::kGoods[i].was) < 0) find(out.sold[i], Shops::kGoods[i].item);
@@ -526,6 +530,27 @@ inline void WriteStats(Text& t, const Run& run, const Names& names) {
     }
 }
 
+// What food and armor do now. Armor by its first level.
+inline void WriteEffects(Text& t, const Run& run, const Names& names) {
+    const Effects::Table now = Effects::Build(run.values, run.seed);
+    const auto line = [&](const View& name, const char* actor, Effects::Effect is, Effects::Effect was) {
+        if (names.ok && !name.n) return;                                                         // not in the game
+        if (name.n) t.Game(name); else t.Add(actor);
+        t.Bar(32).Add(Effects::kNames[is]).Bar(54).Add(Effects::kNames[was]).Line();
+    };
+    const auto part = [&](const char* title) { t.Part(title).Add("Item").Bar(32).Add("Effect").Bar(54).Add("Original").Line(); };
+    if (run.values[Id::FoodEffects]) {
+        part("FOOD EFFECTS");
+        for (unsigned i = 0; i < Effects::kFoodCount; ++i)
+            line(names.food[i], Effects::kFoods[i].name, Effects::kFoods[now.food[i]].effect, Effects::kFoods[i].effect);
+    }
+    if (run.values[Id::ArmorEffects]) {
+        part("ARMOR EFFECTS");
+        for (unsigned i = 0; i < Effects::kPieceCount; ++i)
+            line(names.piece[i], Effects::kPieces[i].name, Effects::kPieces[now.piece[i]].effect, Effects::kPieces[i].effect);
+    }
+}
+
 // The whole file. Returns the size, 0 if it doesn't fit.
 inline uint32_t Write(const Run& run, const Names& names, char* out, uint32_t cap) {
     Text t(out, cap);
@@ -536,6 +561,7 @@ inline uint32_t Write(const Run& run, const Names& names, char* out, uint32_t ca
     WriteEntrances(t, run, names);
     WriteRewards(t, run, names);
     WriteStats(t, run, names);
+    WriteEffects(t, run, names);
     WriteChests(t, run, names);
     WriteKoroks(t, run, names);
     WriteShops(t, run, names);

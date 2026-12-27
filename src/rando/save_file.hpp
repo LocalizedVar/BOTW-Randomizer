@@ -22,6 +22,7 @@
 #include "common.hpp"
 #include "run_state.hpp"
 #include "dlc.hpp"
+#include "effect_hooks.hpp"
 #include "events.hpp"
 #include "slot_file.hpp"
 #include "slot_seed.hpp"
@@ -76,6 +77,7 @@ inline void OnLoad(const char* path) {
     const bool ok = res == LoadResult::Ok || res == LoadResult::OkOlder || res == LoadResult::OkNewer;
     Enemies::Prepare(spare.values, spare.seed);
     Stats::Prepare(spare.values, spare.seed, spare.logic);
+    Effects::Prepare(spare.values, spare.seed);
     PublishRun();
     Events::Refresh();
     Entrances::Reset();

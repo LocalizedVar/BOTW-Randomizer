@@ -18,6 +18,7 @@
 #include "base/system.hpp"
 #include "challenges.hpp"
 #include "dlc.hpp"
+#include "effect_hooks.hpp"
 #include "enemies.hpp"
 #include "events.hpp"
 #include "menu.hpp"
@@ -297,6 +298,7 @@ inline void StartRun(const Values& v, const char* seed) {
     BuildRun(SpareRun(), v, seed, static_cast<uint32_t>(Mix64(Tick() ^ Fnv64(seed))));
     Enemies::Prepare(SpareRun().values, SpareRun().seed);
     Stats::Prepare(SpareRun().values, SpareRun().seed, SpareRun().logic);
+    Effects::Prepare(SpareRun().values, SpareRun().seed);
     PublishRun();
     Events::Refresh();
     Entrances::Reset();

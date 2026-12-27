@@ -23,7 +23,8 @@ inline int32_t RollSetting(Id id, uint64_t seed) {
         case Id::World: return one(4) ? Val::WorldVanilla : one(2) ? Val::WorldSameKind : Val::WorldAnything;
         case Id::EnemySpawns: return static_cast<int32_t>(rng.Below(5));
         case Id::Shops: case Id::EnemyWeapons: case Id::EnemyDrops: return !one(4);
-        case Id::ShrineEntrances: case Id::BeastEntrances: case Id::MasterSword: case Id::RandomStats: return one(2);
+        case Id::ShrineEntrances: case Id::BeastEntrances: case Id::MasterSword: case Id::RandomStats: case Id::FoodEffects:
+        case Id::ArmorEffects: return one(2);
         case Id::OldMan: return static_cast<int32_t>(rng.Below(4));
         case Id::LinkAbilities: return one(4) ? 0 : one(3) ? Val::AbilitiesAll : some(Val::AbilitiesAll);
         case Id::WinConditions: return some(Val::WinAll) & (one(2) ? Val::WinAll : ~Val::WinMemories);

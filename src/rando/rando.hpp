@@ -7,6 +7,7 @@
 #include "chests.hpp"
 #include "enemy_hooks.hpp"
 #include "debug_host.hpp"
+#include "effect_hooks.hpp"
 #include "entrance_hooks.hpp"
 #include "hint_host.hpp"
 #include "events.hpp"
@@ -57,6 +58,7 @@ inline void Init() {
     Sword::Init();
     Welcome::Init();
     Stats::Init();
+    Effects::Init();
     SaveFile::Init();
     SlotSeed::Init();
     Inlined::Init();

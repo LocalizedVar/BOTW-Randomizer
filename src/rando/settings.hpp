@@ -36,7 +36,7 @@ inline constexpr unsigned kSectionCount = static_cast<unsigned>(Section::Count);
 static_assert(sizeof(kSections) / sizeof(kSections[0]) == kSectionCount);
 
 enum class Id : uint8_t {
-    Chests, Progression, World, Shops, ShrineEntrances, BeastEntrances, Dlc,
+    Chests, Progression, World, Shops, FoodEffects, ArmorEffects, ShrineEntrances, BeastEntrances, Dlc,
     EnemySpawns, EnemyWeapons, EnemyDrops,
     OldMan, MasterSword, LinkAbilities, AbilityStart, WinConditions, RunLength, NeededRegions,
     HintCurrency, HintItemRegion, HintItemExact, HintShrineRegion, HintShrineExact, HintBeastRegion, HintBeastExact, HintRegionCheck,
@@ -110,6 +110,14 @@ inline constexpr Choice kWorldChoices[] = {
 inline constexpr Choice kShopChoices[] = {
     {"Vanilla", "The usual goods at the usual prices."},
     {"Random", "New goods at new prices. The Flamebreaker set, the Gerudo clothes and the ancient gear stay."},
+};
+inline constexpr Choice kFoodChoices[] = {
+    {"Vanilla", "The usual effects."},
+    {"Shuffled", "Each gets another one's. Dishes and elixirs follow. What helps against cold, heat and fire stays."},
+};
+inline constexpr Choice kArmorChoices[] = {
+    {"Vanilla", "The usual effects."},
+    {"Shuffled", "Each piece gets another one's, for all its levels. What helps against cold, heat and fire stays, and so does the extra of a set."},
 };
 inline constexpr Choice kShrineEntranceChoices[] = {
     {"Vanilla", "Every shrine is behind its own entrance."},
@@ -251,6 +259,12 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Randomization, "shops", "Shops",
      "What shops and travelling merchants sell.",
      kShopChoices, 0, 1, 1, Val::ShopsRandom, Val::ShopsVanilla, "", Id::Chests, false},
+    {Section::Randomization, "food_effects", "Food Effects",
+     "What ingredients do once they are cooked. The game's descriptions still tell of the usual effect.",
+     kFoodChoices, 0, 1, 1, 0, 0, "", Id::Chests, false},
+    {Section::Randomization, "armor_effects", "Armor Effects",
+     "What armor does for Link. The icon in the inventory is right, the description isn't.",
+     kArmorChoices, 0, 1, 1, 0, 0, "", Id::Chests, false},
     {Section::Randomization, "shrine_entrances", "Shrine Entrances",
      "Which shrine is behind each shrine entrance.",
      kShrineEntranceChoices, 0, 1, 1, 0, 0, "", Id::Chests, false},
