@@ -24,6 +24,8 @@
 #include "base/pad.hpp"
 #include "base/screen.hpp"
 #include "debug_menu.hpp"
+#include "entrance_hooks.hpp"
+#include "events.hpp"
 #include "menu_phase.hpp"
 #include "pouch.hpp"
 #include "title_menu.hpp"
@@ -56,6 +58,39 @@ inline bool g_GivenHave[kItemCount] = {};
 
 // ---- game thread ----------------------------------------------------------
 
+// Which steps of the route are done, a bit for each Route::Goal. From tracker_host.hpp, which needs this file.
+inline uint64_t (*g_StepsDone)() = nullptr;
+
+inline void LookWhatIsTaken(uint8_t (&taken)[sizeof(Ui::DebugWorld::taken)]) {
+    const uint64_t start = base::Ticks();
+    unsigned n = 0;
+    const int trade = Events::impl::CurrentTrade();        // -1: all of them, or it can't be told
+    for (uint8_t& b : taken) b = 0;
+    for (unsigned p = 0; p < Places::kCount; ++p) {
+        const unsigned spot = p - kChestCount;
+        const bool yes = p >= kChestCount && p < Places::kOldMan && spot >= kFirstStatue && spot < kFirstChampion
+                             ? static_cast<int>(spot) < trade : GameCalls::GetBool(Places::Flag(p).s);
+        if (yes) { taken[p / 8] = static_cast<uint8_t>(taken[p / 8] | 1 << p % 8); ++n; }
+    }
+    base::Log("Debug menu: %u places searched, looked at in %u us", n, static_cast<unsigned>((base::Ticks() - start) * 1000000 / base::kTicksPerSecond));
+}
+#if SELF_TEST == 2
+// Does the game know every flag places.hpp names? The first time the menu opens this sets them all: the second time each place has to be searched.
+inline void TryFlags() {
+    static bool s_Done = false;
+    unsigned named = 0;
+    for (unsigned p = 0; p < Places::kCount; ++p) {
+        const Str<80> name = Places::Flag(p);
+        if (!name.n) continue;
+        ++named;
+        if (!s_Done) GameCalls::SetBool(name.s, true);
+        else if (!GameCalls::GetBool(name.s)) base::Log("test: no flag %s", name.s);
+    }
+    s_Done = true;
+    // A mod can't write those of quests. These two are of the same kind, and set in every save that has begun.
+    base::Log("test: %u places have a flag; those of quests can be read: %d %d", named, GameCalls::GetBool("FindDungeon_Ready"), GameCalls::GetBool("Test_Imagawa_Finish"));
+}
+#endif
 inline void LookWhatHeHas(bool (&have)[kItemCount]) {
     for (unsigned i = 0; i < kItemCount; ++i) have[i] = Ui::OnlyOne(i) && Pouch::Has(kItemNames[i]);
 }
@@ -156,6 +191,11 @@ inline void OnTick(uintptr_t player) {
     g_World.cleared = Entrances::Shuffled(CurrentRun().values) ? Entrances::ClearedBeasts() : 0;
     g_World.pinCount = PosHud::impl::ReadMarkers(g_World.pins, 64);
     LookWhatHeHas(g_World.have);
+#if SELF_TEST == 2
+    TryFlags();
+#endif
+    LookWhatIsTaken(g_World.taken);
+    g_World.steps = g_StepsDone ? g_StepsDone() : 0;
     base::Log("Debug menu: open on map '%s', %u pin(s)", g_World.map.s, g_World.pinCount);
     g_Phase.Ask();
 }

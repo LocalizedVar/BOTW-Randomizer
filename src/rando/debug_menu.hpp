@@ -1,5 +1,5 @@
 #pragma once
-// The debug menu: find any item of this run and warp to it, set Link's
+// The debug menu: the route through this run, find any item and warp to it, set Link's
 // position, jump to map pins, put items and abilities straight into the inventory.
 // Opened with D-Pad Up + A while playing.
 //
@@ -12,6 +12,8 @@
 // him to the shrine's entrance, and from inside to the chest itself.
 #include <cmath>
 #include <cstdint>
+#include "places.hpp"
+#include "route.hpp"
 #include "spoiler.hpp"
 #include "ui_lists.hpp"
 
@@ -26,6 +28,8 @@ struct DebugWorld {                 // the moment the menu opens
     unsigned pinCount;
     unsigned cleared;               // Divine Beasts, one bit each
     bool have[kItemCount];          // of what there is only one of (OnlyOne): Link has it
+    uint8_t taken[Places::kCount / 8 + 1];      // the places he has been to, a bit each
+    uint64_t steps;                 // of the route, a bit for each Route::Goal: done. Items he has count, too
 };
 
 // Nobody needs a second one of these.
@@ -54,6 +58,7 @@ public:
         m_Typing = Typing::None;
         m_Gates = Entrances::Build(m_W.run->values, m_W.run->seed);
         BuildItems();
+        BuildRoute();
         SortPins();
         BuildGifts();
         m_Level = 0;
@@ -82,10 +87,13 @@ public:
             if (m_Tab == kGive && m_GiftSearch.n) { m_GiftSearch.Clear(); m_GiftCur = m_GiftTop = 0; FilterGifts(); return true; }
             return false;
         }
+        if (m_Tab == kRoute) return RoutePage(p);
         if (m_Tab == kFind) return m_Level ? PlacePage(p) : ItemPage(p);
         return m_Tab == kPosition ? PositionPage(p) : m_Tab == kPins ? PinPage(p) : GivePage(p);
     }
 
+    const Route::Steps& RouteForTest() const { return m_Route; }
+    int RouteCursorForTest() const { return m_StepCur; }
     unsigned PlaceCountForTest() const { return m_PlaceCount; }
     unsigned ItemCountForTest() const { return m_ItemCount; }
     unsigned GiftCountForTest() const { return m_GiftCount; }
@@ -121,9 +129,10 @@ public:
     void Draw(Canvas& c) {
         const float open = m_Age < 8 ? static_cast<float>(m_Age) / 8.0f : 1.0f;
         c.RectV(0, 0, 1280, 720, {0.01f, 0.03f, 0.04f, 0.74f * open}, {0.0f, 0.0f, 0.0f, 0.84f * open});
-        static const char* const kNames[kTabs] = {"Find Items", "Position", "Map Pins", "Give Items"};
+        static const char* const kNames[kTabs] = {"Route", "Find Items", "Position", "Map Pins", "Give Items"};
         Header(c, "Debug Menu", "SHEIKAH SLATE", kNames, kTabs, m_Tab);
-        if (m_Tab == kFind) { if (m_Level) DrawPlaces(c); else DrawItems(c); }
+        if (m_Tab == kRoute) DrawRoute(c);
+        else if (m_Tab == kFind) { if (m_Level) DrawPlaces(c); else DrawItems(c); }
         else if (m_Tab == kPosition) DrawPosition(c);
         else if (m_Tab == kPins) DrawPins(c);
         else DrawGifts(c);
@@ -132,14 +141,10 @@ public:
     }
 
 private:
-    enum : unsigned { kFind, kPosition, kPins, kGive, kTabs };
+    enum : unsigned { kRoute, kFind, kPosition, kPins, kGive, kTabs };
     enum class Typing : uint8_t { None, Search, GiftSearch, Number };
     enum { kGo = 3, kUseCurrent, kGoBack, kPositionRows };
     static constexpr unsigned kMaxPins = 64;
-    // Places: rows of ChestPlaces::kRows, then spots (placement.hpp), then the
-    // Old Man, then loose items (Loose::kSpots), then what grows (Loose::kPatches).
-    static constexpr unsigned kOldManPlace = kChestCount + kSpotCount, kFirstLoose = kOldManPlace + 1, kFirstWild = kFirstLoose + Loose::kSpotCount,
-                              kPlaces = kFirstWild + Loose::kPatchCount;
     // Items: kItemNames, then the things that never lie in a chest.
     static constexpr unsigned kAllItems = kItemCount + Loose::kThingCount;
     static_assert(ChestPlaces::kRowCount == kChestCount);
@@ -151,7 +156,7 @@ private:
 
     // ---- the world --------------------------------------------------------
 
-    static const Loose::Spot& Lying(unsigned place) { return place < kFirstWild ? Loose::kSpots[place - kFirstLoose] : Loose::kPatches[place - kFirstWild]; }
+    static const Loose::Spot& Lying(unsigned place) { return place < Places::kFirstWild ? Loose::kSpots[place - Places::kFirstLoose] : Loose::kPatches[place - Places::kFirstWild]; }
     const Placement& Items() const { return m_W.run->placement; }
     unsigned ItemAt(unsigned place) const {
         const Placement& p = Items();
@@ -160,12 +165,12 @@ private:
             const unsigned c = ChestPlaces::kRows[place].chest;
             return InWorld(kChests[c], v) ? p.item[c] : kNoItem;
         }
-        if (place < kOldManPlace) {
+        if (place < Places::kOldMan) {
             const unsigned s = place - kChestCount;
             if (!SpotInWorld(s, v)) return kNoItem;
             return p.spot[s] < kItemCount ? p.spot[s] : SpotVanilla(s);
         }
-        if (place == kOldManPlace) return p.paragliderChest < 0 ? kParagliderItem : p.oldMan;
+        if (place == Places::kOldMan) return p.paragliderChest < 0 ? kParagliderItem : p.oldMan;
         return m_ThingItem[Loose::Now(m_W.run->values, m_W.run->seed, Lying(place))];
     }
     // The same thing in a chest and on the ground is one item in the list.
@@ -191,10 +196,10 @@ private:
         if (place < kChestCount)
             return s.Add(Plain([&](Spoiler::Text& t) { Spoiler::Place(t, *m_W.names, ChestPlaces::kRows[place]); }).s)
                     .Add(kChests[ChestPlaces::kRows[place].chest].flags & kMaster ? ", Master Mode" : "");
-        if (place == kOldManPlace) return s.Add("The Old Man's reward");
-        if (place >= kFirstLoose)
+        if (place == Places::kOldMan) return s.Add("The Old Man's reward");
+        if (place >= Places::kFirstLoose)
             return s.Add(Plain([&](Spoiler::Text& t) { Spoiler::LoosePlace(t, *m_W.names, Lying(place)); }).s)
-                .Add(place < kFirstWild ? ", loose" : ", growing");
+                .Add(place < Places::kFirstWild ? ", loose" : ", growing");
         const unsigned i = place - kChestCount;
         if (MonkShrine(i) >= 0) return s.Add("Monk, ").Add(ShrineName(static_cast<unsigned>(MonkShrine(i))).s);
         if (IsQuest(i)) return s.Add("Quest: ").Add(QuestTable::kQuests[i - kFirstQuest].title);
@@ -233,23 +238,26 @@ private:
             if (inside) return Way::LeaveFirst;
             if (const int n = DlcShrine(label); n >= 0) return Outside(static_cast<unsigned>(n), to);
             shrine = Entrances::FromMapName(label);
-        } else if (place < kOldManPlace && MonkShrine(place - kChestCount) >= 0) {
+        } else if (place < Places::kOldMan && MonkShrine(place - kChestCount) >= 0) {
             shrine = MonkShrine(place - kChestCount);
             if (Eq(m_W.map.s, Entrances::Numbered("Dungeon", static_cast<unsigned>(shrine)).s)) return Way::Arrived;
             if (inside) return Way::LeaveFirst;
             if (shrine >= static_cast<int>(kMonkCount)) return Outside(static_cast<unsigned>(shrine), to);
-        } else if (place < kOldManPlace && place >= kChestCount && IsKorok(place - kChestCount)) {
+        } else if (place < Places::kOldMan && place >= kChestCount && IsKorok(place - kChestCount)) {
             if (inside) return Way::LeaveFirst;
             const KorokTable::Korok& k = KorokTable::kKoroks[place - kChestCount - kFirstKorok];
             to[0] = k.x; to[1] = k.y + 1.0f; to[2] = k.z;
             return Way::Direct;
-        } else if (place >= kFirstLoose) {
+        } else if (place >= Places::kFirstLoose) {
             if (inside) return Way::LeaveFirst;
             const Loose::Spot& s = Lying(place);
             to[0] = s.x; to[1] = s.y + 1.0f; to[2] = s.z;
             return Way::Direct;
         }
-        if (shrine < 0) return Way::None;
+        return shrine < 0 ? Way::None : IntoShrine(shrine, to, gate);
+    }
+    // The entrance that leads to a shrine or Divine Beast, for someone who is in the open.
+    Way IntoShrine(int shrine, float (&to)[3], unsigned& gate) const {
         gate = m_Gates.Out(static_cast<unsigned>(shrine), m_W.cleared);
         if (Entrances::IsBeast(gate)) return Way::EnterBeast;
         const ChestPlaces::Shrine& s = ChestPlaces::kShrines[gate];
@@ -267,12 +275,59 @@ private:
         return std::sqrt(x * x + y * y + z * z);
     }
 
+    bool Taken(unsigned place) const { return (m_W.taken[place / 8] >> place % 8 & 1) != 0; }
+
+    // ---- the route --------------------------------------------------------
+
+    void BuildRoute() {
+        Route::Build(*m_W.run, m_Route);
+        for (unsigned i = 0; i < m_Route.count; ++i) {
+            const unsigned goal = m_Route.list[i].goal;
+            bool done = (m_W.steps >> goal & 1) != 0;
+            for (unsigned k = 0; k < kItemCount && !done; ++k) done = m_W.have[k] && Route::ItemOf(goal) == k;
+            m_StepDone[i] = done;
+        }
+        unsigned next = 0;                                     // opens on what comes next
+        while (next + 1 < m_Route.count && m_StepDone[next]) ++next;
+        m_StepCur = static_cast<int>(next);
+        m_StepTop = m_StepCur < kVisible ? 0 : m_StepCur - kVisible / 2;
+    }
+    // The place of a step as this menu counts them, -1: it isn't one.
+    static int PlaceOf(const Route::Step& s) {
+        using W = Hints::Where;
+        if (Route::PlaceOf(s)) return -1;
+        const Hints::Where& w = Route::Inside(s).where;
+        switch (w.type) {
+            case W::Chest: case W::ShrineChest: case W::BeastChest: return w.index;
+            case W::Monk: return w.inside < static_cast<int>(kMonkCount) ? static_cast<int>(kChestCount) + w.inside : -1;
+            case W::Korok: return static_cast<int>(kChestCount + kFirstKorok + w.index);
+            case W::Statue: return static_cast<int>(kChestCount + kFirstStatue + w.index);
+            case W::Quest: return static_cast<int>(kChestCount + kFirstQuest + w.index);
+            case W::Champion: return static_cast<int>(kChestCount + kFirstChampion) + w.inside - static_cast<int>(kMonkCount);
+            case W::BeastHeart: return static_cast<int>(kChestCount + kFirstHeart) + w.inside - static_cast<int>(kMonkCount);
+            default: return -1;
+        }
+    }
+    Way WayToStep(const Route::Step& s, float (&to)[3], unsigned& gate) const {
+        if (const int place = PlaceOf(s); place >= 0) return WayTo(static_cast<unsigned>(place), to, gate);
+        const Hints::Answer a = Route::Inside(s);
+        if (IsInside(m_W.map.s)) return a.where.inside >= 0 && Eq(m_W.map.s, EntranceTable::kBeastMaps[a.where.inside - kMonkCount]) ? Way::Arrived : Way::LeaveFirst;
+        if (a.where.inside >= 0) return IntoShrine(a.where.inside, to, gate);
+        if (!a.star) return Way::None;
+        for (int i = 0; i < 3; ++i) to[i] = a.spot.at[i] + (i == 1 ? 1.0f : 0.0f);
+        return Way::Direct;
+    }
+
     // ---- lists ------------------------------------------------------------
 
     void BuildItems() {
         MatchThings();
-        for (uint16_t& n : m_Total) n = 0;
-        for (unsigned p = 0; p < kPlaces; ++p) if (const unsigned it = ItemAt(p); (m_At[p] = static_cast<uint16_t>(it)) < kAllItems) ++m_Total[it];
+        for (unsigned i = 0; i < kAllItems; ++i) m_Total[i] = m_Taken[i] = 0;
+        for (unsigned p = 0; p < Places::kCount; ++p) {
+            const unsigned it = ItemAt(p);
+            m_At[p] = static_cast<uint16_t>(it);
+            if (it < kAllItems) { ++m_Total[it]; m_Taken[it] = static_cast<uint16_t>(m_Taken[it] + Taken(p)); }
+        }
         for (unsigned i = 0; i < kAllItems; ++i) m_Name[i] = ItemName(i);
         Filter();
     }
@@ -289,7 +344,7 @@ private:
     }
     void BuildPlaces(unsigned item) {
         m_Item = item; m_PlaceCount = 0; m_PlaceCur = m_PlaceTop = 0;
-        for (unsigned p = 0; p < kPlaces; ++p) {
+        for (unsigned p = 0; p < Places::kCount; ++p) {
             if (m_At[p] != item) continue;
             Found& f = m_Found[m_PlaceCount++];
             float to[3]; unsigned gate;
@@ -297,7 +352,10 @@ private:
             f.way = WayTo(p, to, gate);
             f.far = f.way == Way::Direct || f.way == Way::Entrance || f.way == Way::DlcShrine ? Distance(to) : f.way == Way::Arrived ? 0.0f : 1e9f;
         }
-        Sort(m_Found, m_PlaceCount, [](const Found& a, const Found& b) { return a.far != b.far ? a.far < b.far : a.place < b.place; });
+        Sort(m_Found, m_PlaceCount, [&](const Found& a, const Found& b) {     // what is still there comes first
+            if (Taken(a.place) != Taken(b.place)) return Taken(b.place);
+            return a.far != b.far ? a.far < b.far : a.place < b.place;
+        });
     }
     void SortPins() {
         for (unsigned i = 0; i < m_W.pinCount; ++i) m_Pin[i] = static_cast<uint8_t>(i);
@@ -424,14 +482,25 @@ private:
         Play(Sfx::Decide);
     }
 
+    void TurnPage(const Pad& p, int& cur, int& top, int rows) {
+        if (!p.left && !p.right) return;
+        const int to = cur + (p.right ? kVisible : -kVisible);
+        cur = to < 0 || !rows ? 0 : to >= rows ? rows - 1 : to;
+        top = cur - kVisible / 2 < 0 ? 0 : cur - kVisible / 2;
+        Play(Sfx::Cursor);
+    }
+    bool RoutePage(const Pad& p) {
+        MoveCursor(p, m_StepCur, m_StepTop, static_cast<int>(m_Route.count));
+        TurnPage(p, m_StepCur, m_StepTop, static_cast<int>(m_Route.count));
+        if (!p.a || !m_Route.count) return true;
+        float to[3] = {};
+        unsigned gate;
+        return WarpBy(WayToStep(m_Route.list[m_StepCur], to, gate), to);
+    }
+
     bool ItemPage(const Pad& p) {
         MoveCursor(p, m_ItemCur, m_ItemTop, static_cast<int>(m_ItemCount));
-        if (p.left || p.right) {        // a page at a time
-            const int last = static_cast<int>(m_ItemCount) - 1, to = m_ItemCur + (p.right ? kVisible : -kVisible);
-            m_ItemCur = to < 0 || last < 0 ? 0 : to > last ? last : to;
-            m_ItemTop = m_ItemCur - kVisible / 2 < 0 ? 0 : m_ItemCur - kVisible / 2;
-            Play(Sfx::Cursor);
-        }
+        TurnPage(p, m_ItemCur, m_ItemTop, static_cast<int>(m_ItemCount));
         if (p.y) { m_Typing = Typing::Search; OpenKeys("Find an item", m_Search.s, 16, false); return true; }
         if (p.x && m_Search.n) { m_Search.Clear(); Filter(); Play(Sfx::Cancel); return true; }
         if (p.a && m_ItemCount) { BuildPlaces(m_Items[m_ItemCur]); m_Level = 1; Play(Sfx::Decide); }
@@ -441,11 +510,14 @@ private:
         MoveCursor(p, m_PlaceCur, m_PlaceTop, static_cast<int>(m_PlaceCount));
         if (!p.a || !m_PlaceCount) return true;
         float to[3] = {}; unsigned gate;
-        switch (WayTo(m_Found[m_PlaceCur].place, to, gate)) {
+        return WarpBy(WayTo(m_Found[m_PlaceCur].place, to, gate), to);
+    }
+    bool WarpBy(Way way, const float (&to)[3]) {               // false: the menu closes
+        switch (way) {
             case Way::Direct: case Way::Entrance: case Way::DlcShrine: AskWarp(to); return false;
             case Way::LeaveFirst: Refuse("Leave this place first"); break;
             case Way::EnterBeast: Refuse("Only its own entrance leads there"); break;
-            case Way::Arrived: Refuse("You are already in this shrine"); break;
+            case Way::Arrived: Refuse("You are already there"); break;
             case Way::None: Refuse("There is no spot to warp to"); break;
         }
         return true;
@@ -533,6 +605,45 @@ private:
 
     static Str<16> Far(float m) { Str<16> s; if (m < 1e8f) s.Num(static_cast<int64_t>(m + 0.5f)).Add(" m"); else s.Ch('-'); return s; }
 
+    void DrawRoute(Canvas& c) {
+        const Font& f = c.fonts->body;
+        SectionTitle(c, "One way through this world, up to Calamity Ganon. This spoils your seed.");
+        if (!m_Route.count) return;
+        unsigned done = 0;
+        for (unsigned i = 0; i < m_Route.count; ++i) done += m_StepDone[i];
+        Str<48> t;
+        c.Text(f, 640, 179, 25, t.Num(done).Add(" of ").Num(m_Route.count).Add(" steps done").s, Pal::kGold, Align::Center);
+        for (int i = m_StepTop; i < static_cast<int>(m_Route.count) && i < m_StepTop + kVisible; ++i) {
+            Str<64> name;
+            name.Num(i + 1).Add(".  ").Add(Route::Name(*m_W.run, m_Route.list[i]).s);
+            const Hints::Answer& a = m_Route.list[i].at;
+            ListRow(c, i - m_StepTop, i == m_StepCur, name.s, m_StepDone[i] ? "Done" : a.star ? RegionName(a.spot.region).s : "", !m_StepDone[i]);
+        }
+        ScrollBar(c, 704, static_cast<int>(m_Route.count), m_StepTop);
+
+        const Route::Step& s = m_Route.list[m_StepCur];
+        const Hints::Answer a = Route::Inside(s);
+        const int place = PlaceOf(s);
+        float y = Side(c, Route::Name(*m_W.run, s).s);
+        Str<96> where;
+        if (Route::PlaceOf(s)) where.Add(Route::PlaceOf(s));
+        else if (place >= 0 && s.goal < Route::kRunes) where.Add(PlaceName(static_cast<unsigned>(place)).s);
+        else if (place >= 0 && a.where.type != Hints::Where::Monk) where.Add(PlaceName(static_cast<unsigned>(place)).s);
+        else if (a.where.inside >= 0) where.Add(InsideName(static_cast<unsigned>(a.where.inside)).s);
+        y = Fact(c, y, Route::From(s), where.s);
+        if (a.gate >= 0 && a.gate != a.where.inside) y = Fact(c, y, "Way in", InsideName(static_cast<unsigned>(a.gate)).s);
+        if (a.star) y = Fact(c, y, "Region", RegionName(a.spot.region).s);
+        const Str<400> takes = Route::Takes(*m_W.run, s);
+        c.Text(f, 764, y, 20, "Takes", Pal::kDim);
+        y = c.Wrapped(f, 764, y + 21, 23, 422, 27, takes.n ? takes.s : "Nothing special", Pal::kText) + 8;
+        if (m_StepDone[m_StepCur]) c.Text(f, 764, y, 23, "Done", Pal::kGold);
+        else if (place >= 0 && Taken(static_cast<unsigned>(place))) c.Text(f, 764, y, 23, "Already searched", Pal::kWarn);
+    }
+    Str<48> RegionName(unsigned region) const {
+        return Plain([&](Spoiler::Text& t) { Spoiler::Region(t, *m_W.names, region); });
+    }
+    Str<48> InsideName(unsigned n) const { return Entrances::IsBeast(n) ? Str<48>().Add(Spoiler::BeastName(n - kMonkCount)) : ShrineName(n); }
+
     void DrawItems(Canvas& c) {
         const Font& f = c.fonts->body;
         SectionTitle(c, "Everything in this world and where it is. This spoils your seed.");
@@ -546,16 +657,20 @@ private:
             return;
         }
         for (int i = m_ItemTop; i < static_cast<int>(m_ItemCount) && i < m_ItemTop + kVisible; ++i) {
-            Str<16> n; n.Num(m_Total[m_Items[i]]);
-            ListRow(c, i - m_ItemTop, i == m_ItemCur, m_Name[m_Items[i]].s, n.s);
+            Str<16> n;
+            if (m_Taken[m_Items[i]]) n.Num(m_Taken[m_Items[i]]).Add(" / ");
+            n.Num(m_Total[m_Items[i]]);
+            ListRow(c, i - m_ItemTop, i == m_ItemCur, m_Name[m_Items[i]].s, n.s, m_Taken[m_Items[i]] < m_Total[m_Items[i]]);
         }
         ScrollBar(c, 704, static_cast<int>(m_ItemCount), m_ItemTop);
         const unsigned it = m_Items[m_ItemCur];
         const float y = Side(c, m_Name[it].s);
         Str<48> t; t.Add("In ").Num(m_Total[it]).Add(m_Total[it] == 1 ? " place." : " places.");
         c.Text(f, 764, y, 25, t.s, Pal::kGold);
-        c.Wrapped(f, 764, y + 40, 22, 422, 28,
-                  "Press A to see them, nearest first. Chests and loose items you already took are listed too.", Pal::kDim);
+        t.Clear();
+        if (m_Taken[it] == m_Total[it]) t.Add("You have searched all of them."); else t.Add("You have searched ").Num(m_Taken[it]).Add(" of them.");
+        c.Text(f, 764, y + 32, 23, t.s, Pal::kText);
+        c.Wrapped(f, 764, y + 72, 22, 422, 28, "Press A to see them, nearest first. What you have searched already comes last.", Pal::kDim);
     }
 
     void DrawPlaces(Canvas& c) {
@@ -563,7 +678,8 @@ private:
         SectionTitle(c, "Every place that holds this item, nearest first.");
         c.Text(f, 640, 179, 27, m_Name[m_Item].s, Pal::kGold, Align::Center);
         for (int i = m_PlaceTop; i < static_cast<int>(m_PlaceCount) && i < m_PlaceTop + kVisible; ++i)
-            ListRow(c, i - m_PlaceTop, i == m_PlaceCur, PlaceName(m_Found[i].place).s, Far(m_Found[i].far).s, m_Found[i].far < 1e8f);
+            ListRow(c, i - m_PlaceTop, i == m_PlaceCur, PlaceName(m_Found[i].place).s,
+                    Taken(m_Found[i].place) ? "Searched" : Far(m_Found[i].far).s, m_Found[i].far < 1e8f && !Taken(m_Found[i].place));
         ScrollBar(c, 704, static_cast<int>(m_PlaceCount), m_PlaceTop);
         if (!m_PlaceCount) return;
 
@@ -576,7 +692,7 @@ private:
             region = r.region; was = kChests[r.chest].item;
             const float at[3] = {static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.z)};
             y = Fact(c, y, "Position", Coordinates(at).s);
-        } else if (place < kOldManPlace) {
+        } else if (place < Places::kOldMan) {
             const unsigned s = place - kChestCount;
             was = SpotVanilla(s);
             if (MonkShrine(s) >= 0) region = ChestPlaces::kShrines[MonkShrine(s)].region;
@@ -586,7 +702,7 @@ private:
                 const float at[3] = {static_cast<float>(k.x), static_cast<float>(k.y), static_cast<float>(k.z)};
                 y = Fact(c, y, "Position", Coordinates(at).s);
             }
-        } else if (place == kOldManPlace) {
+        } else if (place == Places::kOldMan) {
             was = kParagliderItem;
         } else {
             const Loose::Spot& s = Lying(place);
@@ -602,8 +718,8 @@ private:
         switch (WayTo(place, to, gate)) {
             case Way::Direct:
                 how = place < kChestCount    ? "A warp puts you on top of the chest."
-                      : place < kOldManPlace ? "A warp puts you where the Korok hides."
-                      : place < kFirstWild   ? "A warp puts you right where it lies."
+                      : place < Places::kOldMan ? "A warp puts you where the Korok hides."
+                      : place < Places::kFirstWild   ? "A warp puts you right where it lies."
                                              : "A warp takes you to one of them. The others are close by.";
                 break;
             case Way::Entrance:
@@ -697,6 +813,8 @@ private:
                     if (g.group == kAbilities) h[n++] = {Icon::X, "Give All"}; else if (Stacks(g)) h[n++] = {Icon::X, "Give 10"};
                 }
                 h[n++] = {Icon::Y, "Search"};
+            } else if (m_Tab == kRoute) {
+                h[n++] = {Icon::A, "Warp"}; h[n++] = {Icon::LeftRight, "Page"};
             } else if (m_Tab == kPosition) h[n++] = {Icon::A, m_PosCur < 3 ? "Type" : "Select"};
             else h[n++] = {Icon::A, "Warp"};
             h[n++] = {Icon::B, (m_Tab == kFind && m_Level) || (m_Tab == kGive && m_GiftSearch.n) ? "Back" : "Close"};
@@ -706,7 +824,7 @@ private:
 
     struct Found { float far; uint16_t place; Way way; };
     DebugWorld m_W{};
-    unsigned m_Tab = kFind, m_Level = 0, m_ItemCount = 0, m_PlaceCount = 0, m_Item = 0;
+    unsigned m_Tab = kRoute, m_Level = 0, m_ItemCount = 0, m_PlaceCount = 0, m_Item = 0;
     int m_ItemCur = 0, m_ItemTop = 0, m_PlaceCur = 0, m_PlaceTop = 0, m_PosCur = 0, m_PosTop = 0, m_PinCur = 0, m_PinTop = 0;
     bool m_Opened = false, m_Warp = false, m_Back = false;
     Typing m_Typing = Typing::None;
@@ -715,10 +833,13 @@ private:
     Entrances::Map m_Gates = {};
     float m_Edit[3] = {}, m_WarpTo[3] = {}, m_BackPos[3] = {};
     Str<48> m_Name[kAllItems];
-    uint16_t m_Total[kAllItems] = {}, m_Items[kAllItems] = {}, m_ThingItem[Loose::kThingCount] = {};
+    uint16_t m_Total[kAllItems] = {}, m_Taken[kAllItems] = {}, m_Items[kAllItems] = {}, m_ThingItem[Loose::kThingCount] = {};
     uint8_t m_Pin[kMaxPins] = {};
-    uint16_t m_At[kPlaces] = {};             // ItemAt, as of the last Open
-    Found m_Found[kPlaces] = {};
+    uint16_t m_At[Places::kCount] = {};             // ItemAt, as of the last Open
+    Found m_Found[Places::kCount] = {};
+    Route::Steps m_Route = {};
+    bool m_StepDone[Route::kGoals] = {};
+    int m_StepCur = 0, m_StepTop = 0;
     Gift m_Gift[kMaxGifts] = {};
     uint16_t m_GiftOrder[kMaxGifts] = {}, m_Gifts[kMaxGifts] = {};      // all of them sorted; those on the page
     unsigned m_GiftAll = 0, m_GiftCount = 0;

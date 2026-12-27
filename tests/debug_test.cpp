@@ -1,6 +1,8 @@
 // The debug menu (rando/debug_menu.hpp) on a PC.
 //   debug_test <Font_US.sbfarc or "-"> <Bootup_USen.pack or "-"> [render | a map: G-7, Dungeon012, RemainsWater]
 #define _CRT_SECURE_NO_WARNINGS
+#include <set>
+#include <string>
 #include "test_ui.hpp"
 #include "rando/debug_menu.hpp"
 
@@ -185,7 +187,100 @@ static void Gifts() {
     Shot("debug_give_none");
     for (bool& h : g_World.have) h = false;
     BuildRun(g_Run, DefaultValues(), "Zelda");
-    Press(R);    // back to the first page
+    Press(R);    // back to the first page, the route
+}
+
+// ---- the route ------------------------------------------------------------
+static void Take(unsigned place) { g_World.taken[place / 8] |= 1 << place % 8; }
+static void RouteTab() {
+    Values v = DefaultValues();
+    v[Id::LinkAbilities] = Val::AbilitiesAll;
+    v[Id::WinConditions] = Val::WinAll;
+    v[Id::ShrineEntrances] = v[Id::BeastEntrances] = 1;
+    v[Id::MasterSword] = Val::SwordChest;
+    BuildRun(g_Run, v, "Zelda");
+    Open("D-7");
+    const Route::Steps& all = g_Menu.RouteForTest();
+    CHECK(all.count > 25 && g_Menu.RouteCursorForTest() == 0);
+    Shot("debug_route");
+    // Every step from the open: a warp to its chest or entrance, or a word on why not.
+    unsigned warps = 0;
+    for (unsigned i = 0; i < all.count; ++i) {
+        const Route::Step s = all.list[i];
+        float to[3] = {};
+        const bool open = Press(A), went = g_Menu.TakeWarp(to);
+        CHECK(open != went);
+        warps += went;
+        if (went && s.at.star) CHECK(fabsf(to[0] - s.at.spot.at[0]) < 2 && fabsf(to[2] - s.at.spot.at[2]) < 2);
+        if (went) {
+            Open("D-7");    // starts at the first step that isn't done
+            CHECK(g_Menu.RouteCursorForTest() == 0);
+            Press(Down, i);
+        }
+        CHECK(g_Menu.RouteCursorForTest() == (int)i);
+        if (s.goal == Route::kLeave || s.goal == Route::kGanon) CHECK(went);
+        if (s.goal == Route::kMemories) CHECK(!went);
+        if (i == 7 || (s.goal >= Route::kClear && s.goal < Route::kPower && s.at.gate < (int)kMonkCount)) Shot("debug_route_step");
+        Press(Down);
+    }
+    CHECK(g_Menu.RouteCursorForTest() == 0);    // around once
+    printf("route: %u steps, a warp to %u of them\n", all.count, warps);
+    CHECK(warps + 6 > all.count);
+    Press(Right);
+    CHECK(g_Menu.RouteCursorForTest() == 9);
+    Press(Left, 2);
+    CHECK(g_Menu.RouteCursorForTest() == 0);
+    Press(Left);
+    CHECK(g_Menu.RouteCursorForTest() == 0);
+    // Done: what the game says, and items he has. It opens on the first step that is left.
+    for (unsigned i = 0; i < 12; ++i) {
+        const unsigned goal = all.list[i].goal, item = Route::ItemOf(goal);
+        if (item < kItemCount && OnlyOne(item)) g_World.have[item] = true;
+        else g_World.steps |= Route::One(goal);
+    }
+    Open("D-7");
+    CHECK(g_Menu.RouteCursorForTest() == 12);
+    Shot("debug_route_done");
+    for (bool& h : g_World.have) h = false;
+    g_World.steps = ~0ull;
+    Open("D-7");
+    CHECK(g_Menu.RouteCursorForTest() == (int)all.count - 1);
+    g_World.steps = 0;
+    Open("Dungeon012");
+    CHECK(Press(A));    // leave first
+    // Places that were searched: counted, and last in the list.
+    BuildRun(g_Run, DefaultValues(), "Zelda");
+    for (unsigned p = 0; p < Places::kFirstWild; ++p)
+        if (p % 3 == 0) Take(p);
+    Open("D-7");
+    Press(R);
+    if (g_Names.ok) {
+        Press(Y);
+        TypeText("diam", 1);
+        Press(Plus);
+        Shot("debug_searched");
+        Press(A);
+        Shot("debug_searched_places");
+        Press(Up);
+        Shot("debug_searched_last");
+        Press(B);
+        Press(X);
+    }
+    Press(L);
+    for (uint8_t& b : g_World.taken) b = 0;
+
+    // The names of the flags: one for each place, and none twice, except for a Champion and his Divine Beast.
+    std::set<std::string> names;
+    unsigned none = 0, twice = 0;
+    for (unsigned p = 0; p < Places::kFirstWild; ++p) {
+        const Str<80> n = Places::Flag(p);
+        CHECK(n.n < 79);
+        if (!n.n) ++none;
+        else if (!names.insert(n.s).second) ++twice;
+    }
+    CHECK(none == kStatueCount + 5 && twice == kBeastCount);
+    CHECK(names.count("Clear_Dungeon007") && names.count("Clear_Dungeon135") && names.count("Clear_RemainsWind") && names.count("Bottle_Mes_Finish") &&
+          names.count("BalladOfHeroRito_Finish") && names.count("MainField_Npc_HiddenKorokGround_8592007") + names.count("MainField_Npc_HiddenKorokFly_8592007"));
 }
 
 // Opens the menu on `map`, goes through every item and place and warps to
@@ -297,9 +392,12 @@ int main(int argc, char** argv) {
     BuildRun(g_Run, DefaultValues(), "Zelda");
 
     if (!only && !fuzz) Gifts();
+    if (!only && !fuzz) RouteTab();
 
     // Items, search, places.
+    BuildRun(g_Run, DefaultValues(), "Zelda");
     Open("G-7");
+    Press(R);    // past the route
     Shot("debug_items");
     float to[3];
     if (g_Names.ok) {
@@ -428,7 +526,7 @@ int main(int argc, char** argv) {
     CHECK(Eq(MapSquare(-6000, -9000).s, "MainField/A-1") && Eq(MapSquare(5000, 4000).s, "MainField/J-8"));
 
     // Every item and every place, from the field, a shrine, a Divine Beast.
-    Press(R, 2);    // from Map Pins, past Give Items, to Find Items
+    Press(R, 3);    // from Map Pins, past Give Items and the route, to Find Items
     if (only) {
         Everywhere(only, only[1] != '-');
         printf("debug_test %s: %s (%d failed)\n", only, g_Fails ? "FAILED" : "ok", g_Fails);
@@ -465,6 +563,8 @@ int main(int argc, char** argv) {
             for (float& c : g_World.pins[0]) c = 50;
             g_World.map.Clear().Add(maps[rand() % 5]);
             for (bool& h : g_World.have) h = false;
+            for (uint8_t& b : g_World.taken) b = (uint8_t)rand();
+            g_World.steps = (uint64_t)rand() << 30 ^ (uint64_t)rand() << 15 ^ rand();
             if (rand() % 20 == 0) {
                 char s[12];
                 sprintf(s, "%d", rand());

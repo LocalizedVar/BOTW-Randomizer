@@ -40,6 +40,8 @@ inline Flags TheFlags() {
     Flags f;
     const uintptr_t mgr = base::Variable<uintptr_t>(game::var_GdtManager);
     if (!Plausible(mgr)) return f;
+    f.mgr = mgr;
+    if (!Has(game::in::gdt::full)) return f;                         // the others have functions that write
     const uint8_t* b = reinterpret_cast<const uint8_t*>(mgr + game::in::gdt::full);
     f = {mgr, b[0], b[1] != 0, b[2] != 0 || (b[0x32] & 4)};          // 1.6.0 0x104bd00 and all that write
     return f;
@@ -52,21 +54,20 @@ inline uintptr_t Set(const Flags& f, unsigned n) {
 
 }  // namespace impl
 
+// Unchecked: the game's own function says no to every flag it calls unreadable for programs, such as "<quest>_Finish".
 inline bool GetBool(const char* name) {
     const PlainSafeString key = String(name);
-    if (Has(game::getBoolByKey)) return base::Call<bool(const PlainSafeString*, bool)>(game::getBoolByKey)(&key, false);
     const impl::Flags f = impl::TheFlags();
     const uintptr_t set = impl::Set(f, 1);
     bool value = false;
-    return set && base::Call<bool(uintptr_t, bool*, const PlainSafeString*, bool)>(game::TriggerParam_getBool)(set, &value, &key, f.how) && value;
+    return set && base::Call<bool(uintptr_t, bool*, const PlainSafeString*, bool)>(game::TriggerParam_getBool)(set, &value, &key, false) && value;
 }
 inline int GetS32(const char* name) {
     const PlainSafeString key = String(name);
-    if (Has(game::getS32ByKey)) return base::Call<int(const PlainSafeString*, bool)>(game::getS32ByKey)(&key, false);
     const impl::Flags f = impl::TheFlags();
     const uintptr_t set = impl::Set(f, 1);
     int value = 0;
-    return set && base::Call<bool(uintptr_t, int*, const PlainSafeString*, bool)>(game::TriggerParam_getS32)(set, &value, &key, f.how) ? value : 0;
+    return set && base::Call<bool(uintptr_t, int*, const PlainSafeString*, bool)>(game::TriggerParam_getS32)(set, &value, &key, false) ? value : 0;
 }
 inline void SetBool(const char* name, bool value) {
     const PlainSafeString key = String(name);

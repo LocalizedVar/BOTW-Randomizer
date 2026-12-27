@@ -122,7 +122,7 @@ inline constexpr Number flags{0x340, 0x340, 0x340, 0x340};             // bit 37
 
 namespace gdt {                                           // ksys::gdt::Manager
 inline constexpr Number sets{0xbd8, 0xbd8, 0xbd8, 0xbd8};              // two pointers to TriggerParams
-inline constexpr Number full{kAbsent, kAbsent, 0xbe8, kAbsent};        // bytes: how to ask, both sets, locked. Only with TriggerParam_getBool
+inline constexpr Number full{kAbsent, kAbsent, 0xbe8, kAbsent};        // bytes: how to ask, both sets, locked. Only without setBoolByKey
 }
 
 namespace flagSet {                                           // ksys::gdt::TriggerParam

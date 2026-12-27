@@ -15,6 +15,16 @@ Seed and settings are chosen in a menu when a new game is started, and the world
 Works with game versions 1.9.0, 1.8.2, 1.8.1, 1.6.0 and 1.0.0; the same files find out which one is running. The DLC (3.0) is optional; 1.0.0 can't use it.
 The same seed gives another world on 1.0.0, because the game has fewer items there. A save without randomizer data plays as the original game.
 
+## Things to know while playing
+
+-   **Starting Abilities** (Progression & Logic) counts when all of Link's Abilities have to be learned again. *Simple*: he starts with climbing and jumping.
+    *Extreme*: he starts with sprinting and crouching only, and one of two chests he can walk to has climbing. Getting out takes a clip. A message at the start says which it is.
+-   **Export Preset** shows the settings as a short code, **Import Preset** takes one. Neither has the seed in it. The file of a saved preset has its code in the first line.
+-   The **spoiler log** (`BOTW Randomizer\Spoiler Logs` on the SD card) has the part `[ROUTE]`: one way through the world up to Calamity Ganon, only with what this run needs,
+    in an order in which each step can be done. It is on the safe side: a good player may get by with less.
+-   The **debug menu** (Debug, then D-Pad Up + A while playing) has the same route in pages, with what is done, and a list of every item that says which places were searched already.
+    Loose items lie there again after a Blood Moon, so they count as not searched again; what grows isn't counted.
+
 ## Names of releases
 
 `[Project]-[Project version]-[Platform]-[BOTW version]-EMU`, for the release and its zip file. The platform and what follows are left out where they don't apply, the BOTW version also when one build works with several.

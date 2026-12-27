@@ -61,6 +61,20 @@ inline State Look() {
     s.win = Win::impl::Look();
     return s;
 }
+// For the debug menu: the steps of the route that are done, a bit for each Route::Goal.
+inline uint64_t StepsDone() {
+    const State s = Look();
+    const Win::Progress& w = s.win;
+    uint64_t done = 0;
+    const auto add = [&](unsigned goal, bool yes) { if (yes) done |= Route::One(goal); };
+    for (unsigned i = 0; i < 4; ++i) add(Route::kRunes + i, s.runes >> i & 1);
+    for (unsigned b = 0; b < kBeastCount; ++b) { add(Route::kClear + b, s.beasts >> b & 1); add(Route::kPower + b, s.champions >> b & 1); }
+    add(Route::kLeave, Entrances::impl::Flag(Places::kOldManFlag));
+    add(Route::kMemories, w.have[2] >= Win::kList[2].need);
+    add(Route::kSword, w.have[3] != 0);
+    add(Route::kGanon, GanonDefeated());
+    return done;
+}
 // Once per frame while Link exists and the game isn't paused.
 inline void OnTick(uintptr_t) {
     static uint32_t s_Run = ~0u;
@@ -176,6 +190,7 @@ inline void BeforeSave() {
 inline void Init() {
     PosHud::impl::g_OnTick.Add(impl::OnTick);
     base::screen::OnFrame(impl::OnDraw);
+    DebugHost::impl::g_StepsDone = impl::StepsDone;
 }
 
 #else
