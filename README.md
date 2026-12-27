@@ -18,7 +18,21 @@ The same seed gives another world on 1.0.0, because the game has fewer items the
 
 ## Things to know while playing
 
-All of this is new in 1.3.0; what has been released is under [Releases](https://github.com/LocalizedVar/BOTW-Randomizer/releases).
+What has been released is under [Releases](https://github.com/LocalizedVar/BOTW-Randomizer/releases).
+
+New in 1.4.0:
+
+-   **Run Length** (Progression & Logic): how much it takes to win. **Regions with Key Items**: Link's Abilities, and what else he has to find to win, are in eight, five or three
+    regions and on the Great Plateau; the Hints page says which.
+-   **Hints > Regions**: pay to learn whether a region has anything you still need.
+-   The preset **Mystery** rolls most settings from the seed and doesn't tell what came out. There is no spoiler log until Ganon is defeated.
+-   A **summary** once Ganon is defeated: the time, when what was found, how much was searched, and the settings. It is on the title screen, on the Hints page and in
+    `BOTW Randomizer\Summaries` on the SD card.
+-   **Food Effects** and **Armor Effects** (Randomization): ingredients and pieces of armor trade what they do for Link. Dishes and elixirs follow, and so do upgrades of the
+    armor. The game's descriptions still tell of the usual effect; the icons, the name of a dish and the spoiler log are right. What helps against cold, heat and fire stays,
+    and so does the extra of a whole set.
+
+Since 1.3.0:
 
 -   **Starting Abilities** (Progression & Logic) counts when all of Link's Abilities have to be learned again. *Simple*: he starts with climbing and jumping.
     *Extreme*: he starts with sprinting and crouching only, and one of two chests he can walk to has climbing. Getting out takes a clip. A message at the start says which it is.
