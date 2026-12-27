@@ -1,7 +1,6 @@
 #pragma once
-// The randomizer. Everything is in every build and
-// asks the current run (run_state.hpp) whether it is on; a save without
-// randomizer data plays as the original game.
+// The randomizer. Everything is in every build and asks the current run (run_state.hpp) whether it is on; a save without randomizer data plays as
+// the original game.
 #include "game/version.hpp"
 #include "abilities.hpp"
 #include "challenges.hpp"

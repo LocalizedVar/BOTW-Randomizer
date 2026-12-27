@@ -8,32 +8,16 @@ import struct
 import sys
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from import_check import load_image  # noqa: E402
+from nso import dynamic, load_image, relocations, symbol_name  # noqa: E402
 
 img = load_image(sys.argv[1])
 target = sys.argv[2]
 ctx = int(sys.argv[3]) if len(sys.argv) > 3 else 10
 
-mod0 = struct.unpack_from('<I', img, 4)[0]
-dyn = mod0 + struct.unpack_from('<i', img, mod0 + 4)[0]
-tags, i = {}, dyn
-while True:
-    tag, val = struct.unpack_from('<qQ', img, i); i += 16
-    if tag == 0:
-        break
-    tags[tag] = val
-strtab, symtab, jmprel, pltrelsz = tags[5], tags[6], tags[23], tags[2]
-
-
-def name_of(idx):
-    o = struct.unpack_from('<I', img, symtab + idx * 24)[0]
-    return img[strtab + o:img.index(b'\0', strtab + o)].decode()
-
-
+tags = dynamic(img)
 got = None
-for r in range(pltrelsz // 24):
-    off, info, _ = struct.unpack_from('<QQq', img, jmprel + r * 24)
-    if name_of(info >> 32) == target:
+for off, symbol, _, _ in relocations(img, tags, ((23, 2),)):
+    if symbol_name(img, tags, symbol) == target:
         got = off
 if got is None:
     sys.exit(f"{target} is not a PLT import here")
@@ -43,7 +27,6 @@ def sx(v, bits):
     return v - (1 << bits) if v & (1 << (bits - 1)) else v
 
 
-text_size = struct.unpack_from('<I', img, 0)[0]  # unused; scan whole image text below
 words = struct.unpack_from(f'<{len(img) // 4}I', img)
 stub = None
 for a in range(0, len(img) - 16, 4):

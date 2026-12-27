@@ -156,15 +156,7 @@ inline int CompareName(uintptr_t res, const char* s) {      // a flow's name wit
 // Both under Events::impl::Lock.
 inline void OnLoad(uintptr_t file) {
     for (Slot& s : g_Slots) if (s.file == file) s.file = 0;       // of a file freed without Unrelocate
-    if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
-    const uint16_t flows = *reinterpret_cast<const uint16_t*>(file + 0x20);
-    const uintptr_t list = U64(file + 0x28);
-    if (!InMemory(list)) return;
-    for (uint16_t f = 0; f < flows && f < 16; ++f) {
-        const uintptr_t fc = U64(list + 8 * f);
-        if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
-        const uintptr_t name = U64(fc + 0x20);
-        if (!InMemory(name)) continue;
+    Events::impl::EachFlow(file, [&](uintptr_t fc, uintptr_t name) {
         unsigned lo = 0, hi = TalkTable::g_Table->rowCount;
         while (lo < hi) {
             const unsigned mid = (lo + hi) / 2;
@@ -179,7 +171,7 @@ inline void OnLoad(uintptr_t file) {
             s->on = false;
             s->held = 0;
         }
-    }
+    });
     Settle();
 }
 inline void OnUnload(uintptr_t file) {

@@ -8,7 +8,7 @@ import sys
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 from build import SDK  # noqa: E402
-from import_check import load_image  # noqa: E402
+from nso import load_image  # noqa: E402
 
 VERSIONS = os.path.join(SDK, 'targets', 'switch', 'game', 'version.hpp')
 

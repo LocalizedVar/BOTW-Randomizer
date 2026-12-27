@@ -9,7 +9,7 @@ Usage: python -I nvn_procs_dataflow.py <nso>   -> prints "name slot" lines
 """
 import re, struct, sys
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from import_check import load_image
+from nso import load_image
 
 path = sys.argv[1]
 raw = open(path, 'rb').read(); img = load_image(path)

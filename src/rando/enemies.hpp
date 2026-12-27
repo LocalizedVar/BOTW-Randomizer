@@ -94,12 +94,7 @@ inline constexpr unsigned kSpeciesCount = sizeof(kSpecies) / sizeof(kSpecies[0])
 inline constexpr unsigned kLists[][2] = {{0, kBaseSpawnCount}, {kBaseSpawnCount, kOldSpawnCount}, {kOldSpawnCount, kNewDlcAt}, {kNewDlcAt, kSpawnCount}};
 inline const Spawn* FindSpawn(uint32_t hash) {
     for (const auto& list : kLists) {
-        unsigned lo = list[0], hi = list[1];
-        while (lo < hi) {
-            const unsigned mid = (lo + hi) / 2;
-            if (kSpawns[mid].hash < hash) lo = mid + 1; else hi = mid;
-        }
-        if (lo < list[1] && kSpawns[lo].hash == hash) return &kSpawns[lo];
+        if (const int at = FindHash(kSpawns + list[0], list[1] - list[0], hash); at >= 0) return &kSpawns[list[0] + static_cast<unsigned>(at)];
     }
     return nullptr;
 }
@@ -287,6 +282,13 @@ inline bool IsRod(const char* w) {
     for (const char* r : kRods) if (Eq(w, r)) return true;
     return false;
 }
+// The one of this Wizzrobe: of fire, ice or lightning.
+inline const char* RodOf(const char* wizzrobe, bool senior) {
+    const char kind = wizzrobe[Len("Enemy_Wizzrobe_")];
+    if (kind == 'F') return senior ? "Weapon_Sword_048" : "Weapon_Sword_060";
+    if (kind == 'I') return senior ? "Weapon_Sword_049" : "Weapon_Sword_061";
+    return senior ? "Weapon_Sword_050" : "Weapon_Sword_062";
+}
 inline const char* AnyWeapon(SplitMix64& rng, int cls, bool hot, bool all) {       // all: also what only came with logic 14
     const Pool& p = kPools[cls];
     auto fits = [&](const Weapon& w) { return (!hot || w.hot) && (all || !w.added); };    // wood burns near Death Mountain
@@ -331,10 +333,7 @@ template <class Give> inline const char* SpeciesArms(const Species& to, unsigned
             return slot == 3 ? plain(kSword) : slot == 4 ? plain(kBow) : slot == 5 ? plain(style & 1 ? kSpear : kLsword) : kEmpty;
         case Arms::Rod: {
             if (slot != 1) return kEmpty;
-            const bool big = rank == 2;
-            const char* n = to.name[0] + Len("Enemy_Wizzrobe_");
-            return *n == 'F' ? (big ? "Weapon_Sword_048" : "Weapon_Sword_060") : *n == 'I' ? (big ? "Weapon_Sword_049" : "Weapon_Sword_061")
-                                                                               : (big ? "Weapon_Sword_050" : "Weapon_Sword_062");
+            return RodOf(to.name[0], rank == 2);
         }
         case Arms::Scout: {                        // as many arms as its size
             static constexpr const char* kAncient[kClassCount][3] = {
@@ -452,12 +451,7 @@ inline const char* AmbientArms(const Values& v, uint64_t seed, const char* actor
     if (!s) return nullptr;
     unsigned rank = 0;
     while (rank < 2 && !Eq(s->name[rank], actor)) ++rank;
-    if (s->arms == Arms::Rod) {
-        const char k = actor[Len("Enemy_Wizzrobe_")];
-        return k == 'F'   ? (rank ? "Weapon_Sword_048" : "Weapon_Sword_060")
-               : k == 'I' ? (rank ? "Weapon_Sword_049" : "Weapon_Sword_061")
-                          : (rank ? "Weapon_Sword_050" : "Weapon_Sword_062");
-    }
+    if (s->arms == Arms::Rod) return RodOf(actor, rank != 0);
     if (s->arms == Arms::Scout) return rank == 0 ? "Weapon_Sword_013" : rank == 1 ? "Weapon_Sword_014" : "Weapon_Sword_015";
     if (s->arms != Arms::Human) return nullptr;
     const uint32_t style = Roll(seed, "enemy/ambient/style", id).Below(100);

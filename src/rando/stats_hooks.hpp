@@ -22,7 +22,6 @@ namespace Rando::Stats {
 
 namespace impl {
 
-
 // Two of them, as for runs: filled in the spare one, then made current.
 inline Table g_Tables[2];
 inline std::atomic<uint32_t> g_Current{0};

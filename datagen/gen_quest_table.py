@@ -4,7 +4,7 @@
 
 One row per reward (a spot of placement.hpp), and the events that hand it out. All of them
 are "GetDemo<GetItemByName>" calls that lead to the flag "<quest>_Finish(ed)" being set, so
-each is handed over once (datagen/out/getdemo_calls_190.json has every call there is).
+each is handed over once (datagen/out/getdemo_calls_190.json has every call of 1.9.0; no script here makes it).
 A quest with several endings has one reward, whichever of them it is.
 
 Left alone:

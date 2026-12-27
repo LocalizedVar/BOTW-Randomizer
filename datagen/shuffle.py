@@ -5,7 +5,7 @@ Usage: python -I shuffle.py <chests.json> <seed text> [romfs dir for English nam
        python -I shuffle.py <chests.json> --check-log <spoiler_test.exe> <romfs dir>
 
 Settings are the preset file's: chests, reward_sources, old_man_completion, hint_currency, locked_abilities, win_conditions
-(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots; Standard values when left out.
+(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots, ability_start; Standard values when left out.
 Prints where the Paraglider goes, the Old Man's item, the rewards and the new contents of Great Plateau chests.
 Must stay in step with Generate() in generate.hpp (--check proves it).
 Each function here names the one of the mod it does the same as; whoever changes one has to change the other. The order in which numbers are drawn
@@ -26,7 +26,7 @@ M64 = (1 << 64) - 1
 
 
 class SplitMix64:
-    """The mod's random numbers (random.hpp SplitMix64)."""
+    """The mod's random numbers (ui/text_util.hpp of the SDK, SplitMix64)."""
     def __init__(self, seed):
         self.s = seed & M64
 
@@ -42,14 +42,14 @@ class SplitMix64:
 
 
 def mix64(z):
-    """random.hpp Mix64."""
+    """Mix64 of the same file."""
     z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & M64
     z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & M64
     return z ^ (z >> 31)
 
 
 def fnv64(data):
-    """random.hpp Fnv64."""
+    """Fnv64 of the same file."""
     h = 14695981039346656037
     for b in data:
         h = ((h ^ b) * 1099511628211) & M64
@@ -588,29 +588,16 @@ def own_names():
 
 def english_names(romfs):
     """Item actor -> English name, from Msg_USen ActorType/*.msbt (best effort)."""
-    import struct
-    from formats import Sarc
+    from formats import Sarc, msbt
     boot = Sarc(open(os.path.join(romfs, 'Pack', 'Bootup_USen.pack'), 'rb').read())
     msg = Sarc(boot[next(n for n in boot if n.endswith('.ssarc'))])
     names = {}
     for fn, data in msg.items():
         if not fn.startswith('ActorType/'):
             continue
-        p, sec = 0x20, {}
-        for _ in range(struct.unpack_from('<H', data, 0x0E)[0]):
-            mag, size = data[p:p + 4], struct.unpack_from('<I', data, p + 4)[0]
-            sec[mag] = data[p + 0x10:p + 0x10 + size]; p = (p + 0x10 + size + 15) & ~15
-        lbl, txt = sec[b'LBL1'], sec[b'TXT2']
-        n = struct.unpack_from('<I', txt, 0)[0]
-        offs = [struct.unpack_from('<I', txt, 4 + 4 * i)[0] for i in range(n)] + [len(txt)]
-        texts = [txt[offs[i]:offs[i + 1]].decode('utf-16-le', 'replace').split('\0')[0] for i in range(n)]
-        for b in range(struct.unpack_from('<I', lbl, 0)[0]):
-            cnt, q = struct.unpack_from('<II', lbl, 4 + 8 * b)
-            for _ in range(cnt):
-                ln = lbl[q]; label = lbl[q + 1:q + 1 + ln].decode()
-                idx = struct.unpack_from('<I', lbl, q + 1 + ln)[0]; q += 1 + ln + 4
-                if label.endswith('_Name'):
-                    names[label[:-5]] = ''.join(ch for ch in texts[idx] if ch.isprintable())
+        for label, name in msbt(data).items():
+            if label.endswith('_Name'):
+                names[label[:-5]] = ''.join(ch for ch in name if ch.isprintable())
     return names
 
 

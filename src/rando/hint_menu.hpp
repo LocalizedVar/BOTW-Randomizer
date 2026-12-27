@@ -202,7 +202,7 @@ private:
         } else {
             for (unsigned n = 0; n < kMonkCount; ++n) if (Contains(m_Name[n].s, m_Search.s)) m_List[m_Count++] = static_cast<uint8_t>(n);
             Sort(m_List, m_Count, [&](uint8_t a, uint8_t b) {
-                const int d = Compare(m_Name[a].s, m_Name[b].s);
+                const int d = CompareNames(m_Name[a].s, m_Name[b].s);
                 return d ? d < 0 : a < b;
             });
         }

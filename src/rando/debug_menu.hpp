@@ -336,7 +336,7 @@ private:
         for (unsigned i = 0; i < kAllItems; ++i)
             if (m_Total[i] && Contains(m_Name[i].s, m_Search.s)) m_Items[m_ItemCount++] = static_cast<uint16_t>(i);
         Sort(m_Items, m_ItemCount, [&](uint16_t a, uint16_t b) {
-            const int d = Compare(m_Name[a].s, m_Name[b].s);
+            const int d = CompareNames(m_Name[a].s, m_Name[b].s);
             return d ? d < 0 : a < b;
         });
         if (m_ItemCur >= static_cast<int>(m_ItemCount)) m_ItemCur = m_ItemTop = 0;
@@ -426,7 +426,7 @@ private:
         for (unsigned i = 0; i < m_GiftAll; ++i) m_GiftOrder[i] = static_cast<uint16_t>(i);
         Sort(m_GiftOrder + sorted, m_GiftAll - sorted, [&](uint16_t a, uint16_t b) {
             if (m_Gift[a].group != m_Gift[b].group) return m_Gift[a].group < m_Gift[b].group;
-            const int d = Compare(m_Gift[a].name.s, m_Gift[b].name.s);
+            const int d = CompareNames(m_Gift[a].name.s, m_Gift[b].name.s);
             return d ? d < 0 : a < b;
         });
         FilterGifts();

@@ -85,4 +85,5 @@ inline constexpr Gate kBeastGates[4] = {{
     print('ok', len(gates))
 
 
-main()
+if __name__ == '__main__':
+    main()

@@ -30,7 +30,7 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from import_check import load_image  # noqa: E402
+from nso import dynamic, load_image, packed_pointers, relocations, symbol_name  # noqa: E402
 from ehframe import function_starts  # noqa: E402
 
 R_GLOB_DAT, R_JUMP_SLOT, R_RELATIVE, R_ABS64 = 1025, 1026, 1027, 257
@@ -65,47 +65,15 @@ class Build:
 
     def _relocs(self):
         img = self.img
-        mod0 = struct.unpack_from('<I', img, 4)[0]
-        dyn = mod0 + struct.unpack_from('<i', img, mod0 + 4)[0]
-        tags, i = {}, dyn
-        while True:
-            t, v = struct.unpack_from('<qQ', img, i); i += 16
-            if t == 0:
-                break
-            tags.setdefault(t, v)
-        strtab, symtab = tags[5], tags[6]
-
-        def name(idx):
-            o = struct.unpack_from('<I', img, symtab + idx * 24)[0]
-            return img[strtab + o:img.index(b'\0', strtab + o)].decode()
+        tags = dynamic(img)
         self.sym_at = {}      # slot -> imported symbol name
         self.ptr_at = {}      # slot -> module-internal pointer target
-        for base_tag, size_tag in ((7, 8), (23, 2)):
-            if base_tag not in tags:
-                continue
-            for r in range(tags[size_tag] // 24):
-                off, info, add = struct.unpack_from('<QQq', img, tags[base_tag] + r * 24)
-                sym, typ = info >> 32, info & 0xFFFFFFFF
-                if typ == R_RELATIVE:
-                    self.ptr_at[off] = add
-                elif sym and typ in (R_GLOB_DAT, R_JUMP_SLOT, R_ABS64):
-                    self.sym_at[off] = name(sym)
-        # DT_RELR (36/35): packed relative relocations, used by newer toolchains
-        # (1.9.0 keeps only ~1.2k RELA entries and packs the rest here). The
-        # addend is implicit: the 8 bytes already at the location.
-        if 36 in tags:
-            base = 0
-            for k in range(tags[35] // 8):
-                e = struct.unpack_from('<Q', img, tags[36] + k * 8)[0]
-                if e & 1 == 0:
-                    self.ptr_at[e] = struct.unpack_from('<Q', img, e)[0]
-                    base = e + 8
-                else:
-                    for bit in range(1, 64):
-                        if e >> bit & 1:
-                            a = base + (bit - 1) * 8
-                            self.ptr_at[a] = struct.unpack_from('<Q', img, a)[0]
-                    base += 63 * 8
+        for off, sym, typ, add in relocations(img, tags):
+            if typ == R_RELATIVE:
+                self.ptr_at[off] = add
+            elif sym and typ in (R_GLOB_DAT, R_JUMP_SLOT, R_ABS64):
+                self.sym_at[off] = symbol_name(img, tags, sym)
+        self.ptr_at.update(packed_pointers(img, tags))
 
     def _plt(self):
         # adrp x16 / ldr x17,[x16,#o] / add x16,x16,#o / br x17

@@ -8,9 +8,10 @@
 // own_item_hooks.hpp for the label. The screen is number 0x26 of the game's list; its
 // +0x314 is 3 while no text is up.
 //
-// Any thread may ask for one with Show(). Tick(), on the game's own frame, hands it over
-// as soon as nothing else is being said. If the game doesn't take it, it is drawn by us,
-// near the top of the screen (Draw, called by watermark.hpp).
+// Show() asks for one, only from the player's own frame: two threads at once would write into
+// the same message. Tick(), on that frame too, hands it over as soon as nothing else is being
+// said. If the game doesn't take it, it is drawn by us, near the top of the screen (Draw,
+// called by watermark.hpp).
 #include <atomic>
 #include <cstdint>
 #include "common.hpp"
@@ -83,13 +84,7 @@ inline void Show(const char* title, const char* text, uint32_t frames) {
 
 #if SWITCH_BUILD
 namespace impl {
-inline uintptr_t Screen() {
-    const uintptr_t list = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
-    if (!Plausible(list) || *reinterpret_cast<const uint32_t*>(list + game::in::screenMgr::count) <= game::in::screenMgr::dungeonMessage) return 0;
-    const uintptr_t all = *reinterpret_cast<const uintptr_t*>(list + game::in::screenMgr::screens);
-    const uintptr_t screen = Plausible(all) ? *reinterpret_cast<const uintptr_t*>(all + 8 * game::in::screenMgr::dungeonMessage) : 0;
-    return Plausible(screen) ? screen : 0;
-}
+inline uintptr_t Screen() { return GameCalls::Screen(game::in::screenMgr::dungeonMessage); }
 inline Str<64> g_Said;
 inline bool Speaking() { const uintptr_t s = Screen(); return s && *reinterpret_cast<const uint32_t*>(s + game::in::dungeonMessage::state) != 3; }
 }  // namespace impl

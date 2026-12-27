@@ -94,11 +94,8 @@ inline int g_Korok = -1;                // the Korok found last, as a spot numbe
 
 inline const char* MapName() { return GameCalls::MapName(); }     // "Dungeon012", "RemainsWater", ...; null if unknown
 inline int CurrentShrine() {             // the spot of its monk
-    const char* s = MapName();
-    if (!s || !StartsWith(s, "Dungeon")) return -1;
-    unsigned n = 0, d = 7;
-    for (; s[d] >= '0' && s[d] <= '9' && d < 10; ++d) n = n * 10 + static_cast<unsigned>(s[d] - '0');
-    return d == 10 && !s[d] ? MonkSpot(n) : -1;
+    const int n = ShrineNumber(MapName());
+    return n < 0 ? -1 : MonkSpot(static_cast<unsigned>(n));
 }
 inline int CurrentTrade() {
     const int sum = GameCalls::GetS32("Npc_Goddess_UtuwaSum");
@@ -120,7 +117,6 @@ inline int Item(unsigned patch) {
     const uint16_t item = r.placement.spot[spot];
     return item < kItemCount ? item : -1;
 }
-
 
 // Slots we repointed, per loaded file, so Unrelocate can put them back.
 struct Applied { uintptr_t file; uintptr_t* slot; uintptr_t orig; unsigned patch; };
@@ -181,15 +177,21 @@ inline uintptr_t* FindStringParam(uintptr_t container, const char* key) {
 using OnFlow = void (*)(uintptr_t file);
 inline Callbacks<OnFlow, 8> g_OnLoad, g_OnUnload;
 
-inline void PatchFile(uintptr_t file) {
+// f(flowchart, name) for each one in a loaded file; the name is a length and the text.
+template <typename F> void EachFlow(uintptr_t file, F&& f) {
     if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
-    const uint16_t nfc = *reinterpret_cast<const uint16_t*>(file + 0x20);
-    const uintptr_t fcs = U64(file + 0x28);
-    if (!InMemory(fcs)) return;
-    for (uint16_t f = 0; f < nfc && f < 16; ++f) {
-        const uintptr_t fc = U64(fcs + 8 * f);
-        if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
-        const uintptr_t name = U64(fc + 0x20);
+    const uint16_t count = *reinterpret_cast<const uint16_t*>(file + 0x20);
+    const uintptr_t list = U64(file + 0x28);
+    if (!InMemory(list)) return;
+    for (uint16_t i = 0; i < count && i < 16; ++i) {
+        const uintptr_t flow = U64(list + 8 * i);
+        if (!InMemory(flow) || __builtin_memcmp(reinterpret_cast<const void*>(flow), "EVFL", 4) != 0) continue;
+        if (const uintptr_t name = U64(flow + 0x20); InMemory(name)) f(flow, name);
+    }
+}
+
+inline void PatchFile(uintptr_t file) {
+    EachFlow(file, [&](uintptr_t fc, uintptr_t name) {
         const uint16_t nev = *reinterpret_cast<const uint16_t*>(fc + 0x16);
         const uintptr_t events = U64(fc + 0x30);
         for (unsigned k = 0; k < kPatchCount; ++k) {
@@ -213,7 +215,7 @@ inline void PatchFile(uintptr_t file) {
                 base::Log("Events: %s event %u %s is not %s - left alone", pt.flowchart, pt.event, pt.key, pt.vanilla);
             }
         }
-    }
+    });
 }
 
 // Makes a loaded flow ready: afterwards every pointer in the file is an absolute address.

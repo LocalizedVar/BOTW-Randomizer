@@ -23,7 +23,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from formats import Sarc, byml_load, yaz0_decompress  # noqa: E402
+from formats import Sarc, byml_load, is_hot, place_of, yaz0_decompress  # noqa: E402
 from gen_chest_places import Beco, landmarks, nearest  # noqa: E402
 from scan_maps import units  # noqa: E402
 from shuffle import english_names  # noqa: E402
@@ -87,8 +87,8 @@ def main():
             if h in seen or not enemy and not korok and kind is None:
                 continue
             seen.add(h)
-            x, y, z = (o['Translate'][k] for k in 'XYZ') if isinstance(o['Translate'], dict) else o['Translate']
-            hot = climate_of[area.at(x, z)] in ('EldinClimateLv1', 'EldinClimateLv2')
+            x, y, z = place_of(o)
+            hot = is_hot(climate_of[area.at(x, z)])
             if korok:
                 koroks.append((h, (x, y, z)))
                 continue

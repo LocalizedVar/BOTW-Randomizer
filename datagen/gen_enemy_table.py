@@ -29,7 +29,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from formats import Sarc, byml_load, dlc_romfs, yaz0_decompress  # noqa: E402
+from formats import Sarc, byml_load, dlc_romfs, is_hot, place_of, yaz0_decompress  # noqa: E402
 from gen_chest_table import lying_weapons  # noqa: E402
 from gen_chest_places import BEASTS, Beco, GREAT_PLATEAU, TRIAL, landmarks, nearest  # noqa: E402
 from scan_maps import units  # noqa: E402
@@ -219,7 +219,7 @@ def main():
         for o in root.get('Objs', []) if isinstance(root, dict) else []:
             a, h, p = o['UnitConfigName'], o['HashId'], o.get('!Parameters', {})
             if a.startswith('Enemy_') and h not in now and '_Head' not in a:
-                x, y, z = (o['Translate'][k] for k in 'XYZ') if isinstance(o['Translate'], dict) else o['Translate']
+                x, y, z = place_of(o)
                 why_not = stays(a, dict(p, UniqueName=o.get('UniqueName')))
                 left[why_not] += bool(why_not)
                 sp, group, size, threat, rank, flags = classify(a, p, '') if not why_not else (0, 0, 0, 0, 0, N_STAYS)
@@ -227,7 +227,7 @@ def main():
                     size = max(size, NOT_HUGE)
                 if flags & N_SAND and not (DESERT[0] < x < DESERT[1] and DESERT[2] < z < DESERT[3] and y < 200):
                     size = max(size, NOT_HUGE)  # a beach or a ledge: no room for a Molduga
-                flags |= N_HOT if climate_of[area.at(x, z)] in ('EldinClimateLv1', 'EldinClimateLv2') else 0
+                flags |= N_HOT if is_hot(climate_of[area.at(x, z)]) else 0
                 flags |= N_NIGHT if info[a].get('invalidTimes') else 0
                 now[h] = [sp, group, size, threat, rank, flags, a, (x, y, z), dlc, None]
             if not a.startswith('Enemy_') or h in seen or p.get('IsIchigekiActor'):
@@ -235,8 +235,8 @@ def main():
             seen.add(h)
             if not dlc:
                 base.add(h)
-            x, y, z = (o['Translate'][k] for k in 'XYZ') if isinstance(o['Translate'], dict) else o['Translate']
-            hot = climate_of[area.at(x, z)] in ('EldinClimateLv1', 'EldinClimateLv2')
+            x, y, z = place_of(o)
+            hot = is_hot(climate_of[area.at(x, z)])
             if not dlc and not a.startswith(('Enemy_Guardian', 'Enemy_Assassin', 'Enemy_Wizzrobe')):
                 for k in range(1, 6):
                     w = p.get(f'EquipItem{k}')
@@ -288,7 +288,7 @@ def main():
             label, region = (TRIAL, area_of_trial(tower)) if kind == 'trial' else ('Remains' + unit.split('Remains')[1].split('_')[0].split('.')[0], BEASTS) if kind == 'beast' else \
                 (u, GREAT_PLATEAU if u == 'FinalTrial' else shrine[u])
             sp, group, size, threat, rank, flags = classify(a, p, 'arena' if p.get('IsAnnihilateDungeonEnemy') else kind)
-            pos = tuple(o['Translate'][k] for k in 'XYZ') if isinstance(o['Translate'], dict) else tuple(o['Translate'])
+            pos = place_of(o)
             now[h] = [sp, group, size, threat, rank, flags | N_INSIDE | (N_NIGHT if info[a].get('invalidTimes') else 0), a, pos, dlc, (label, region)]
     water = water_heights(romfs, [(s[0], s[6][0], s[6][2]) for s in spawns if s[2] != AIR] +
                           [(h, n[7][0], n[7][2]) for h, n in now.items() if not n[9] and n[1] in (GROUND, GUARD)])

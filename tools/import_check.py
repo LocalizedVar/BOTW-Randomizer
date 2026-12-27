@@ -7,35 +7,11 @@ import struct
 import sys
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from nso_decompress import lz4_block_decompress  # noqa: E402
-
-
-def load_image(path):
-    raw = open(path, 'rb').read()
-    flags = struct.unpack_from('<I', raw, 0xC)[0]
-    segs = [struct.unpack_from('<III', raw, 0x10 + i * 0x10) for i in range(3)]
-    end = segs[2][1] + segs[2][2]
-    img = bytearray(end)
-    for i, (fo, mo, sz) in enumerate(segs):
-        csz = struct.unpack_from('<I', raw, 0x60 + i * 4)[0]
-        blob = raw[fo:fo + csz]
-        if flags & (1 << i):
-            blob = lz4_block_decompress(blob, sz)
-        img[mo:mo + sz] = blob[:sz]
-    return bytes(img)
+from nso import dynamic, load_image  # noqa: E402
 
 
 def dynsyms(img):
-    mod0 = struct.unpack_from('<I', img, 4)[0]
-    dyn = mod0 + struct.unpack_from('<i', img, mod0 + 4)[0]
-    tags = {}
-    i = dyn
-    while True:
-        tag, val = struct.unpack_from('<qQ', img, i)
-        i += 16
-        if tag == 0:
-            break
-        tags[tag] = val
+    tags = dynamic(img)
     strtab, symtab = tags[5], tags[6]
     # DT_HASH (4) gives nchain = symbol count; fall back to strtab bound.
     if 4 in tags:

@@ -1,12 +1,10 @@
 #pragma once
 // The debug menu in the game (setting marker_warp): D-Pad Up + A opens it.
 //
-// THREADS. The draw callback sees the buttons (it goes on while D-Pad Up holds the
-// ability menu open and the game stands still) and runs the menu. The game thread
-// (OnTick, once per frame while Link exists and nothing is paused) collects what the
-// menu needs from the game and moves Link. They hand over through g_Wanted, g_Phase
-// and g_WarpAsked, and orders of items through g_OrderAsked and g_OrderDone.
-// The game itself keeps running while the menu is open; only its buttons are taken away, and they come back by themselves if either side stops.
+// THREADS. The draw callback sees the buttons (it goes on while D-Pad Up holds the ability menu open and the game stands still) and runs the menu. The
+// game thread (OnTick, once per frame while Link exists and nothing is paused) collects what the menu needs from the game and moves Link. They hand
+// over through g_Wanted, g_Phase and g_WarpAsked, and orders of items through g_OrderAsked and g_OrderDone. The game itself keeps running while the
+// menu is open; only its buttons are taken away, and they come back by themselves if either side stops.
 //
 // NEAR AND FAR. Moving Link is the player's own setMtx (pos_hud.hpp). The game
 // keeps only the land around him loaded, and catches up while he is held in place.

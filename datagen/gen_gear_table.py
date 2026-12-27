@@ -113,4 +113,5 @@ def main():
     print('levels per piece:', sorted({len(v) for v in fam.values()}))
 
 
-main()
+if __name__ == '__main__':
+    main()

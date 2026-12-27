@@ -42,9 +42,9 @@ inline uint16_t* g_Entry = nullptr;
 
 inline void OnLoad(uintptr_t file) {
     if (g_File == file) g_File = 0;              // of a file freed without Unrelocate
-    if (!Away() || !InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
-    const uintptr_t list = U64(file + 0x28), fc = InMemory(list) && *reinterpret_cast<const uint16_t*>(file + 0x20) ? U64(list) : 0;
-    if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0 || !Events::impl::ResStrEq(U64(fc + 0x20), kFlow)) return;
+    uintptr_t fc = 0;
+    if (Away()) Events::impl::EachFlow(file, [&](uintptr_t flow, uintptr_t name) { if (Events::impl::ResStrEq(name, kFlow)) fc = flow; });
+    if (!fc) return;
     const uintptr_t entries = U64(fc + 0x40);
     uint16_t* entry = InMemory(entries) ? reinterpret_cast<uint16_t*>(entries + 0x20 * kEntry + 0x1c) : nullptr;
     if (!entry || *reinterpret_cast<const uint16_t*>(fc + 0x16) != kFlowEvents || *reinterpret_cast<const uint16_t*>(fc + 0x18) <= kEntry || *entry != kFrom) {

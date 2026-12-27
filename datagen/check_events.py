@@ -17,10 +17,6 @@ import gen_talk_table as talk  # noqa: E402
 HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'rando', 'events.hpp')
 
 
-def raw(b):
-    return yaz0_decompress(b) if b[:4] == b'Yaz0' else b
-
-
 def main():
     text = open(HEADER, encoding='utf-8').read()
     seeds = text[text.index('kSeedChecks[] = {'):]
@@ -42,12 +38,12 @@ def main():
         if flows <= set(events):
             break
         try:
-            sarc = Sarc(raw(open(p, 'rb').read()))
+            sarc = Sarc(yaz0_decompress(open(p, 'rb').read()))
         except (AssertionError, ValueError, KeyError, IndexError):
             continue
         for name, data in sarc.items():
             if name.endswith('.bfevfl') and os.path.basename(name)[:-7] in flows:
-                for f in read_bfevfl(raw(data)):
+                for f in read_bfevfl(yaz0_decompress(data)):
                     events[f['name']] = f['events']
     bad = 0
     first = open(os.path.join(romfs, 'System', 'Version.txt')).read().strip() == '1.0.0'          # without the DLC's shrines
@@ -74,9 +70,9 @@ def check_sword(romfs):
     """sword.hpp: the entry that starts at another of the Great Deku Tree's lines."""
     text = open(os.path.join(os.path.dirname(HEADER), 'sword.hpp'), encoding='utf-8').read()
     count, entry, was, now = map(int, re.search(r'kFlowEvents = (\d+), kEntry = (\d+), kFrom = (\d+), kTo = (\d+)', text).groups())
-    for name, data in Sarc(raw(open(os.path.join(romfs, 'Event', 'Get_MasterSword.sbeventpack'), 'rb').read())).items():
+    for name, data in Sarc(yaz0_decompress(open(os.path.join(romfs, 'Event', 'Get_MasterSword.sbeventpack'), 'rb').read())).items():
         if name.endswith('.bfevfl'):
-            f = read_bfevfl(raw(data))[0]
+            f = read_bfevfl(yaz0_decompress(data))[0]
     e, starts = f['events'], list(f['entry_points'].items())
     ok = (f['name'] == 'Get_MasterSword' and len(e) == count and starts[entry][0] == 'NukiGameDekuHint' and starts[entry][1]['event'] == was
           and e[now]['action'] == 'Demo_Talk' and e[now]['params']['MessageId'].startswith('EventFlowMsg/Get_MasterSword:Deku_Cancel'))
@@ -95,7 +91,7 @@ def check_dlc_monks(romfs):
     have = []
     for n in range(120, 136):
         for name, data in Sarc(open(os.path.join(packs, f'Dungeon{n}.pack'), 'rb').read()).items():
-            if name.endswith(f'Dungeon{n}_Static.smubin') and b'Demo604_0' in raw(data):
+            if name.endswith(f'Dungeon{n}_Static.smubin') and b'Demo604_0' in yaz0_decompress(data):
                 have.append(n)
     print(f'check_events.py: {len(have)} monks of the DLC give a Spirit Orb' + ('' if have == want else f', NOT the ones the mod expects: {have}'))
     return have != want

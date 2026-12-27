@@ -21,7 +21,6 @@ namespace Rando::Skip {
 
 namespace impl {
 
-
 // ---- cutscene diagnostics -------------------------------------------------
 
 inline bool PrintableRun(const char* s, unsigned max, unsigned& len) {

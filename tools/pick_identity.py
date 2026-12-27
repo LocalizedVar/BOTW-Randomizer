@@ -10,7 +10,7 @@ import sys
 import zlib
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from import_check import load_image  # noqa: E402
+from nso import dynamic, load_image, relocations  # noqa: E402
 
 LEN = 0x1000
 
@@ -20,21 +20,7 @@ def info(path):
     img = load_image(path)
     ro_off = struct.unpack_from('<I', raw, 0x24)[0]
     ro_size = struct.unpack_from('<I', raw, 0x28)[0]
-    mod0 = struct.unpack_from('<I', img, 4)[0]
-    dyn = mod0 + struct.unpack_from('<i', img, mod0 + 4)[0]
-    tags, i = {}, dyn
-    while True:
-        t, v = struct.unpack_from('<qQ', img, i); i += 16
-        if t == 0:
-            break
-        tags.setdefault(t, v)
-    targets = set()
-    for base_tag, size_tag in ((7, 8), (23, 2)):        # DT_RELA/RELASZ, JMPREL/PLTRELSZ
-        if base_tag in tags:
-            for r in range(tags[size_tag] // 24):
-                off = struct.unpack_from('<Q', img, tags[base_tag] + r * 24)[0]
-                if ro_off <= off < ro_off + ro_size:
-                    targets.add((off - ro_off) // LEN)
+    targets = {(off - ro_off) // LEN for off, _, _, _ in relocations(img, dynamic(img)) if ro_off <= off < ro_off + ro_size}
     return img, ro_off, ro_size, targets
 
 

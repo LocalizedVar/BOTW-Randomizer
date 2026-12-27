@@ -1,7 +1,7 @@
 #pragma once
 // Version 1.6.0: what the game does by itself inside its big functions, where the other versions have a small one to hook.
 //
-//   Link's buttons             read from the controller in 96 places (v160_places.hpp): what he can't do yet isn't pressed
+//   Link's buttons             read from the controller in 96 places (places_160.hpp): what he can't do yet isn't pressed
 //   the map's parameters       all read once when an actor is made, and changed right after that
 //   ActorInfo                  a row is found by the CRC32 of a name: our items have that of the item they are like.
 //                              Its numbers are read by their key: attack, defence, price...

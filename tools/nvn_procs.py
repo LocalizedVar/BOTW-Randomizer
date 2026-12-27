@@ -15,7 +15,7 @@ import sys
 import re
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from import_check import load_image  # noqa: E402
+from nso import load_image  # noqa: E402
 
 path = sys.argv[1]
 want = set(sys.argv[2:])

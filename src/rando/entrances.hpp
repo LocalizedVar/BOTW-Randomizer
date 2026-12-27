@@ -19,6 +19,7 @@
 //
 // No game access here: entrance_hooks.hpp applies it, tests checks it.
 #include <cstdint>
+#include "common.hpp"
 #include "entrance_table.hpp"
 #include "placement.hpp"
 
@@ -87,10 +88,8 @@ inline Str<24> Numbered(const char* before, unsigned shrine, const char* after =
 inline int FromMapName(const char* map) {
     if (!map) return -1;
     for (unsigned b = 0; b < kBeastCount; ++b) if (Eq(map, EntranceTable::kBeastMaps[b])) return static_cast<int>(kMonkCount + b);
-    if (!StartsWith(map, "Dungeon")) return -1;
-    unsigned n = 0, d = 7;
-    for (; map[d] >= '0' && map[d] <= '9' && d < 10; ++d) n = n * 10 + static_cast<unsigned>(map[d] - '0');
-    return d == 10 && !map[d] && n < kMonkCount ? static_cast<int>(n) : -1;
+    const int n = ShrineNumber(map);
+    return n < static_cast<int>(kMonkCount) ? n : -1;
 }
 inline Str<40> InsideMap(unsigned n) {                    // where a scene change goes in
     Str<40> s;

@@ -1,6 +1,6 @@
 """Prints the header of an .nso (main, subsdk9): where its three parts are, its id and its tables.
 
-Usage: python nsohdr.py <file.nso>
+Usage: python -I nsohdr.py <file.nso>
 """
 import struct, sys
 b = open(sys.argv[1], 'rb').read(0x100)

@@ -52,24 +52,20 @@ inline bool OnTag(uintptr_t info, const char* name, uint32_t tag) { return (tag 
 // FILES. An object of that name, should the game want to make one, loads the Korok Seed's.
 inline base::Hook<uintptr_t(uintptr_t mgr, const char* name, bool* created)> AllocParamHook;
 inline uintptr_t OnAllocParam(uintptr_t mgr, const char* name, bool* created) { return AllocParamHook.original(mgr, Data(name), created); }
+inline const PlainSafeString* ModelOf(const PlainSafeString* name) {
+    static const PlainSafeString s_Seed = MakeString(kItemNames[kSeedItem]);
+    if (Ours(name) < 0) return name;
+    base::Log("Own items: an object of %s is made", name->top);
+    return &s_Seed;
+}
 inline base::Hook<bool(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x)> ActorPackHook;
 inline bool OnActorPack(uintptr_t mgr, void* path, void* request, const PlainSafeString* name, uint32_t x) {
-    if (Ours(name) >= 0) {
-        const PlainSafeString model = MakeString(kItemNames[kSeedItem]);
-        base::Log("Own items: an object of %s is made", name->top);
-        return ActorPackHook.original(mgr, path, request, &model, x);
-    }
-    return ActorPackHook.original(mgr, path, request, name, x);
+    return ActorPackHook.original(mgr, path, request, ModelOf(name), x);
 }
 // Versions 1.0.0 and 1.6.0 make the path themselves, and the others have moved up by one.
 inline base::Hook<bool(uintptr_t mgr, void* request, const PlainSafeString* name, uint32_t x)> FirstActorPackHook;
 inline bool OnFirstActorPack(uintptr_t mgr, void* request, const PlainSafeString* name, uint32_t x) {
-    if (Ours(name) >= 0) {
-        const PlainSafeString model = MakeString(kItemNames[kSeedItem]);
-        base::Log("Own items: an object of %s is made", name->top);
-        return FirstActorPackHook.original(mgr, request, &model, x);
-    }
-    return FirstActorPackHook.original(mgr, request, name, x);
+    return FirstActorPackHook.original(mgr, request, ModelOf(name), x);
 }
 
 // eui::MessageString. The game's has a copy constructor, so it is returned through

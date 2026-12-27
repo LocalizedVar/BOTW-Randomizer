@@ -17,7 +17,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from formats import Sarc, byml_load, dlc_romfs, yaz0_decompress  # noqa: E402
+from formats import Sarc, byml_load, dlc_romfs, msbt, yaz0_decompress  # noqa: E402
 from gen_chest_table import build  # noqa: E402
 from scan_maps import units  # noqa: E402
 
@@ -28,27 +28,6 @@ BEASTS = 15
 NOT_LANDMARKS = {'HopesPlateau'}
 # Map markers that are places (not shops and warp points).
 MARKERS = {'Dungeon', 'Village', 'Hatago', 'Tower', 'Labo', 'Castle'}
-
-
-def msbt(data):
-    """label -> text"""
-    p, sec = 0x20, {}
-    for _ in range(struct.unpack_from('<H', data, 0x0E)[0]):
-        tag, size = data[p:p + 4], struct.unpack_from('<I', data, p + 4)[0]
-        sec[tag] = data[p + 0x10:p + 0x10 + size]
-        p = (p + 0x10 + size + 15) & ~15
-    lbl, txt = sec[b'LBL1'], sec[b'TXT2']
-    n = struct.unpack_from('<I', txt)[0]
-    offs = [struct.unpack_from('<I', txt, 4 + 4 * i)[0] for i in range(n)] + [len(txt)]
-    out = {}
-    for b in range(struct.unpack_from('<I', lbl)[0]):
-        cnt, q = struct.unpack_from('<II', lbl, 4 + 8 * b)
-        for _ in range(cnt):
-            ln = lbl[q]
-            i = struct.unpack_from('<I', lbl, q + 1 + ln)[0]
-            out[lbl[q + 1:q + 1 + ln].decode()] = txt[offs[i]:offs[i + 1]].decode('utf-16-le', 'replace').split('\0')[0]
-            q += 5 + ln
-    return out
 
 
 def messages(romfs):

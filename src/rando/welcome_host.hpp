@@ -103,16 +103,11 @@ inline void PutBack() {
 
 inline void OnFlowLoad(uintptr_t file) {
     if (file == g_FlowFile) { g_Flowchart = g_FlowFile = 0; g_Changed = false; }        // freed without Unrelocate
-    if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
-    const uint16_t flows = *reinterpret_cast<const uint16_t*>(file + 0x20);
-    const uintptr_t list = U64(file + 0x28);
-    if (!InMemory(list)) return;
-    for (uint16_t f = 0; f < flows && f < 16; ++f) {
-        const uintptr_t fc = U64(list + 8 * f);
-        if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0 || !ResStrEq(U64(fc + 0x20), kFlow)) continue;
+    Events::impl::EachFlow(file, [&](uintptr_t fc, uintptr_t name) {
+        if (!ResStrEq(name, kFlow)) return;
         g_Flowchart = fc;
         g_FlowFile = file;
-    }
+    });
 }
 inline void OnFlowUnload(uintptr_t file) {
     if (file != g_FlowFile) return;

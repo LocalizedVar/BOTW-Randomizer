@@ -1,6 +1,6 @@
 """Writes src/rando/shop_table.hpp: what the shops sell, and what they may sell instead.
 
-Usage: python gen_shop_table.py <romfs dir> <out shop_table.hpp>
+Usage: python -I gen_shop_table.py <romfs dir> <out shop_table.hpp>
 
 Two kinds of shop. COUNTERS: every good is an object of its own on the map, linked to whoever sells
 it ("ForSale"); clothes hang on mannequins, whose actor says which piece they sell. TALK SHOPS: a
@@ -21,7 +21,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from formats import Sarc, aamp, byml_load, yaz0_decompress  # noqa: E402
+from formats import Sarc, aamp, byml_load, is_hot, place_of, yaz0_decompress  # noqa: E402
 from gen_chest_places import Beco, landmarks, nearest  # noqa: E402
 from gen_chest_table import fillers, lying_weapons  # noqa: E402
 from scan_maps import units  # noqa: E402
@@ -48,8 +48,7 @@ def one(a):
     objs = root.get('Objs', []) if isinstance(root, dict) else []
     by, out = {o['HashId']: o for o in objs}, []
     for o in objs:
-        p = o['Translate']
-        p = tuple(p[k] for k in 'XYZ') if isinstance(p, dict) else tuple(p)
+        p = place_of(o)
         if o['UnitConfigName'].lower().startswith('npc_'):
             out.append((o['UnitConfigName'], None, None, p))
         for lk in o.get('LinksToObj') or []:
@@ -117,7 +116,7 @@ def main():
         kind = ON_HEAD + PARTS[actor.rsplit('_', 1)[1]] if actor.startswith('Mannequin_') else STUFF
         assert kind != STUFF or actor.startswith(GOODS), actor
         p = at[min(at)]
-        hot = climate_of[area.at(p[0], p[2])] in ('EldinClimateLv1', 'EldinClimateLv2')
+        hot = is_hot(climate_of[area.at(p[0], p[2])])
         objects += [(h, len(goods)) for h in at]
         goods.append((who, actor, kind, True, False, hot, p))
     lists, same = shop_lists(romfs), {}

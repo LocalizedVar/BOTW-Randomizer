@@ -37,7 +37,6 @@ constexpr uint32_t kMapIconPosHash = 0xea9def3fu;
 inline char g_Status[64] = {};
 inline volatile uint32_t g_StatusFrames = 0;
 
-
 // Markers (pins and stamps) are the flag MapApp_MapIconPos, a list of places; an empty slot holds x = -100000. It is read straight from the
 // game's flags: a list of buffers { u32 count; Flag** at +8 }, and each flag has functions for its hash and its value.
 inline uintptr_t TriggerParam() {

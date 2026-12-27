@@ -85,7 +85,6 @@ inline void FillChest(uintptr_t actor, uintptr_t v) {
         const char* now = *reinterpret_cast<const char* const*>(v + 8);
         base::Log("Rando: chest %u %s -> %s (now '%s')", hash, vanilla, kItemNames[item], now ? now : "(null)");
     }
-    return;
 }
 inline base::Hook<bool(void* rootAi, void* value, const void* key)> RootAiGetMapUnitStringHook;
 inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key) {

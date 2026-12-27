@@ -3,6 +3,7 @@
   yaz0_decompress(bytes)  -> bytes          (.s* files: .smubin, .sbeventpack, ...)
   Sarc(bytes)             -> {name: bytes}  (.pack, .sbactorpack after Yaz0)
   byml_load(bytes)        -> python objects (.mubin, .byml; v2/v3/v4, LE or BE)
+  msbt(bytes)             -> {label: text}
 
 Written against the documented formats (ZeldaMods wiki / oead semantics).
 Reading only.
@@ -158,3 +159,36 @@ def aamp(d):
         for p in range(o + 4 * to, o + 4 * to + 8 * n, 8):
             key, packed = struct.unpack_from('<II', d, p)
             yield name, key, packed >> 24, p + 4 * (packed & 0xffffff)
+
+
+# --- texts, and what the maps' units have ----------------------------------------
+
+def msbt(data):
+    """label -> text"""
+    p, sec = 0x20, {}
+    for _ in range(struct.unpack_from('<H', data, 0x0E)[0]):
+        tag, size = data[p:p + 4], struct.unpack_from('<I', data, p + 4)[0]
+        sec[tag] = data[p + 0x10:p + 0x10 + size]
+        p = (p + 0x10 + size + 15) & ~15
+    lbl, txt = sec[b'LBL1'], sec[b'TXT2']
+    n = struct.unpack_from('<I', txt)[0]
+    offs = [struct.unpack_from('<I', txt, 4 + 4 * i)[0] for i in range(n)] + [len(txt)]
+    out = {}
+    for b in range(struct.unpack_from('<I', lbl)[0]):
+        cnt, q = struct.unpack_from('<II', lbl, 4 + 8 * b)
+        for _ in range(cnt):
+            ln = lbl[q]
+            i = struct.unpack_from('<I', lbl, q + 1 + ln)[0]
+            out[lbl[q + 1:q + 1 + ln].decode()] = txt[offs[i]:offs[i + 1]].decode('utf-16-le', 'replace').split('\0')[0]
+            q += 5 + ln
+    return out
+
+
+def place_of(unit):
+    """x, y, z of a unit of a map: a dict in some files, a list in others"""
+    p = unit['Translate']
+    return tuple(p[k] for k in 'XYZ') if isinstance(p, dict) else tuple(p)
+
+
+def is_hot(climate):                         # does wood burn there?
+    return climate in ('EldinClimateLv1', 'EldinClimateLv2')

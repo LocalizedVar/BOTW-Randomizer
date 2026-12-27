@@ -16,7 +16,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from formats import Sarc, byml_load, yaz0_decompress  # noqa: E402
+from formats import Sarc, byml_load, is_hot, yaz0_decompress  # noqa: E402
 from gen_chest_places import Beco  # noqa: E402
 from gen_chest_table import ABILITIES, RANDO  # noqa: E402
 from scan_maps import units  # noqa: E402
@@ -125,7 +125,7 @@ def main():
         # A shrine that a quest or a riddle brings out of the ground, or whose own trial is outside.
         if n in hidden or n in BLESSING:
             need = set(QUEST.split())
-        if climate[area.at(at[n][0], at[n][2])] in ('EldinClimateLv1', 'EldinClimateLv2'):
+        if is_hot(climate[area.at(at[n][0], at[n][2])]):
             need.add('Armor')
         gate.append(need)
     beasts = [set(QUEST.split())] * 4
