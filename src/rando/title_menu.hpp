@@ -124,7 +124,7 @@ inline void EnsureNames() {
 inline void WriteSpoiler() {
     static Str<128> s_Last;
     const Run& r = CurrentRun();
-    if (!r.active) return;
+    if (!r.active || (r.values[Id::Mystery] && !r.done)) return;                 // it would tell the settings
     const Str<128> file = Spoiler::FileName(r);
     if (Eq(file.s, s_Last.s)) return;
     EnsureNames();

@@ -18,7 +18,7 @@
 //   u32 hints: spent   u32 hints: paid
 //   u8[20] regions known   u8[20] positions known        (0.11.0 and up)
 //   u32 milliseconds played   u32 1: Ganon is defeated   (1.1.0 and up)
-//   u32 regions checked                                  (1.4.0 and up)
+//   u32 regions checked   u32[48] when what was found   u16[4] places searched (Record)   (1.4.0 and up)
 //   -- header ends (header size bytes; newer builds may append fields) --
 //   settings: { u32 key hash, i32 value } * count
 //   chests:   { u32 chest hash, u32 item name hash } * count
@@ -50,6 +50,14 @@ struct HintBook {
     static void Set(uint8_t (&m)[kTargets / 8], unsigned t) { if (t < kTargets) m[t / 8] = static_cast<uint8_t>(m[t / 8] | 1u << (t % 8)); }
 };
 
+// For the summary at the end (summary.hpp). A goal is one of Route::Goal.
+struct Record {
+    static constexpr unsigned kGoals = 48;
+    static constexpr uint32_t kUnknown = ~0u;
+    uint32_t found[kGoals];                  // the time in milliseconds, and 1; 0: not yet; kUnknown: in a version that didn't write it down
+    uint16_t chests, koroks, shrines, rest;  // searched, counted when Ganon was defeated
+};
+
 struct Run {
     bool active;              // false: the plain game, nothing is touched
     uint32_t version;         // the RandomizerVersion that started this run
@@ -62,6 +70,7 @@ struct Run {
     HintBook hints;
     uint32_t playedMs;        // when it was saved; run_clock.hpp has the time now
     bool done;                // Ganon is defeated: the time is final
+    Record record;
 };
 
 // Two of them: a new run is built in the spare one and then made current in a
@@ -100,6 +109,7 @@ inline void BuildRun(Run& r, const Values& v, const char* seedText, uint32_t id 
     r.hints = HintBook{};
     r.playedMs = 0;
     r.done = false;
+    r.record = Record{};
     Generate(r.values, r.seed, r.placement);
 }
 inline void ClearRun(Run& r) {
@@ -111,6 +121,7 @@ inline void ClearRun(Run& r) {
     r.hints = HintBook{};
     r.playedMs = 0;
     r.done = false;
+    r.record = Record{};
     VanillaPlacement(r.placement);
 }
 
@@ -121,7 +132,7 @@ inline constexpr uint32_t kHeaderSize2 = kHeaderSize1 + 2 + 2;                  
 inline constexpr uint32_t kHeaderSize3 = kHeaderSize2 + 4;                         // 0.9.0 to 0.10.0
 inline constexpr uint32_t kHeaderSize4 = kHeaderSize3 + 8 + 2 * HintBook::kTargets / 8;   // 0.11.0 to 1.0.0
 inline constexpr uint32_t kHeaderSize5 = kHeaderSize4 + 8;                          // 1.1.0 to 1.3.0
-inline constexpr uint32_t kHeaderSize = kHeaderSize5 + 4;
+inline constexpr uint32_t kHeaderSize = kHeaderSize5 + 4 + 4 * Record::kGoals + 8;
 
 struct Writer {
     uint8_t* p; uint32_t cap, n; bool ok;
@@ -162,6 +173,8 @@ inline uint32_t SerializeRun(const Run& r, uint8_t* out, uint32_t cap) {
     w.Bytes(r.hints.region, sizeof(r.hints.region)); w.Bytes(r.hints.exact, sizeof(r.hints.exact));
     w.U32(r.playedMs); w.U32(r.done);
     w.U32(r.hints.checked);
+    for (uint32_t t : r.record.found) w.U32(t);
+    w.U16(r.record.chests); w.U16(r.record.koroks); w.U16(r.record.shrines); w.U16(r.record.rest);
     for (unsigned i = 0; i < kSettingCount; ++i) {
         w.U32(Fnv32(kSettings[i].key));
         w.U32(static_cast<uint32_t>(r.values.v[i]));
@@ -214,7 +227,11 @@ inline LoadResult DeserializeRun(const uint8_t* data, uint32_t size, Run& r) {
         rd.Bytes(t.hints.region, sizeof(t.hints.region)); rd.Bytes(t.hints.exact, sizeof(t.hints.exact));
     }
     if (header >= kHeaderSize5) { t.playedMs = rd.U32(); t.done = (rd.U32() & 1) != 0; }
-    if (header >= kHeaderSize) t.hints.checked = rd.U32();
+    if (header >= kHeaderSize) {
+        t.hints.checked = rd.U32();
+        for (uint32_t& f : t.record.found) f = rd.U32();
+        t.record.chests = rd.U16(); t.record.koroks = rd.U16(); t.record.shrines = rd.U16(); t.record.rest = rd.U16();
+    }
     rd.n = header;
     SettingsReader settings;
     for (uint32_t i = 0; i < nSet; ++i) { const uint32_t key = rd.U32(); settings.Put(key, static_cast<int32_t>(rd.U32())); }

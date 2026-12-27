@@ -15,7 +15,8 @@ class MenuPhase {
 public:
     explicit constexpr MenuPhase(const char* name) : m_Name(name) {}
     bool Closed() const { return Load(m_Phase) == kClosed; }
-    void Ask() { Store(m_Phase, kAsked); }                  // the screen is taken already (TitleMenu::impl::ClaimScreen)
+    // atTitle: on the title screen, where there is no Link.
+    void Ask(bool atTitle = false) { m_AtTitle = atTitle; Store(m_Phase, kAsked); }                  // the screen is taken already (TitleMenu::impl::ClaimScreen)
 
     // The rest is for the drawing thread. Once for each picture: is there something to show? open() gets the menu ready.
     template <class Open> bool Shows(Open open) {
@@ -33,12 +34,16 @@ public:
         }
         m_Stale = seq == m_Seq ? m_Stale + 1 : 0;
         m_Seq = seq;
-        if (m_Stale > 60) {                                // Link is gone: loading, or the title screen
+        if (m_AtTitle ? !AtTitle() : m_Stale > 60) {                                // Link is gone: loading, or the title screen
             Leave();
             return false;
         }
         base::pad::HideAll(16);
         return true;
+    }
+    static bool AtTitle() {
+        const uint64_t seen = __atomic_load_n(&TitleMenu::impl::g_TitleSeen, __ATOMIC_RELAXED);
+        return seen && base::Ticks() < seen + base::kTicksPerSecond / 2;
     }
     void Leave() {
         base::Log("%s: closed, the game moved on", m_Name);
@@ -61,6 +66,7 @@ private:
 
     const char* m_Name;
     uint32_t m_Phase = kClosed, m_Seq = 0;
+    bool m_AtTitle = false;
     unsigned m_Stale = 0, m_Release = 0;                   // pictures since Link was last there; pictures left to hide it
 };
 

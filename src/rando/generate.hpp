@@ -64,7 +64,7 @@ inline unsigned GateRegion(unsigned gate) {
 }
 inline unsigned ChestRegion(unsigned chest, const Entrances::Map& doors) {
     const uint8_t shrine = kChests[chest].shrine;
-    return shrine != kNoShrine ? GateRegion(doors.from[shrine]) : kChestRegions.of[chest];
+    return shrine < kMonkCount ? GateRegion(doors.from[shrine]) : kChestRegions.of[chest];             // the shrines of the DLC have no door here
 }
 // The setting needed_regions: a bit for each region that can have what Link needs. The Great Plateau always can.
 inline constexpr unsigned kMapRegions = ChestPlaces::kBeastRegion;

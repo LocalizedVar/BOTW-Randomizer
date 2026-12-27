@@ -42,7 +42,12 @@ inline float g_StarAt[3] = {};                 // written before g_Star is set t
 inline Ui::HintWorld g_World;                  // the game thread's while it is closed, else the draw callback's
 inline Ui::HintMenu g_Menu;
 
-inline bool On() { const Run& r = CurrentRun(); return r.active && Hints::HasPage(r.values) && T::g_Texture; }
+// From tracker_host.hpp, which knows when Ganon is defeated.
+inline bool (*g_IsOver)() = nullptr;
+inline void (*g_CountPlaces)(Record&) = nullptr;
+inline bool g_JustOver = false;                // to be shown on the title screen
+inline bool Over() { return g_IsOver && g_IsOver(); }
+inline bool On() { const Run& r = CurrentRun(); return r.active && (Hints::HasPage(r.values) || Over()) && T::g_Texture; }
 
 // ---- paying ---------------------------------------------------------------
 
@@ -109,6 +114,9 @@ inline void Open() {
     Run& r = CurrentRun();
     g_World.run = &r;
     g_World.names = &T::g_Names;
+    g_World.over = Over();
+    g_World.title = false;
+    if (Record& c = r.record; g_World.over && g_CountPlaces && !(c.chests | c.koroks | c.shrines | c.rest)) g_CountPlaces(c);   // ended before 1.4.0
     const char* const currency = CurrencyItem(r.values[Id::HintCurrency]);
     g_World.balance = currency ? Pouch::Count(currency) - static_cast<int>(r.hints.Owed()) : 0;
     g_World.steps = DebugHost::impl::g_StepsDone ? DebugHost::impl::g_StepsDone() : 0;
@@ -124,6 +132,19 @@ inline void Open() {
         if (Pouch::Has(kItemNames[Hints::kItems[i].item])) HintBook::Set(g_World.done, Hints::kFirstItem + i);
     base::Log("Hints: opened, %d to spend", g_World.balance);
     g_Phase.Ask();
+}
+
+// On the title screen, once Ganon is defeated and everybody has been thanked. On the drawing thread.
+inline void ShowSummary() {
+    if (!__atomic_load_n(&g_JustOver, __ATOMIC_ACQUIRE) || !MenuPhase::AtTitle() || T::Phase() != T::kClosed) return;
+    if (!g_Phase.Closed() || !T::g_Texture || !CurrentRun().active || !T::ClaimScreen()) return;
+    __atomic_store_n(&g_JustOver, false, __ATOMIC_RELEASE);
+    g_World = {};
+    g_World.run = &CurrentRun();
+    g_World.names = &T::g_Names;
+    g_World.over = g_World.title = true;
+    base::Log("Hints: the summary");
+    g_Phase.Ask(true);
 }
 
 inline void Sound() {
@@ -147,6 +168,7 @@ inline void OnTick(uintptr_t) {
 // ---- draw callback --------------------------------------------------------
 
 inline void OnDraw(base::screen::Size) {
+    ShowSummary();
     if (!g_Phase.Shows([] { g_Menu.Open(g_World); })) return;
     if (g_World.run != &CurrentRun()) return g_Phase.Leave();
     const uint32_t star = Load(g_Star);
@@ -160,7 +182,7 @@ inline void OnDraw(base::screen::Size) {
     const bool stays = g_Menu.Tick(T::ReadPad());
     if (g_World.run->hints.spent != spent) base::Log("Hints: bought one for %u", g_World.run->hints.spent - spent);
     const Ui::Sfx s = g_Menu.TakeSound();
-    if (s != Ui::Sfx::None) Store(g_Sound, static_cast<uint32_t>(s));
+    if (s != Ui::Sfx::None) Store(g_World.title ? T::g_Sound : g_Sound, static_cast<uint32_t>(s));
     float to[3];
     if (Load(g_Star) != kStarAsked && g_Menu.TakeStar(to)) {
         for (int i = 0; i < 3; ++i) g_StarAt[i] = to[i];

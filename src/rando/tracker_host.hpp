@@ -7,6 +7,7 @@
 #include <cstdint>
 #include "common.hpp"
 #include "game_places.hpp"
+#include "summary.hpp"
 #include "tracker.hpp"
 #if SWITCH_BUILD
 #include "base/files.hpp"
@@ -14,6 +15,7 @@
 #include "base/screen.hpp"
 #include "abilities.hpp"
 #include "entrance_hooks.hpp"
+#include "hint_host.hpp"
 #include "pos_hud.hpp"
 #include "pouch.hpp"
 #include "skip.hpp"
@@ -35,13 +37,42 @@ inline bool g_StateNew = false;            // of the current run
 inline bool GanonDefeated() {
     return Skip::impl::LastScene() == Skip::impl::kGanonFalls || Entrances::impl::Flag("IsPlayed_Demo147_0") || Entrances::impl::Flag("GameClear");
 }
-inline void WatchEnd(const Run& r) {
+// What has been searched, for the summary.
+inline void CountPlaces(Record& r) {
+    r.chests = r.koroks = r.shrines = r.rest = 0;
+    for (unsigned p = 0; p < Places::kOldMan; ++p) {
+        if (!GameCalls::GetBool(Places::Flag(p).s)) continue;
+        const unsigned spot = p - kChestCount;
+        ++(p < kChestCount ? r.chests : MonkShrine(spot) >= 0 ? r.shrines : IsKorok(spot) ? r.koroks : r.rest);
+    }
+}
+inline bool IsOver() { Lock lock; return g_Clock.Done(); }
+inline uint64_t StepsDone();
+inline uint32_t g_SummaryAsked = 0;        // the drawing thread writes it down
+inline uint32_t g_Looks = 0;               // with Link, since the run was started or loaded
+// Writes down what he has found by now. Not before everything is loaded: for a moment the last game's things are still there.
+inline void Remember(Run& r, bool saving) {
+    constexpr uint32_t kFirst = 120, kEvery = 30;
+    const uint32_t looks = __atomic_load_n(&g_Looks, __ATOMIC_RELAXED);
+    if (saving ? looks <= kFirst : looks < kFirst || (looks - kFirst) % kEvery) return;
+    const uint64_t done = StepsDone();
+    Lock lock;
+    Summary::Look(r.record, done, g_Clock.Ms(), looks == kFirst && !saving);
+}
+inline void WatchEnd(Run& r) {
     if (!r.active) return;
     const bool over = GanonDefeated();
     bool now;
     uint32_t ms;
     { Lock lock; now = g_Clock.Ended(over); ms = g_Clock.Ms(); }
-    if (now) base::Log("Timer: Ganon is defeated, %s", ClockText(ms).s);
+    if (!now) return;
+    base::Log("Timer: Ganon is defeated, %s", ClockText(ms).s);
+    CountPlaces(r.record);
+    r.playedMs = ms;
+    r.done = true;
+    TitleMenu::impl::AskSpoiler();
+    __atomic_store_n(&g_SummaryAsked, 1u, __ATOMIC_RELEASE);
+    __atomic_store_n(&HintHost::impl::g_JustOver, true, __ATOMIC_RELEASE);
 }
 
 // ---- the game's thread ----------------------------------------------------
@@ -73,14 +104,18 @@ inline uint64_t StepsDone() {
     add(Route::kMemories, w.have[2] >= Win::HowMany(CurrentRun().values, 2));
     add(Route::kSword, w.have[3] != 0);
     add(Route::kGanon, GanonDefeated());
+    for (unsigned a = 0; a < kAbilityCount; ++a) add(a, Pouch::Has(kItemNames[kFirstAbility + a]));
+    add(Route::kGlider, s.glider);
     return done;
 }
 // Once per frame while Link exists and the game isn't paused.
 inline void OnTick(uintptr_t) {
     static uint32_t s_Run = ~0u;
     static unsigned s_Wait = 0;
-    const Run& r = CurrentRun();
+    Run& r = CurrentRun();
     if (!r.active) return;
+    __atomic_fetch_add(&g_Looks, 1u, __ATOMIC_RELAXED);
+    Remember(r, false);
     WatchEnd(r);
     if (!AnyRows(r.values)) return;
     const uint32_t index = g_RunIndex.load(std::memory_order_acquire);
@@ -131,8 +166,18 @@ inline bool AtCounter(uint32_t seq) {
     return s_At = s_At && s_Quiet < 8;
 }
 
+inline void WriteSummary() {
+    static char s_Text[Summary::kTextMax];
+    const Run& r = CurrentRun();
+    const uint32_t n = Summary::Write(r, s_Text, sizeof(s_Text));
+    base::MakeFolder(kFolder); base::MakeFolder(Summary::kFolder);
+    const Str<192> path = Str<192>().Add(Summary::kFolder).Ch('/').Add(Spoiler::FileName(r).s);
+    const bool ok = n && base::WriteWhole(path.s, s_Text, n);
+    base::Log("Summary: %s %s", path.s, ok ? "written" : "NOT written");
+}
 inline void OnDraw(base::screen::Size) {
     namespace T = TitleMenu::impl;
+    if (__atomic_exchange_n(&g_SummaryAsked, 0u, __ATOMIC_ACQ_REL) && CurrentRun().active) WriteSummary();
     static uint64_t s_Last = 0;
     static uint32_t s_Seq = 0, s_Still = 1000, s_Run = ~0u;
     static Entrances::Map s_Doors;
@@ -173,6 +218,8 @@ inline void OnRun() {
     const Run& r = CurrentRun();
     impl::Lock lock;
     impl::g_StateNew = false;
+    __atomic_store_n(&impl::g_Looks, 0u, __ATOMIC_RELAXED);
+    __atomic_store_n(&HintHost::impl::g_JustOver, false, __ATOMIC_RELEASE);
     if (!r.active) return;
     impl::g_Clock.Begin(r.id, r.seed, r.playedMs, r.done);
     base::Log("Timer: run %08x goes on at %s, %s in the save%s", r.id, ClockText(impl::g_Clock.Ms()).s, ClockText(r.playedMs).s,
@@ -181,6 +228,7 @@ inline void OnRun() {
 inline void BeforeSave() {
     Run& r = CurrentRun();
     if (!r.active) return;
+    impl::Remember(r, true);
     impl::WatchEnd(r);
     impl::Lock lock;
     r.playedMs = impl::g_Clock.Ms();
@@ -191,6 +239,8 @@ inline void Init() {
     PosHud::impl::g_OnTick.Add(impl::OnTick);
     base::screen::OnFrame(impl::OnDraw);
     DebugHost::impl::g_StepsDone = impl::StepsDone;
+    HintHost::impl::g_IsOver = impl::IsOver;
+    HintHost::impl::g_CountPlaces = impl::CountPlaces;
 }
 
 #else

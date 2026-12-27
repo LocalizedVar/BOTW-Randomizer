@@ -713,7 +713,8 @@ int main(int argc, char** argv) {
             memcpy(buf2 + at, buf + rest, k - rest);
             k = at + k - rest;
             buf2[4] = format1 ? 1 : 2;
-            buf2[6] = h2;
+            buf2[6] = (uint8_t)h2;
+            buf2[7] = (uint8_t)(h2 >> 8);
             buf2[10] = 0;
             buf2[9] = 8;
             const uint16_t c = (uint16_t)set.size();
@@ -1034,7 +1035,7 @@ int main(int argc, char** argv) {
     }
     // Mystery: the seed rolls, always the same, the words don't tell, and every world can be won.
     {
-        unsigned same[kSettingCount] = {}, worlds = 0;
+        unsigned same[kSettingCount] = {};
         for (int i = part; i < 400; i += parts) {
             Values v = DefaultValues();
             v[Id::Mystery] = 1;
@@ -1048,18 +1049,18 @@ int main(int argc, char** argv) {
             CHECK(!(Play(a) & 1u << 31) && !(Play(a) & a.values[Id::LinkAbilities]) && a.values[Id::AbilityStart] == Val::StartSimple);
             for (unsigned s = 0; s < kSettingCount; ++s) {
                 CHECK(ClampValue(s, a.values.v[s]) == a.values.v[s] && (kSettings[s].flags || a.values.v[s] <= Top(kSettings[s])));
-                same[s] += a.values.v[s] == kSettings[s].def;
             }
             Values edit = v, back;                         // what was chosen under it is neither in the words nor in the code
             edit[Id::EnemySpawns] = 0;
             edit[Id::WinConditions] = 7;
             CHECK(!strcmp(RaceCode(edit, a.seed).s, words.s) && !strcmp(PresetCode::Write(edit).s, PresetCode::Write(v).s));
             CHECK(PresetCode::Decode(PresetCode::Write(v).s, back) == PresetCode::Read::Ok && back[Id::Mystery] == 1);
-            ++worlds;
         }
+        for (unsigned i = 0; i < 1000; ++i)
+            for (unsigned s = 0; s < kSettingCount; ++s) same[s] += IsRolled(s) && RollSetting((Id)s, Mix64(i)) == kSettings[s].def;
         for (Id id : {Id::Chests, Id::Progression, Id::World, Id::EnemySpawns, Id::ShrineEntrances, Id::LinkAbilities, Id::WinConditions, Id::RunLength,
                       Id::NeededRegions, Id::RandomStats, Id::MasterSword})
-            CHECK(same[(unsigned)id] > worlds / 20 && same[(unsigned)id] < worlds * 19 / 20);
+            CHECK(same[(unsigned)id] > 50 && same[(unsigned)id] < 950);
         Values off = DefaultValues();
         BuildRun(a, off, "1");
         CHECK(a.values[Id::EnemySpawns] == off[Id::EnemySpawns] && a.values[Id::RunLength] == Val::LengthNormal);

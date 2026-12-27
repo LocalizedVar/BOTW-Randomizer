@@ -1,6 +1,7 @@
 // Hints (rando/hints.hpp, rando/hint_menu.hpp) on a PC.
 //   hint_test <Font_US.sbfarc or "-"> <Bootup_USen.pack or "-"> [render]
 #define _CRT_SECURE_NO_WARNINGS
+#include <string>
 #include "test_ui.hpp"
 #include "rando/own_item_hooks.hpp"
 #include "rando/hint_menu.hpp"
@@ -33,7 +34,9 @@ static bool Press(int b, int n = 1) {
         }
     return open;
 }
-static void Open(int balance, unsigned cleared = 0) {
+static void Open(int balance, unsigned cleared = 0, bool over = false, bool title = false) {
+    g_World.over = over;
+    g_World.title = title;
     g_World.run = &g_Run;
     g_World.names = &g_Names;
     g_World.balance = balance;
@@ -378,6 +381,44 @@ int main(int argc, char** argv) {
     Shot("hint_bow");
     Press(B);
 
+    // The summary: in the order found, without what he could do from the start, saved with the run, and as a text.
+    {
+        Values w = DefaultValues();
+        w[Id::Mystery] = 1;
+        w[Id::HintCurrency] = Val::HintsSeeds;
+        int all = -1;
+        for (int i = 0; all < 0; ++i) { Fresh(w, std::to_string(i).c_str(), 40); if (g_Run.values[Id::LinkAbilities] == Val::AbilitiesAll) all = i; }
+        Record& rec = g_Run.record;
+        CHECK(!Summary::Found(g_Run).count);
+        Summary::Look(rec, Route::One(Route::kRunes), 5000, true);
+        Summary::Look(rec, Route::One(Route::kRunes) | Route::One((unsigned)Ability::Climb) | Route::One((unsigned)Ability::Swim), 3723040, false);
+        Summary::Look(rec, Route::One(Route::kGlider) | Route::One((unsigned)Ability::Swim), 60000, false);
+        const Summary::Lines l = Summary::Found(g_Run);
+        CHECK(l.count == 3 && !l.list[0].known && l.list[0].goal == Route::kRunes && l.list[1].goal == Route::kGlider && l.list[2].ms == 3723040);
+        for (unsigned g = 0; g < Route::kGoals; ++g) Summary::Look(rec, Route::One(g), 400000 * g + 1000, false);
+        CHECK(Summary::Found(g_Run).count <= 36 && Summary::Found(g_Run).count > 30);
+        rec.chests = 412; rec.shrines = 77; rec.koroks = 103; rec.rest = 21;
+        g_Run.playedMs = 41234567;
+        g_Run.hints.spent = 31;
+        static uint8_t buf[kRunFileMax];
+        const uint32_t n = SerializeRun(g_Run, buf, sizeof buf);
+        CHECK(n && DeserializeRun(buf, n, g_Copy) == LoadResult::Ok && !memcmp(&g_Copy.record, &rec, sizeof rec));
+        static char text[Summary::kTextMax];
+        const uint32_t size = Summary::Write(g_Run, text, sizeof text);
+        const std::string s(text, size);
+        CHECK(size && size < sizeof text / 2 && s.find("Time: 11:27:14.56") != s.npos && s.find("1:02:03.04") != s.npos && s.find("(rolled)") != s.npos);
+        CHECK(!Summary::Write(g_Run, text, 200));
+        if (g_Render) printf("%s", s.c_str());
+        Open(0, 0, true, true);
+        Shot("summary");
+        CHECK(g_Menu.CountForTest() == 0 && Press(R));
+        Press(Down, 13);
+        Shot("summary_settings");
+        CHECK(g_Menu.CountForTest() > 40 && Press(A, 3) && Press(R) && g_Menu.CountForTest() == 0 && Press(A) && !Press(B));
+        Open(9, 0, true);                                  // while playing on: after the hints
+        CHECK(g_Menu.CountForTest() == 0 && Press(L) && g_Menu.CountForTest() == kMapRegions - 1 && Press(R, 2) && g_Menu.CountForTest() > 40 && !Press(B));
+        g_World.over = g_World.title = false;
+    }
     // A short run asks for half.
     {
         Values w = VanillaValues();
