@@ -46,6 +46,17 @@ inline Str<40> NameOf(const Run& r, unsigned goal) {
 }
 inline Str<16> TimeOf(const Line& l) { return l.known ? ClockText(l.ms) : Str<16>().Add("before"); }
 
+// A run of the same seed and settings has the same name, but another time: from the second on there is a number, "ganon - ... (2).txt".
+inline constexpr unsigned kMaxCopies = 99;
+inline Str<192> Path(const Run& r, unsigned number) {
+    Str<128> name = Spoiler::FileName(r);
+    name.s[name.n -= 4] = '\0';                            // ".txt"
+    Str<192> s;
+    s.Add(kFolder).Ch('/').Add(name.s);
+    if (number > 1) s.Add(" (").Num(number).Ch(')');
+    return s.Add(".txt");
+}
+
 // The whole text. Returns the size, 0 if it doesn't fit.
 inline uint32_t Write(const Run& r, char* out, uint32_t cap) {
     Spoiler::Text t(out, cap);

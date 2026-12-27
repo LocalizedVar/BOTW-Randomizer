@@ -422,6 +422,9 @@ int main(int argc, char** argv) {
         const std::string s(text, size);
         CHECK(size && size < sizeof text / 2 && s.find("Time: 11:27:14.56") != s.npos && s.find("1:02:03.04") != s.npos && s.find("(rolled)") != s.npos);
         CHECK(!Summary::Write(g_Run, text, 200));
+        const std::string first = Summary::Path(g_Run, 1).s, second = Summary::Path(g_Run, 2).s;
+        CHECK(first == std::string(Summary::kFolder) + "/" + Spoiler::FileName(g_Run).s);
+        CHECK(second == first.substr(0, first.size() - 4) + " (2).txt");
         if (g_Render) printf("%s", s.c_str());
         Open(0, 0, true, true);
         Shot("summary");

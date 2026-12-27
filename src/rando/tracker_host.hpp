@@ -177,7 +177,9 @@ inline void WriteSummary() {
     const Run& r = CurrentRun();
     const uint32_t n = Summary::Write(r, s_Text, sizeof(s_Text));
     base::MakeFolder(kFolder); base::MakeFolder(Summary::kFolder);
-    const Str<192> path = Str<192>().Add(Summary::kFolder).Ch('/').Add(Spoiler::FileName(r).s);
+    unsigned number = 1;                                   // the first that is free
+    while (number < Summary::kMaxCopies && !base::IsMissing(Summary::Path(r, number).s)) ++number;
+    const Str<192> path = Summary::Path(r, number);
     const bool ok = n && base::WriteWhole(path.s, s_Text, n);
     base::Log("Summary: %s %s", path.s, ok ? "written" : "NOT written");
 }
