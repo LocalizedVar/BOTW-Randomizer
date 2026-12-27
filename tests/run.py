@@ -1,13 +1,15 @@
 """Builds and runs the randomizer's PC tests with MSVC.
 
-  python -I run.py [romfs dir] [folder for menu images]
+  python -I run.py [romfs dir] [folder for menu images] [--keep]
 
 Without a romfs the menu is tested with its built-in font only. With an image
 folder the menu pages are rendered there as .ppm files. datagen/shuffle.py is
-checked against the C++ shuffle when the chest list is present.
+checked against the C++ shuffle when the chest list is present. --keep: leaves the
+folder with the test programs (and the game's texts) there, to look into a failure.
 """
 import glob
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,6 +43,20 @@ def messages(romfs, to):
 
 
 def main():
+    keep = '--keep' in sys.argv
+    if keep:
+        sys.argv.remove('--keep')
+    tmp = tempfile.mkdtemp(prefix='rando_test_')
+    try:
+        return run_all(tmp)
+    finally:
+        if keep:
+            print('kept:', tmp)
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def run_all(tmp):
     vc = sorted(glob.glob(r'C:\Program Files*\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat'))
     if not vc:
         sys.exit('no Visual C++ found')
@@ -48,7 +64,6 @@ def main():
     font = os.path.join(sys.argv[1], 'Font', 'Font_US.sbfarc') if len(sys.argv) > 1 else '-'
     first = len(sys.argv) > 1 and open(os.path.join(sys.argv[1], 'System', 'Version.txt')).read().strip() == '1.0.0'
     out = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None
-    tmp = tempfile.mkdtemp(prefix='rando_test_')
 
     def build(name):
         bat = os.path.join(tmp, name + '.bat')
