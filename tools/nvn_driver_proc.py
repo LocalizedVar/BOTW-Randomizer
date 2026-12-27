@@ -3,7 +3,7 @@ via the driver's own {name, function} tables, and disassemble its start.
 
 Usage: python -I nvn_driver_proc.py <module> <nvnProcName> [count]
 """
-import struct, sys
+import sys
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 from nso import dynamic, load_image, packed_pointers, relocations
 import capstone

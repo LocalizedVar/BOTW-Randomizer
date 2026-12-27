@@ -21,7 +21,6 @@ The spawns that only exist with the DLC come after the others in both pairs of l
 those of Master Mode (IsHardModeActor), on rafts in the sky, where nothing huge fits.
 """
 import functools
-import json
 import os
 import struct
 import sys

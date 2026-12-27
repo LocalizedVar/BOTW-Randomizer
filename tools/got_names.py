@@ -5,7 +5,6 @@ Usage: python -I got_names.py <ref.nso> <other.nso> <offsets.txt>
 offsets.txt: lines of "<label> <hex offset>". Offsets that are not the target
 of a named relocation in <ref> are reported as such (they need real matching).
 """
-import struct
 import sys
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))

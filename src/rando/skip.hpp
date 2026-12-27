@@ -138,7 +138,7 @@ inline bool OnIsForbidSkip(const void* demoInfo) { return StaysForbidden(IsForbi
 
 // ---- text -----------------------------------------------------------------
 
-constexpr uint32_t kTyping = 1, kWaiting = 2;
+constexpr uint32_t kWaiting = 2;        // 1: still typing
 constexpr unsigned kPressEvery = 10;    // frames between presses in one state
 constexpr unsigned kMaxPresses = 3;     // per state; then wait for it to change
 constexpr unsigned kReadFrames = 90;    // of a page that is to be read (30 a second)
