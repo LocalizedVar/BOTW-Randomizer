@@ -6,6 +6,8 @@
 //     chests=1
 //     enemy_spawns=4
 //
+// The first line of a file is a comment with the same preset as a code (preset_code.hpp): from there it can be copied.
+//
 // What the player last started a game with is in a file of the same kind, kLastUsedPath.
 //
 // A setting missing from a file gets its vanilla value; an unknown key is ignored, and one from
@@ -18,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include "preset_code.hpp"
 #include "settings.hpp"
 
 namespace Rando {
@@ -131,6 +134,7 @@ inline Values ReadPreset(const char* text, unsigned size) {
 inline unsigned WritePreset(const Values& v, char* out, unsigned cap) {
     unsigned n = 0;
     auto put = [&](const char* s) { while (*s && n < cap) out[n++] = *s++; };
+    put("# For Import Preset: "); put(PresetCode::Write(v).s); put("\r\n");
     for (unsigned i = 0; i < kSettingCount; ++i) {
         if (kSettings[i].section == Section::Hidden) continue;
         Str<16> num; num.Num(v.v[i]);

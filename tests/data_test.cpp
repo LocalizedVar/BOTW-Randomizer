@@ -848,7 +848,7 @@ int main(int argc, char** argv) {
         const Values q = ReadPreset(txt, m);
         CHECK(!memcmp(&p, &q, sizeof p));
         txt[m] = 0;
-        CHECK(strstr(txt, "reward_sources=31\r\n") && !strchr(txt, '#') && !strstr(txt, "all_enemies"));
+        CHECK(strstr(txt, "reward_sources=31\r\n") && !strncmp(txt, "# For Import Preset: 1", 22) && !strchr(txt + 1, '#') && !strstr(txt, "all_enemies"));
         const char* j = "x=1\r\n[A]\r\n chests = 99 \nbogus=3\ntext_speed=-5\nprogression=1\n# no\nshops";
         const Values w = ReadPreset(j, strlen(j));
         CHECK(w[Id::Chests] == 2 && w[Id::Progression] == Val::FromAll && w[Id::Shops] == 0);
@@ -859,6 +859,65 @@ int main(int argc, char** argv) {
             const Values r = ReadPreset((char*)buf2, m);
             for (unsigned s = 0; s < kSettingCount; s++) CHECK(r.v[s] >= kSettings[s].min && r.v[s] <= kSettings[s].max);
         }
+    }
+    // Preset codes. These were given out: they have to mean the same for good.
+    {
+        using namespace PresetCode;
+        const auto same = [](const Values& a, const Values& b) {
+            for (unsigned i = 0; i < kSettingCount; ++i)
+                if (kSettings[i].section != Section::Hidden && Effective(a, i) != Effective(b, i)) return false;
+            return true;
+        };
+        const auto random = [] {
+            Values v = VanillaValues();
+            for (const Field& f : kFields) {
+                const SettingInfo& s = Info(f.id);
+                v[f.id] = rand() % 3 ? ClampValue((unsigned)f.id, s.flags ? rand() * 32768 + rand() : s.min + rand() % (Top(s) - s.min + 1)) : s.def;
+            }
+            return v;
+        };
+        Values all = DefaultValues(), v;
+        for (const Field& f : kFields) all[f.id] = Info(f.id).flags && f.usual ? 1 : f.usual == Top(Info(f.id)) ? Info(f.id).min : Top(Info(f.id));
+        const struct { Values v; const char* code; } fixed[] = {{DefaultValues(), "1MWM"}, {VanillaValues(), "1H02-4RW0-G009-GN1G"}, {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNMQ"}};
+        for (const auto& f : fixed) {
+            if (strcmp(Write(f.v).s, f.code)) printf("code %s\n", Write(f.v).s);
+            CHECK(!strcmp(Write(f.v).s, f.code) && Decode(f.code, v) == Read::Ok && same(v, f.v));
+        }
+        unsigned most = 0, missed = 0, tried = 0;
+        for (int i = 0; i < 20000; ++i) {
+            const Values a = random();
+            const Code c = Write(a);
+            if (c.n > most) most = c.n;
+            CHECK(Decode(c.s, v) == Read::Ok && same(a, v) && !strcmp(Write(v).s, c.s));
+            std::string t;                                 // as somebody might type it
+            for (const char* p = c.s; *p; ++p)
+                if (*p != '-' || i % 2) t += *p == '0' ? 'o' : *p == '1' ? (i % 3 ? 'l' : 'I') : (char)tolower(*p);
+            CHECK(Decode((" " + t).c_str(), v) == Read::Ok && same(a, v));
+            t = c.s;                                       // one wrong letter, or two that changed places
+            const size_t k = rand() % t.size(), o = (k + 1) % t.size();
+            if (i % 2) std::swap(t[k], t[o]);
+            else t[k] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[rand() % 32];
+            if (t == c.s || t[k] == '-' || t[o] == '-') continue;
+            ++tried;
+            const Values before = v;
+            if (Decode(t.c_str(), v) == Read::Ok) ++missed;
+            else CHECK(!memcmp(&before, &v, sizeof v));
+        }
+        printf("preset codes: %u letters at most, %u of %u typos not seen\n", most, missed, tried);
+        CHECK(most <= kMost && missed < 5);
+        for (const char* bad : {"", "1", "1-", "10", "hello world", "1UUU", "zelda", "1C4K 90TW 1C4K 90TW 1C4K 90TW 1C4K 90TW 1C4K 90TW 1C4K 90TW 1C4K"})
+            CHECK(Decode(bad, v) == Read::Wrong);
+        // From a later version: another kind of code, a value this one doesn't have, and a setting it doesn't have.
+        const auto code = [](std::initializer_list<uint8_t> letters) {
+            std::vector<uint8_t> l(letters);
+            const uint32_t sum = PresetCode::impl::Sum(l.data(), (unsigned)l.size());
+            for (int i = 2; i >= 0; --i) l.push_back(sum >> 5 * i & 31);
+            std::string t;
+            for (uint8_t x : l) t += PresetCode::impl::kLetters[x];
+            return t;
+        };
+        CHECK(Decode(code({1}).c_str(), v) == Read::Ok && Decode(code({2}).c_str(), v) == Read::Newer && Decode(code({1, 0b11110}).c_str(), v) == Read::Newer);
+        CHECK(Decode(code({1, 0, 0, 0, 0, 0, 0, 0, 0, 0}).c_str(), v) == Read::Ok && Decode(code({1, 0, 0, 0, 0, 0, 0, 0, 0, 1}).c_str(), v) == Read::Newer);
     }
     for (const char* n : {"My Race", "a", "v1.0 (final) #2", "con man", "common", "lpt", "Rennen f\xc3\xbcr alle"}) CHECK(FileNameOk(n));
     for (const char* n : {"", " a", "a ", "a.", ".a", "a/b", "a\\b", "a:b", "a*b", "a?b", "a\"b", "a<b", "a>b", "a|b", "CON", "nul.x", "Com1", "a\nb",

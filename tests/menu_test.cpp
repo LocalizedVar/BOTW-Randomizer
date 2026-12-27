@@ -2,6 +2,8 @@
 // walks through the preset and seed typing flows, then presses random buttons.
 //   menu_test <Font_US.sbfarc or "-"> [render]
 #define _CRT_SECURE_NO_WARNINGS
+#include <cctype>
+#include <string>
 #include "test_ui.hpp"
 #include "rando/menu.hpp"
 
@@ -38,9 +40,9 @@ static void Idle(int n) {
 }
 
 // Types on the open keyboard by moving the cursor (lower case and digits).
-static void TypeText(const char* s) {
+static void TypeText(const char* s, int r = 1) {    // r: the row the cursor is in
     static const char* const rows[4] = {"1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-_."};
-    int r = 1, c = 0;
+    int c = 0;
     for (; *s; ++s) {
         if (*s == ' ') {
             Press(Y);
@@ -280,6 +282,39 @@ static void Flows() {
     Shot("chaos");
     Press(A);
     CHECK(g_Menu.edit[Id::Chests] == Val::ChestsRandom);
+
+    // Export Preset shows a code, Import Preset takes it: also with a typo that is put right.
+    {
+        g_Menu.edit[Id::LinkAbilities] = Val::AbilitiesAll;
+        g_Menu.edit[Id::StatsCustom] = 700;
+        g_Menu.edit[Id::RandomStats] = 1;
+        g_Menu.TakeChange();                               // the preset replaced above
+        const Values mine = g_Menu.edit;
+        std::string code = PresetCode::Write(mine).s;
+        for (char& c : code) c = (char)tolower(c);
+        Press(Down);
+        Shot("start_export");
+        Press(A);
+        Shot("export");
+        CHECK(Press(Plus) == Result::Open && Press(L) == Result::Open && Press(B) == Result::Open);
+        CHECK(!memcmp(&mine, &g_Menu.edit, sizeof mine) && g_Menu.TakeChange().kind == PresetChange::None);
+        g_Menu.edit = VanillaValues();
+        const Values before = g_Menu.edit;
+        Press(Down);
+        Press(A);
+        TypeText((code.substr(0, code.size() - 1) + (code.back() == 'z' ? "y" : "z")).c_str(), 0);
+        Press(Plus);
+        Shot("import_wrong");
+        CHECK(!memcmp(&before, &g_Menu.edit, sizeof before));
+        Press(Minus);
+        Press(A);
+        TypeText(code.c_str(), 0);
+        Press(Plus);
+        Shot("imported");
+        CHECK(g_Menu.edit[Id::LinkAbilities] == Val::AbilitiesAll && g_Menu.edit[Id::StatsCustom] == 700 && g_Menu.edit[Id::Chests] == Val::ChestsRandom);
+        CHECK(PresetCode::Write(g_Menu.edit).n == code.size());
+        Press(Up, 2);
+    }
 
     // Seed typing, then start. The typed seed stays after Back.
     Press(Up, 3);

@@ -46,6 +46,7 @@ public:
                 break;
             }
             case Popup::Confirm: res = Confirm(p); break;
+            case Popup::Code: if (p.a || p.b) { m_Popup = Popup::None; Play(Sfx::Cancel); } break;
             case Popup::None: if (m_List) PresetPage(p); else if (m_Flags >= 0) FlagsPage(p); else res = Main(p); break;
         }
         if (res == Result::Start) {
@@ -71,14 +72,15 @@ public:
         DrawFooter(c);
         if (m_Popup == Popup::Keyboard) DrawKeys(c);
         if (m_Popup == Popup::Confirm) DrawConfirm(c);
+        if (m_Popup == Popup::Code) DrawCode(c);
     }
 
 private:
-    enum class Popup : uint8_t { None, Keyboard, Confirm };
-    enum class Typing : uint8_t { Seed, Save, Rename, Number };
+    enum class Popup : uint8_t { None, Keyboard, Confirm, Code };
+    enum class Typing : uint8_t { Seed, Save, Rename, Number, Import };
     enum class Ask : uint8_t { Start, Overwrite, Delete };
     static constexpr unsigned kTabs = kSectionCount + 1;
-    static constexpr int kRowStart = 0, kRowSeed = 1, kRowReroll = 2, kRowSave = 3, kRowPresets = 4, kStartRows = 5;
+    static constexpr int kRowStart = 0, kRowSeed = 1, kRowReroll = 2, kRowSave = 3, kRowPresets = 4, kRowExport = 5, kRowImport = 6, kStartRows = 7;
     static_assert(kTabs <= kMaxTabs);
 
     // ---- input ------------------------------------------------------------
@@ -168,6 +170,8 @@ private:
             if (presets.count >= kMaxPresets) { Note("No room left: delete a preset first", true); Play(Sfx::Error); }
             else OpenKeyboard(Typing::Save, "", kPresetNameMax);
         }
+        if (row == kRowExport) { m_Popup = Popup::Code; m_NoteLeft = 0; Play(Sfx::Decide); }
+        if (row == kRowImport) OpenKeyboard(Typing::Import, "", PresetCode::kMost);
         if (row == kRowPresets) {                           // starts on the one in use
             m_List = true; m_ListCur = m_ListTop = 0; m_NoteLeft = 0;
             for (int i = PresetRows() - 1; i >= 0; --i) {
@@ -271,6 +275,7 @@ private:
     void OpenKeyboard(Typing t, const char* text, unsigned max) {
         m_Typing = t; m_Popup = Popup::Keyboard;
         if (t == Typing::Number) { OpenKeys(kSettings[m_Target].name, text, max, false, 0); return; }
+        if (t == Typing::Import) { OpenKeys("Preset code", text, max, false, 0); return; }
         OpenKeys(t == Typing::Seed ? "Seed" : t == Typing::Save ? "Name this preset" : "Rename preset", text, max, t != Typing::Seed && !*text);
     }
     void FinishTyping() {
@@ -290,6 +295,17 @@ private:
             edit.v[m_Target] = ClampValue(static_cast<unsigned>(m_Target), v);
             if (v != edit.v[m_Target]) { Str<64> t; t.Add("It goes from ").Num(s.min).Add(" to ").Num(s.max); Note(t.s, true); }
             m_Popup = Popup::None; Play(Sfx::Decide);
+            return;
+        }
+        if (m_Typing == Typing::Import) {                   // a wrong code stays, to be put right
+            const PresetCode::Read r = PresetCode::Decode(m_Field.s, edit);
+            if (r != PresetCode::Read::Ok) {
+                Note(r == PresetCode::Read::Newer ? "This code needs a newer version of the mod" : "That code isn't right: look for a typo", true);
+                Play(Sfx::Error);
+                return;
+            }
+            m_Popup = Popup::None;
+            Note("Preset imported"); Play(Sfx::Decide);
             return;
         }
         if (!FileNameOk(m_Field.s)) { Note("A file can't have that name", true); Play(Sfx::Error); return; }
@@ -366,6 +382,7 @@ private:
             const Id by = Blocker(edit, i);
             Str<96> t;
             if (i == static_cast<unsigned>(Id::Dlc)) t.Add("The DLC, version 3.0, isn't installed. The game is played without it.");
+            else if (NeedsAll(i)) t.Add("Only counts if all of \"").Add(Info(by).name).Add("\" is picked.");
             else t.Add("Does nothing while \"").Add(Info(by).name).Add("\" is ").Add(ValueText(static_cast<unsigned>(by), Info(by).vanilla).s).Ch('.');
             c.Wrapped(f, in, y, 22, tw, 27, t.s, Pal::kWarn);
         } else if (s.flags) {
@@ -382,7 +399,6 @@ private:
             }
         }
         if (s.choices || !IsRelevant(edit, i)) return;
-            else if (NeedsAll(i)) t.Add("Only counts if all of \"").Add(Info(by).name).Add("\" is picked.");
         const float k = static_cast<float>(edit.v[i] - s.min) / static_cast<float>(s.max - s.min);
         c.Rect(in, y + 14, tw, 4, {1, 1, 1, 0.18f});
         c.Rect(in, y + 14, tw * k, 4, Pal::kGold);
@@ -401,7 +417,7 @@ private:
 
     void DrawStart(Canvas& c) {
         const Font& f = c.fonts->body;
-        const char* names[kStartRows] = {"Start Game", "Seed", "New Random Seed", "New Preset", "Select Preset"};
+        const char* names[kStartRows] = {"Start Game", "Seed", "New Random Seed", "New Preset", "Select Preset", "Export Preset", "Import Preset"};
         for (int r = 0; r < kStartRows; ++r) {
             const bool on = m_Cur[0] == r;
             const float y = kTop + (r ? 34 : 0) + kRowH * static_cast<float>(r);
@@ -421,6 +437,8 @@ private:
             "Rolls a new number.",
             "Saves the current settings under a name.",
             "Load, rename or delete a preset.",
+            "Shows the current settings as a code. Whoever types it in plays with the same settings.",
+            "Type in the code of somebody else's preset.",
         };
         c.Wrapped(f, 80, kTop + 34 + kRowH * kStartRows + 18, 23, 540, 28, help[m_Cur[0]], Pal::kDim);
 
@@ -509,6 +527,17 @@ private:
         h[n++] = {Icon::Plus, "Start Game"};
         h[n++] = {Icon::B, "Back"};
         Footer(c, h, n);
+    }
+
+    void DrawCode(Canvas& c) {
+        const Font& f = c.fonts->body;
+        Box(c, 200, 210, 880, 300);
+        c.Text(c.fonts->title, 640, 232, 46, "Preset Code", Pal::kText, Align::Center);
+        c.TextFit(f, 640, 306, 36, 820, PresetCode::Write(edit).s, Pal::kGold, Align::Center);
+        c.Text(f, 640, 366, 23, "To play with these settings: Import Preset, and type this in.", Pal::kText, Align::Center);
+        c.Text(f, 640, 396, 21, "The seed isn't part of it. In the file of a saved preset is its code, too.", Pal::kDim, Align::Center);
+        Row(c, 510, 446, 260, true, true);
+        c.Text(f, 640, 453, 27, "Go Back", Pal::kSelect, Align::Center);
     }
 
     void DrawConfirm(Canvas& c) {
