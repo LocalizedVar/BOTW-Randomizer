@@ -2,6 +2,7 @@
 
 The names are those of `game::` in the SDK (`targets/switch/game/addresses.hpp`), which has the addresses for every version the mod runs on.
 Here is where they were found: version 1.5.0, which the mod does **not** run on, is the one that others have worked out by name.
+It isn't a list of all: the others in the SDK's table were found in other ways, and what they do is said where they are used.
 Those at the end of a group with an address for 1.9.0 are not in the SDK, because nothing calls or hooks them.
 
 ## Link

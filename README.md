@@ -9,13 +9,16 @@ Seed and settings are chosen in a menu when a new game is started, and the world
 
 1.  Close Eden.
 2.  Unpack the zip file into `%APPDATA%\eden\load\01007EF00011E000\`. There is then a folder `BOTW Randomizer\exefs` with `subsdk9`.
-    If there is a `BOTW Randomizer` folder from before, delete it first: up to 1.2.0 it had a `main.npdm` with which the game often stopped while starting.
+    If there is a `BOTW Randomizer` folder from before, delete it first.
+    **1.2.0 and older** also have a `main.npdm` there, with which the game often stopped while starting: delete that one file. Later versions don't have it.
 3.  Start the game. "Randomizer" and the version are in the bottom right corner. New Game opens the menu.
 
 Works with game versions 1.9.0, 1.8.2, 1.8.1, 1.6.0 and 1.0.0; the same files find out which one is running. The DLC (3.0) is optional; 1.0.0 can't use it.
 The same seed gives another world on 1.0.0, because the game has fewer items there. A save without randomizer data plays as the original game.
 
 ## Things to know while playing
+
+All of this is new in 1.3.0; what has been released is under [Releases](https://github.com/LocalizedVar/BOTW-Randomizer/releases).
 
 -   **Starting Abilities** (Progression & Logic) counts when all of Link's Abilities have to be learned again. *Simple*: he starts with climbing and jumping.
     *Extreme*: he starts with sprinting and crouching only, and one of two chests he can walk to has climbing. Getting out takes a clip. A message at the start says which it is.
@@ -49,4 +52,4 @@ The tests also need Visual C++ and a dump of the game's RomFS. No game files are
 | `src/rando` | The randomizer. What stands between it and the console, and the addresses in the game, are in the SDK |
 | `datagen` | Makes the tables in `src/rando` from the game's files |
 | `tests` | PC tests |
-| `tools` | For finding places in the program of another version of the game; `functions.md` lists the functions the mod uses and what they do |
+| `tools` | For finding places in the program of another version of the game; `functions.md` says what the functions do that were found by their names in 1.5.0 |
