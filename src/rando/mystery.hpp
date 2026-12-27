@@ -27,7 +27,10 @@ inline int32_t RollSetting(Id id, uint64_t seed) {
         case Id::ArmorEffects: return one(2);
         case Id::OldMan: return static_cast<int32_t>(rng.Below(4));
         case Id::LinkAbilities: return one(4) ? 0 : one(3) ? Val::AbilitiesAll : some(Val::AbilitiesAll);
-        case Id::WinConditions: return some(Val::WinAll) & (one(2) ? Val::WinAll : ~Val::WinMemories);
+        case Id::WinConditions: {                          // two steps: which side of an & is worked out first is up to the compiler
+            const int32_t win = some(Val::WinAll);
+            return win & (one(2) ? Val::WinAll : ~Val::WinMemories);
+        }
         case Id::RunLength: return one(2) ? Val::LengthNormal : one(2) ? Val::LengthShort : Val::LengthLong;
         case Id::NeededRegions: return one(2) ? Val::RegionsAll : 1 + static_cast<int32_t>(rng.Below(3));
         case Id::Hearts: case Id::InventorySlots: return one(6);
