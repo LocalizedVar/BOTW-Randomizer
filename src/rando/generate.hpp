@@ -7,6 +7,7 @@
 //
 // No game access here; datagen/shuffle.py mirrors it, see placement.hpp.
 #include <cstdint>
+#include "chest_places.hpp"
 #include "entrances.hpp"
 #include "needs_table.hpp"
 #include "placement.hpp"
@@ -48,6 +49,45 @@ inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability 
     return need & NeedsTable::kHit ? (need & ~NeedsTable::kHit) | (hit == Ability::Count ? 0 : Bit(hit)) : need;
 }
 
+// ---- regions ----------------------------------------------------------------
+
+// The region of each chest; inside a shrine it is that of the entrance leading there (ChestRegion).
+inline constexpr unsigned kPlateauRegion = 6;
+struct ChestRegions { uint8_t of[kChestCount]; };
+inline constexpr ChestRegions kChestRegions = [] {
+    ChestRegions r{};
+    for (const ChestPlaces::Row& row : ChestPlaces::kRows) r.of[row.chest] = row.region;
+    return r;
+}();
+inline unsigned GateRegion(unsigned gate) {
+    return Entrances::IsBeast(gate) ? EntranceTable::kBeastGates[gate - kMonkCount].region : ChestPlaces::kShrines[gate].region;
+}
+inline unsigned ChestRegion(unsigned chest, const Entrances::Map& doors) {
+    const uint8_t shrine = kChests[chest].shrine;
+    return shrine != kNoShrine ? GateRegion(doors.from[shrine]) : kChestRegions.of[chest];
+}
+// The setting needed_regions: a bit for each region that can have what Link needs. The Great Plateau always can.
+inline constexpr unsigned kMapRegions = ChestPlaces::kBeastRegion;
+inline constexpr uint32_t kAllRegions = (1u << kMapRegions) - 1;
+inline uint32_t KeyRegions(const Values& vals, uint64_t seed) {
+    constexpr unsigned kHowMany[] = {kMapRegions - 1, 8, 5, 3};
+    const int how = vals[Id::NeededRegions];
+    if (how == Val::RegionsAll) return kAllRegions;
+    uint8_t list[kMapRegions];
+    unsigned n = 0;
+    for (unsigned r = 0; r < kMapRegions; ++r) if (r != kPlateauRegion) list[n++] = static_cast<uint8_t>(r);
+    SplitMix64 rng = Stream(seed, "regions");
+    uint32_t picked = 1u << kPlateauRegion;
+    for (unsigned i = 0; i < kHowMany[how]; ++i) {
+        const unsigned k = rng.Below(n);
+        picked |= 1u << list[k];
+        list[k] = list[--n];
+    }
+    return picked;
+}
+
+// ---- Link's abilities -------------------------------------------------------
+
 // THE GREAT PLATEAU is a world of its own, as Link can't leave it before its four shrines are done and he has talked to the Old Man. So it holds
 //   Climbing     in one of the two chests he wakes up next to: the way out takes it. If all abilities are missing, he starts with it, or
 //                (Extreme) it is in one of kWalkChests.
@@ -61,13 +101,17 @@ inline uint32_t ChestNeeds(unsigned chest, const Entrances::Map& doors, Ability 
 // water takes Magnesis, which takes whatever is asked of Link at the entrance that leads to it, and so on. They never move, so they are only steps
 // on the way: NeedsTable::kFirstRune.
 //
+// Run Length: of eight such chests a short run takes the one that asks for the fewest abilities and runes, with what those ask for, a long one the
+// one that asks for the most, and two in three are in a shrine.
+//
 // What was in the chest is dropped if there is plenty of it. Anything else takes the place of something that nobody misses (CommonChest).
 inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
     SplitMix64 rng = Stream(seed, "abilities");
     const Entrances::Map doors = Entrances::Build(vals, seed);
     const Ability hit = PlateauHit(vals, seed);
     uint32_t takes[kAbilityCount] = {};        // of those placed: what it takes to get there
-    auto pick = [&](auto&& fits) { return AnyChest(rng, fits); };
+    const uint32_t regions = KeyRegions(vals, seed);
+    const int length = vals[Id::RunLength];
     auto all = [&](uint32_t need) {            // with what that takes, and so on
         for (uint32_t was = 0; was != need;) {
             was = need;
@@ -76,6 +120,26 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
                 if (was >> (NeedsTable::kFirstRune + r) & 1) need |= NeedsTable::kGate[doors.from[NeedsTable::kRuneShrine[r]]];
         }
         return need;
+    };
+    uint32_t asks = 15u << NeedsTable::kFirstRune;                   // what makes the way longer: abilities to be found, and runes
+    for (unsigned a = 0; a < kAbilityCount; ++a) {
+        const Ability it = static_cast<Ability>(a);
+        if (IsAbilityIn(vals[Id::LinkAbilities], it, kLogicVersion) && !IsStartAbility(vals, it, kLogicVersion)) asks |= Bit(it);
+    }
+    auto pick = [&](auto&& fits) {
+        if (length == Val::LengthNormal) return AnyChest(rng, fits);
+        static uint16_t s_Fits[kChestCount];
+        unsigned n = 0;
+        for (unsigned i = 0; i < kChestCount; ++i) if (fits(i)) s_Fits[n++] = static_cast<uint16_t>(i);
+        int best = -1, most = 0;
+        for (unsigned k = 0; n && k < 8; ++k) {
+            const unsigned i = s_Fits[rng.Below(n)];
+            const int c = CountFlags(static_cast<int32_t>(all(ChestNeeds(i, doors, hit)) & asks));
+            if (best >= 0 && (length == Val::LengthShort ? c >= most : c <= most)) continue;
+            best = static_cast<int>(i);
+            most = c;
+        }
+        return best;
     };
     auto place = [&](Ability a) {
         if (!IsAbilityIn(vals[Id::LinkAbilities], a, kLogicVersion) || IsStartAbility(vals, a, kLogicVersion)) return;
@@ -88,8 +152,10 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
             if (plateau && !(c.flags & kParaglider)) return false;
             return !(all(ChestNeeds(i, doors, hit)) & Bit(a));
         };
-        const bool shrine = a != Ability::Climb && rng.Below(3) == 0;
-        int at = pick([&](unsigned i) { return ((kChests[i].flags & kShrine) != 0) == shrine && fits(i); });
+        const bool shrine = a != Ability::Climb && rng.Below(3) < (length == Val::LengthLong ? 2u : 1u);
+        auto near = [&](unsigned i) { return (regions >> ChestRegion(i, doors) & 1) && fits(i); };
+        int at = pick([&](unsigned i) { return ((kChests[i].flags & kShrine) != 0) == shrine && near(i); });
+        if (at < 0 && regions != kAllRegions) at = pick(near);
         if (at < 0) at = pick(fits);
         if (at < 0) return;                    // can't be: there are more such chests than abilities
         takes[static_cast<unsigned>(a)] = ChestNeeds(static_cast<unsigned>(at), doors, hit);
@@ -101,10 +167,52 @@ inline void PlaceAbilities(const Values& vals, uint64_t seed, Placement& out) {
     // First those with the fewest chests to choose from.
     const Ability first[] = {Ability::Climb, Ability::Eat, Ability::Talk, hit};
     for (Ability a : first) if (a != Ability::Count) place(a);
-    for (unsigned a = 0; a < kAbilityCount; ++a) {
-        bool done = false;
-        for (Ability f : first) done |= static_cast<Ability>(a) == f;
-        if (!done) place(static_cast<Ability>(a));
+    // In a long run what the last fight takes comes last: then it can be behind all the others.
+    const auto late = [&](Ability a) { return length == Val::LengthLong && (a == Ability::Weapon || a == Ability::Bow); };
+    for (int last = 0; last < 2; ++last)
+        for (unsigned a = 0; a < kAbilityCount; ++a) {
+            const Ability it = static_cast<Ability>(a);
+            bool done = late(it) != (last != 0);
+            for (Ability f : first) done |= it == f;
+            if (!done) place(it);
+        }
+}
+
+// With the Champions' abilities as a win condition and only some regions for what Link needs: into a chest there, or to a monk. It trades places with
+// what is there. If nothing there is random, it stays where it is.
+inline void GatherChampionAbilities(const Values& vals, uint64_t seed, Placement& out) {
+    if (vals[Id::NeededRegions] == Val::RegionsAll || !(vals[Id::WinConditions] & Val::WinChampions) || !(vals[Id::Progression] & Val::FromBeasts)) return;
+    const uint32_t regions = KeyRegions(vals, seed);
+    const Entrances::Map doors = Entrances::Build(vals, seed);
+    SplitMix64 rng = Stream(seed, "regions/champions");
+    auto power = [](uint16_t item) { for (unsigned i = 3; i < 7; ++i) if (item == kSpecials[i]) return true; return false; };
+    auto inside = [&](unsigned region) { return (regions >> region & 1) != 0; };
+    static uint16_t* s_To[kChestCount + kMonkCount];
+    unsigned n = 0;
+    const auto free = [&](uint16_t& at) { if (!power(at) && !IsOwn(at) && at != kMasterSword) s_To[n++] = &at; };
+    if (vals[Id::Chests] != Val::ChestsVanilla)
+        for (unsigned i = 0; i < kChestCount; ++i)
+            if (ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && static_cast<int>(i) != out.paragliderChest && inside(ChestRegion(i, doors)))
+                free(out.item[i]);
+    if (vals[Id::Progression] & Val::FromShrines)
+        for (unsigned s = 0; s < kMonkCount; ++s) if (inside(GateRegion(doors.from[s]))) free(out.spot[s]);
+    auto move = [&](uint16_t& from, int spot) {
+        for (unsigned tries = 0; n && tries < 1000; ++tries) {
+            const unsigned k = rng.Below(n);
+            uint16_t& to = *s_To[k];
+            if (spot >= 0 && !SpotTakes(static_cast<unsigned>(spot), to)) continue;
+            const uint16_t t = to; to = from; from = t;
+            s_To[k] = s_To[--n];
+            return;
+        }
+    };
+    for (unsigned i = 0; i < kChestCount; ++i) if (power(out.item[i]) && !inside(ChestRegion(i, doors))) move(out.item[i], -1);
+    for (unsigned s = 0; s < kSpotCount; ++s) {
+        if (out.spot[s] >= kItemCount || !power(out.spot[s])) continue;
+        const bool beast = s >= kFirstChampion && s < kFirstKorok;
+        if (s < kMonkCount ? inside(GateRegion(doors.from[s])) : beast ? inside(GateRegion(doors.from[kMonkCount + (s - kFirstChampion) % kBeastCount]))
+            : IsKorok(s) && inside(KorokTable::kKoroks[s - kFirstKorok].region)) continue;
+        move(out.spot[s], static_cast<int>(s));
     }
 }
 
@@ -116,8 +224,9 @@ inline void Generate(const Values& vals, uint64_t seed, Placement& out) {
     SpreadHearts(vals, seed, out);
     AddSlots(vals, seed, out);
     PlaceAbilities(vals, seed, out);
-    PlaceMasterSword(vals, seed, out);
+    PlaceMasterSword(vals, seed, out, KeyRegions(vals, seed), [doors = Entrances::Build(vals, seed)](unsigned i) { return ChestRegion(i, doors); });
     AddWeapons(vals, seed, out);
+    GatherChampionAbilities(vals, seed, out);
 }
 
 }  // namespace Rando

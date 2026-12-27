@@ -80,8 +80,9 @@ int main(int argc, char** argv) {
         if (argc > 7) {    // spoiler_test <pack> <out> <seed> <settings, as for data_test>
             Values v = DefaultValues();
             const Id ids[] = {Id::Chests,          Id::Progression,    Id::OldMan, Id::HintCurrency, Id::LinkAbilities, Id::WinConditions,
-                              Id::ShrineEntrances, Id::BeastEntrances, Id::Dlc,    Id::MasterSword,  Id::InventorySlots, Id::AbilityStart};
-            for (int i = 0; i < 12 && 4 + i < argc; ++i) v[ids[i]] = atoi(argv[4 + i]);
+                              Id::ShrineEntrances, Id::BeastEntrances, Id::Dlc,    Id::MasterSword,  Id::InventorySlots, Id::AbilityStart,
+                              Id::RunLength,       Id::NeededRegions};
+            for (int i = 0; i < 14 && 4 + i < argc; ++i) v[ids[i]] = atoi(argv[4 + i]);
             BuildRun(g_Run, v, argv[3]);
         } else {
             const std::vector<uint8_t> sav = Load(argv[3]);

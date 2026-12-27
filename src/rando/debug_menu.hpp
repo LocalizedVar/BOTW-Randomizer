@@ -280,7 +280,7 @@ private:
     // ---- the route --------------------------------------------------------
 
     void BuildRoute() {
-        Route::Build(*m_W.run, m_Route);
+        Route::Build(*m_W.run, m_Route, m_W.steps);
         for (unsigned i = 0; i < m_Route.count; ++i) {
             const unsigned goal = m_Route.list[i].goal;
             bool done = (m_W.steps >> goal & 1) != 0;

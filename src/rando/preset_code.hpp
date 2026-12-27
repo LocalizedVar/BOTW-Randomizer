@@ -32,6 +32,7 @@ inline constexpr Field kFields[] = {
     {Id::Hearts, 2, 0}, {Id::InventorySlots, 2, 0}, {Id::Permadeath, 0, 0}, {Id::RandomStats, 0, 0}, {Id::StatsDeviation, 0, 1},
     {Id::StatsCustom, 10, 10}, {Id::Cutscenes, 2, 1}, {Id::InstantText, 0, 1}, {Id::TextAdvance, 0, 1}, {Id::Timer, 0, 0}, {Id::BeastTracker, 0, 0},
     {Id::PlateauTracker, 0, 0}, {Id::GanonTracker, 0, 0}, {Id::PositionHud, 0, 0}, {Id::MarkerWarp, 0, 0},
+    {Id::RunLength, 3, 1}, {Id::NeededRegions, 3, 0},                  // 1.4.0
 };
 
 namespace impl {

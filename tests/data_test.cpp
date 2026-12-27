@@ -1,7 +1,7 @@
 // Seed -> placement, the save record, presets and keywords (rando/*.hpp) on a PC.
 // With arguments, prints one placement for datagen/shuffle.py --check:
 //   data_test <seed text> <chests> <progression> <old man> <hint currency> <locked abilities> <win conditions>
-//             <shrine entrances> <beast entrances> <dlc> <master sword> <inventory slots> <starting abilities>
+//             <shrine entrances> <beast entrances> <dlc> <master sword> <inventory slots> <starting abilities> <run length> <regions>
 #define _CRT_SECURE_NO_WARNINGS
 #include <cstdio>
 #include <cstdlib>
@@ -255,7 +255,7 @@ static void CheckFirstVersion(int part, int parts) {
     printf("version 1.0.0: %u worlds\n", worlds);
 }
 int main(int argc, char** argv) {
-    if (argc == 14) {
+    if (argc == 16) {
         Values v = DefaultValues();
         v[Id::Chests] = atoi(argv[2]);
         v[Id::Progression] = atoi(argv[3]);
@@ -269,6 +269,8 @@ int main(int argc, char** argv) {
         v[Id::MasterSword] = atoi(argv[11]);
         v[Id::InventorySlots] = atoi(argv[12]);
         v[Id::AbilityStart] = atoi(argv[13]);
+        v[Id::RunLength] = atoi(argv[14]);
+        v[Id::NeededRegions] = atoi(argv[15]);
         BuildRun(a, v, argv[1]);
         printf("%d %d", a.placement.paragliderChest, a.placement.oldMan == kNoItem ? -1 : a.placement.oldMan);
         for (unsigned i = 0; i < kChestCount; i++) printf(" %u", a.placement.item[i]);
@@ -935,8 +937,11 @@ int main(int argc, char** argv) {
             return v;
         };
         Values all = DefaultValues(), v;
+        Values all13 = all;                                // every setting there was up to 1.3.0
         for (const Field& f : kFields) all[f.id] = Info(f.id).flags && f.usual ? 1 : f.usual == Top(Info(f.id)) ? Info(f.id).min : Top(Info(f.id));
-        const struct { Values v; const char* code; } fixed[] = {{DefaultValues(), "1MWM"}, {VanillaValues(), "1H02-4RW0-G009-GN1G"}, {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNMQ"}};
+        for (unsigned i = 0; i < 37; ++i) all13[kFields[i].id] = all[kFields[i].id];
+        const struct { Values v; const char* code; } fixed[] = {{DefaultValues(), "1MWM"}, {VanillaValues(), "1H02-4RW0-G009-GN1G"}, {all13, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNMQ"},
+                                                                      {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNCH-MW"}};
         for (const auto& f : fixed) {
             if (strcmp(Write(f.v).s, f.code)) printf("code %s\n", Write(f.v).s);
             CHECK(!strcmp(Write(f.v).s, f.code) && Decode(f.code, v) == Read::Ok && same(v, f.v));

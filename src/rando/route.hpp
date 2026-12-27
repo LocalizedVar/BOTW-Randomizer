@@ -57,7 +57,8 @@ struct Need {
 
 class Planner {
 public:
-    Planner(const Run& run, Steps& out) : m_Run(run), m_Doors(Entrances::Build(run.values, run.seed)), m_Out(out) {
+    // `done`: goals he has reached already, a bit each. They only count where there is a choice.
+    Planner(const Run& run, Steps& out, uint64_t done) : m_Run(run), m_Doors(Entrances::Build(run.values, run.seed)), m_Out(out) {
         const Values& v = run.values;
         for (unsigned a = 0; a < kAbilityCount; ++a) {
             const Ability it = static_cast<Ability>(a);
@@ -75,6 +76,7 @@ public:
             if (goal >= 0) m_Where[goal] = Hints::FindItem(run, i);
         }
         m_At = {kPlateauRegion, {Win::kOutside[0], Win::kOutside[1], Win::kOutside[2]}};
+        if (v[Id::RunLength] == Val::LengthShort) PickHalf(done);
     }
 
     void Plan() {
@@ -99,7 +101,23 @@ public:
     }
 
 private:
-    static constexpr uint8_t kPlateauRegion = 6;
+    // Two Divine Beasts are enough, and two of the Champions' abilities: those that take the least.
+    void PickHalf(uint64_t done) {
+        const int win = m_Run.values[Id::WinConditions];
+        unsigned beasts = 15, powers = 15, least = ~0u;
+        for (unsigned b = 0; b < 16; ++b) for (unsigned p = 0; p < 16; ++p) {
+            if (CountFlags(static_cast<int>(b)) != 2 || CountFlags(static_cast<int>(p)) != 2) continue;
+            if (!(win & Val::WinBeasts) && b != 3) continue;                    // makes no difference
+            if (!(win & Val::WinChampions) && p != 3) continue;
+            m_Beasts = b;
+            m_Powers = p;
+            uint64_t wanted = 0;
+            Want(kGanon, wanted);
+            if (const unsigned n = CountBits(wanted & ~done); n < least) { least = n; beasts = b; powers = p; }
+        }
+        m_Beasts = beasts;
+        m_Powers = powers;
+    }
 
     bool Done(unsigned goal) const { return m_Done >> goal & 1; }
     bool Has(uint32_t bits) const { return ((m_Items | kAllRunes) & ~m_Have & bits) == 0; }
@@ -180,8 +198,8 @@ private:
         const Values& v = m_Run.values;
         n.All(Bit(Ability::Weapon) | Bit(Ability::Bow)).After(kLeave);
         for (unsigned b = 0; b < kBeastCount; ++b) {
-            if (v[Id::WinConditions] & Val::WinBeasts) n.After(kClear + b);
-            if (v[Id::WinConditions] & Val::WinChampions) n.After(kPower + b);
+            if ((v[Id::WinConditions] & Val::WinBeasts) && (m_Beasts >> b & 1)) n.After(kClear + b);
+            if ((v[Id::WinConditions] & Val::WinChampions) && (m_Powers >> b & 1)) n.After(kPower + b);
         }
         if (v[Id::WinConditions] & Val::WinMemories) n.After(kMemories);
         return v[Id::WinConditions] & Val::WinSword ? n.After(kSword) : n;
@@ -253,15 +271,15 @@ private:
     Hints::Where m_Where[kGoals] = {};
     uint32_t m_Items = 0, m_Have = 0;                      // abilities that are items; what he has got, abilities and runes
     uint64_t m_Done = 0;
-    unsigned m_Cleared = 0;
+    unsigned m_Cleared = 0, m_Beasts = 15, m_Powers = 15;  // the last two: what Ganon takes of each
     Hints::Spot m_At{};
 };
 
 }  // namespace impl
 
-inline void Build(const Run& run, Steps& out) {
+inline void Build(const Run& run, Steps& out, uint64_t done = 0) {
     out.count = 0;
-    impl::Planner(run, out).Plan();
+    impl::Planner(run, out, done).Plan();
 }
 
 // What a step gets, in words. The Old Man gives the Paraglider, if no chest has it.
@@ -276,7 +294,8 @@ inline Str<40> Name(const Run& run, const Step& s) {
     if (s.goal == kLeave) return t.Add(run.placement.paragliderChest >= 0 ? "Leave the Great Plateau" : "Paraglider");
     if (s.goal < kPower) return t.Add(kBeastNames[s.goal - kClear]);
     if (s.goal < kMemories) return t.Add(kPowers[s.goal - kPower]);
-    return t.Add(s.goal == kMemories ? "13 Memories" : s.goal == kSword ? "Master Sword" : "Calamity Ganon");
+    if (s.goal == kMemories) return t.Num(Win::HowMany(run.values, 2)).Add(" Memories");
+    return t.Add( s.goal == kSword ? "Master Sword" : "Calamity Ganon");
 }
 inline const char* From(const Step& s) {
     using W = Hints::Where;

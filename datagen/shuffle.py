@@ -5,7 +5,7 @@ Usage: python -I shuffle.py <chests.json> <seed text> [romfs dir for English nam
        python -I shuffle.py <chests.json> --check-log <spoiler_test.exe> <romfs dir>
 
 Settings are the preset file's: chests, reward_sources, old_man_completion, hint_currency, locked_abilities, win_conditions
-(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots, ability_start; Standard values when left out.
+(sums of bits), shrine_entrances, beast_entrances, dlc, master_sword, inventory_slots, ability_start, run_length, needed_regions; Standard values when left out.
 Prints where the Paraglider goes, the Old Man's item, the rewards and the new contents of Great Plateau chests.
 Must stay in step with Generate() in generate.hpp (--check proves it).
 Each function here names the one of the mod it does the same as; whoever changes one has to change the other. The order in which numbers are drawn
@@ -75,7 +75,7 @@ SLOT_KINDS, NEAR_HEARTS = ((8, 19), (5, 13), (4, 20)), 15
 DLC_MONKS = (120, 122, 123, 135)
 FROM_SHRINES, FROM_STATUES, FROM_BEASTS, FROM_KOROKS, FROM_QUESTS = 1, 2, 4, 8, 16
 DEFAULTS = {'chests': 1, 'reward_sources': 31, 'old_man_completion': 3, 'hint_currency': 1, 'locked_abilities': 0, 'win_conditions': 0,
-            'shrine_entrances': 0, 'beast_entrances': 0, 'dlc': 1, 'master_sword': 0, 'inventory_slots': 0, 'ability_start': 0}
+            'shrine_entrances': 0, 'beast_entrances': 0, 'dlc': 1, 'master_sword': 0, 'inventory_slots': 0, 'ability_start': 0, 'run_length': 1, 'needed_regions': 0}
 ALL_LOCKED = 0xFFFFB                        # what 'ability_start' is about
 WALK_CHESTS = (946822747, 1313140003)          # kWalkChests
 JUMP = 2                                    # part of Climb since logic 8
@@ -144,9 +144,12 @@ def shuffle(items, rows, seed, opt):
     free_champion_abilities(items, rows, seed, opt, a, rewards)
     spread_hearts(items, rows, seed, opt, a, rewards, para)
     add_slots(items, rows, seed, opt, a)
-    place_abilities(items, rows, seed, opt, a, para, entrances(seed, opt))
-    place_master_sword(items, rows, seed, opt, a, para)
+    door = entrances(seed, opt)
+    region, keys = [chest_region(i, r, door) for i, r in enumerate(rows)], key_regions(seed, opt)
+    place_abilities(items, rows, seed, opt, a, para, door, region, keys)
+    place_master_sword(items, rows, seed, opt, a, para, region, keys)
     add_weapons(items, rows, seed, opt, a, old)
+    gather_champion_abilities(items, rows, seed, opt, a, rewards, para, door, region, keys)
     return a, para, old, rewards
 
 
@@ -209,12 +212,12 @@ def add_slots(items, rows, seed, opt, a):
                 a[at] = items.index(name)
 
 
-def place_master_sword(items, rows, seed, opt, a, para):
+def place_master_sword(items, rows, seed, opt, a, para, region, keys):
     """The Master Sword into a chest (PlaceMasterSword)."""
     if not opt['master_sword']:
         return
     rng = stream(seed, 'master_sword')
-    c = [i for i, r in enumerate(rows) if takes_specials(r[2]) and not r[2] & (DLC | FIRST) and i != para and items[a[i]] not in ABILITIES]
+    c = [i for i, r in enumerate(rows) if region[i] in keys and takes_specials(r[2]) and not r[2] & (DLC | FIRST) and i != para and items[a[i]] not in ABILITIES]
     at = c[rng.below(len(c))]
     was, a[at] = a[at], items.index(MASTER_SWORD)
     if must_stay(items[was]):
@@ -288,7 +291,79 @@ def entrances(seed, opt):
     return {inside: gate for gate, inside in enumerate(to)}
 
 
-def place_abilities(items, rows, seed, opt, a, para, door):
+def regions():
+    """Regions in the generated headers: {number of a chest: its own}, {gate: its own}, those of the Koroks."""
+    text = open(os.path.join(RANDO, 'chest_places.hpp'), encoding='utf-8').read()
+    chests, shrines = text[text.index('kRows[kRowCount] = {'):text.index('struct Shrine')], text[text.index('kShrines[136] = {'):]
+    gates = [int(r) for r in re.findall(r'\{ \d+, (\d+), -?[\d.]+f', shrines)][:120]
+    beasts = open(os.path.join(RANDO, 'entrance_table.hpp'), encoding='utf-8').read()
+    gates += [int(r) for r in re.findall(r'\{ (\d+), ', beasts[beasts.index('kBeastGates['):])][:4]
+    koroks = open(os.path.join(RANDO, 'korok_table.hpp'), encoding='utf-8').read()
+    return ({int(c): int(r) for c, r in re.findall(r'\{ (\d+), \d+, (\d+), ', chests)}, gates,
+            [int(r) for r in re.findall(r'\{ \d+u, \d+, (\d+), -?\d+, -?\d+, -?\d+ \}', koroks)])
+
+
+CHEST_REGIONS, GATE_REGIONS, KOROK_REGIONS = regions()
+ALL_REGIONS, PLATEAU_REGION = range(15), 6
+
+
+def chest_region(i, row, door):
+    """Of what is in a shrine, the region of the entrance leading there (ChestRegion)."""
+    unit = row[3]['unit']
+    inside = int(unit[7:10]) if row[2] & SHRINE else 999
+    return GATE_REGIONS[door[inside]] if inside < 120 else CHEST_REGIONS[i]
+
+
+def key_regions(seed, opt):
+    """Where what is needed can be (KeyRegions)."""
+    if not opt['needed_regions']:
+        return set(ALL_REGIONS)
+    left, rng, picked = [r for r in ALL_REGIONS if r != PLATEAU_REGION], stream(seed, 'regions'), {PLATEAU_REGION}
+    for _ in range((14, 8, 5, 3)[opt['needed_regions']]):
+        k = rng.below(len(left))
+        picked.add(left[k])
+        left[k] = left[-1]
+        left.pop()
+    return picked
+
+
+def gather_champion_abilities(items, rows, seed, opt, a, rewards, para, door, region, keys):
+    """The Champions' abilities into those regions, if they are needed to win (GatherChampionAbilities)."""
+    if not opt['needed_regions'] or not opt['win_conditions'] & 2 or not opt['reward_sources'] & FROM_BEASTS:
+        return
+    powers, rng = {items.index(n) for n in SPECIALS[3:7]}, stream(seed, 'regions/champions')
+    stays = powers | {items.index(n) for n in OWN} | {items.index(MASTER_SWORD)}
+    to = [(a, i) for i, r in enumerate(rows) if takes_specials(r[2]) and not r[2] & DLC and i != para and region[i] in keys] if opt['chests'] else []
+    to += [(rewards, s) for s in range(120) if GATE_REGIONS[door[s]] in keys] if opt['reward_sources'] & FROM_SHRINES else []
+    to = [(at, i) for at, i in to if at[i] not in stays]
+
+    def takes(s, it):
+        name = items[it]
+        return name in SPECIALS + BOOSTS + OWN or name.startswith('Item_') or (not 154 <= s < FIRST_KOROK and name.startswith('Armor_'))
+
+    def move(at, i, spot):
+        for _ in range(1000 if to else 0):
+            k = rng.below(len(to))
+            other, j = to[k]
+            if spot and not takes(i, other[j]):
+                continue
+            other[j], at[i] = at[i], other[j]
+            to[k] = to[-1]
+            to.pop()
+            return
+
+    for i in range(len(rows)):
+        if a[i] in powers and region[i] not in keys:
+            move(a, i, False)
+    for s in range(SPOTS):
+        if rewards[s] in powers:
+            there = GATE_REGIONS[door[s]] if s < 120 else GATE_REGIONS[door[120 + (s - 150) % 4]] if 150 <= s < FIRST_KOROK else \
+                KOROK_REGIONS[s - FIRST_KOROK] if FIRST_KOROK <= s < FIRST_DLC else -1
+            if there not in keys:
+                move(rewards, s, True)
+
+
+def place_abilities(items, rows, seed, opt, a, para, door, region, keys):
     """Link's abilities into chests he can get to without them (PlaceAbilities)."""
     rng, own = stream(seed, 'abilities'), {items.index(n) for n in ABILITIES}
     names = [n[12:] for n in ABILITIES]
@@ -302,7 +377,10 @@ def place_abilities(items, rows, seed, opt, a, para, door):
 
     def pick(fits):
         c = [i for i in range(len(rows)) if fits(i)]
-        return c[rng.below(len(c))] if c else -1
+        if opt['run_length'] == 1 or not c:
+            return c[rng.below(len(c))] if c else -1
+        some = [c[rng.below(len(c))] for _ in range(8)]
+        return (min if opt['run_length'] == 0 else max)(some, key=lambda i: (everything(needs(i)) & asks).bit_count())
 
     def needs(i):            # ChestNeeds
         fl, unit = rows[i][2], rows[i][3]['unit']
@@ -331,8 +409,12 @@ def place_abilities(items, rows, seed, opt, a, para, door):
                     need |= GATE[door[shrine]]
         return need
 
+    asks = 15 << RUNES | sum(bit[n] for n in picked if n not in given)
     first = ['Climb', 'Eat', 'Talk'] + [hit] * bool(hit)
-    for n in first + [n for n in names if n not in first]:
+    rest = [n for n in names if n not in first]
+    if opt['run_length'] == 2:
+        rest.sort(key=lambda n: n in ('Weapon', 'Bow'))
+    for n in first + rest:
         if n not in picked or n in given:
             continue
 
@@ -341,8 +423,10 @@ def place_abilities(items, rows, seed, opt, a, para, door):
             return (fl & ABILITY and i != para and a[i] not in own and (rows[i][0] in WALK_CHESTS if n == 'Climb' and 'Sprint' in given else bool(fl & FIRST) == (n == 'Climb'))
                     and (n not in ('Eat', 'Talk', hit) or fl & PARA) and not everything(needs(i)) & bit[n])
 
-        shrine = n != 'Climb' and rng.below(3) == 0
-        at = pick(lambda i: bool(rows[i][2] & SHRINE) == shrine and fits(i))
+        shrine = n != 'Climb' and rng.below(3) < (2 if opt['run_length'] == 2 else 1)
+        at = pick(lambda i: region[i] in keys and bool(rows[i][2] & SHRINE) == shrine and fits(i))
+        if at < 0 and len(keys) < len(ALL_REGIONS):
+            at = pick(lambda i: region[i] in keys and fits(i))
         if at < 0:
             at = pick(fits)
         takes[n] = needs(at)
@@ -484,7 +568,8 @@ def check(items, rows, exe):
         opt = {'chests': k % 3, 'reward_sources': (31, 0, 31, 0, 1, 2, 4, 8, 16, 7, 21, 30, 23, 6)[k // 3 % 14], 'old_man_completion': k // 6 % 4, 'hint_currency': k // 24 % 2,
                'locked_abilities': LOCKS[k % 7], 'win_conditions': k % 7 % 2 + k % 4 // 2 * 2 + k % 3 // 2 * 12,
                'shrine_entrances': k % 4 % 3 and 1, 'beast_entrances': k % 8 // 4, 'dlc': int(k % 5 < 3),
-               'master_sword': k // 2 % 2, 'inventory_slots': k // 5 % 2, 'ability_start': k // 7 % 2}
+               'master_sword': k // 2 % 2, 'inventory_slots': k // 5 % 2, 'ability_start': k // 7 % 2, 'run_length': (1, 1, 0, 2)[k // 9 % 4],
+               'needed_regions': (0, 0, 3, 1, 2)[k // 2 % 5]}
         out = subprocess.run([exe, seed] + [str(opt[o]) for o in DEFAULTS], capture_output=True, text=True).stdout.split()
         a, p, o, r = shuffle(items, rows, seed_from_text(seed), opt)
         if [int(v) for v in out] != [p, o] + a + r:
@@ -538,7 +623,7 @@ def check_log(path, exe, romfs):
     for k in range(12):
         seed, opt = f'seed {k}', dict(zip(DEFAULTS, (k % 3, (0, 31, 31, 7, 31, 31, 4, 31, 24, 31, 0, 19)[k], k % 4, 1, LOCKS[k % 7], k // 2 % 2 + k // 3 % 2 * 2,
                                                  int(k % 4 > 1), int(k % 4 > 2), int(k % 3 > 0 or k == 9), k // 2 % 2, k // 4 % 2,
-                                                 int(k % 7 == 1))))
+                                                 int(k % 7 == 1), (1, 0, 2)[k // 2 % 3], k // 3 % 4)))
         subprocess.run([exe, os.path.join(romfs, 'Pack', 'Bootup_USen.pack'), out, seed] + [str(v) for v in opt.values()],
                        check=True, capture_output=True)
         log = read_log(out)

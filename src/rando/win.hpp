@@ -14,20 +14,11 @@
 
 namespace Rando::Win {
 
-inline constexpr unsigned kConditions = 4;
-struct Condition { int bit; const char* name; int need; };
-inline constexpr Condition kList[kConditions] = {
-    {Val::WinBeasts, "Divine Beasts", static_cast<int>(kBeastCount)},
-    {Val::WinChampions, "Champion Abilities", static_cast<int>(kBeastCount)},
-    {Val::WinMemories, "Memories", 13},
-    {Val::WinSword, "Master Sword", 1},
-};
 struct Progress { int have[kConditions]; };
 
-inline bool Needs(const Values& v, unsigned i) { return (v[Id::WinConditions] & kList[i].bit) != 0; }
 inline bool Any(const Values& v) { return v[Id::WinConditions] != 0; }
 inline bool Met(const Values& v, const Progress& p) {
-    for (unsigned i = 0; i < kConditions; ++i) if (Needs(v, i) && p.have[i] < kList[i].need) return false;
+    for (unsigned i = 0; i < kConditions; ++i) if (Needs(v, i) && p.have[i] < HowMany(v, i)) return false;
     return true;
 }
 // "Divine Beasts 2/4     Memories 5/13"
@@ -36,7 +27,7 @@ inline Str<112> Describe(const Values& v, const Progress& p) {
     for (unsigned i = 0; i < kConditions; ++i) {
         if (!Needs(v, i)) continue;
         if (s.n) s.Add(Notice::kPart);
-        s.Add(kList[i].name).Ch(' ').Num(p.have[i]).Ch('/').Num(kList[i].need);
+        s.Add(kList[i].name).Ch(' ').Num(p.have[i]).Ch('/').Num(HowMany(v, i));
     }
     return s;
 }

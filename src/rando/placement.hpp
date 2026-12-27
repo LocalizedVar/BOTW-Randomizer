@@ -520,12 +520,12 @@ inline void AddSlots(const Values& vals, uint64_t seed, Placement& out) {
         for (int i = SlotsToFind(vals, k); i > 0; --i) if (const int at = CommonChest(rng, out); at >= 0) out.item[at] = static_cast<uint16_t>(kFirstSlot + k);
 }
 
-// The Master Sword, if it isn't in its pedestal: in any chest that lasts, but not next to where Link wakes up.
-inline void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out) {
+// The Master Sword, if it isn't in its pedestal: in any chest that lasts, but not next to where Link wakes up. `regions`: KeyRegions in generate.hpp.
+template <typename F> void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out, uint32_t regions, F&& regionOf) {
     if (vals[Id::MasterSword] != Val::SwordChest) return;
     SplitMix64 rng = Stream(seed, "master_sword");
     const int at = AnyChest(rng, [&](unsigned i) {
-        return ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest &&
+        return (regions >> regionOf(i) & 1) && ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest &&
                !IsAbility(out.item[i]);
     });
     if (at < 0) return;

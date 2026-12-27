@@ -13,6 +13,7 @@ using namespace Rando;
 static std::string g_Now;
 static Run g_Run;
 static Route::Steps g_Steps;
+static unsigned g_Length[3][2], g_Worlds[3][2];            // steps by run length; [1]: with every ability to be found
 
 static bool Can(uint32_t have, uint32_t need) {
     const bool hits = (have >> (int)Ability::Weapon | have >> (int)Ability::Bow) & 1;
@@ -63,10 +64,10 @@ static void Walk(const Run& r) {
         if (s.goal == Route::kGanon) {
             CHECK(left && has(Ability::Weapon) && has(Ability::Bow) && i + 1 == g_Steps.count);
             const int win = r.values[Id::WinConditions];
-            for (unsigned b = 0; b < kBeastCount; ++b) {
-                CHECK(!(win & Val::WinBeasts) || done.count(Route::kClear + b));
-                CHECK(!(win & Val::WinChampions) || done.count(Route::kPower + b));
-            }
+            unsigned beasts = 0, powers = 0;
+            for (unsigned b = 0; b < kBeastCount; ++b) { beasts += done.count(Route::kClear + b); powers += done.count(Route::kPower + b); }
+            const unsigned many = r.values[Id::RunLength] == Val::LengthShort ? 2 : 4;
+            CHECK((!(win & Val::WinBeasts) || beasts >= many) && (!(win & Val::WinChampions) || powers >= many));
             CHECK(!(win & Val::WinMemories) || done.count(Route::kMemories));
             CHECK(!(win & Val::WinSword) || done.count(Route::kSword));
             continue;
@@ -97,6 +98,20 @@ static void Walk(const Run& r) {
     }
 }
 
+// What a run needs is where the setting needed_regions says. Champions' abilities can only move if something there is random.
+static void Regions(const Run& r) {
+    using W = Hints::Where;
+    const uint32_t regions = KeyRegions(r.values, r.seed);
+    const int picked = r.values[Id::NeededRegions];
+    CHECK(CountFlags((int)regions) == (picked == 0 ? 15 : picked == 1 ? 9 : picked == 2 ? 6 : 4) && (regions >> kPlateauRegion & 1));
+    for (unsigned i = 0; picked && i < g_Steps.count; ++i) {
+        const Route::Step& s = g_Steps.list[i];
+        if (s.at.where.type == W::Nowhere) continue;
+        const bool power = s.goal >= Route::kPower && s.goal < Route::kMemories;
+        if (!power || (r.values[Id::Chests] && r.values[Id::Progression] & Val::FromBeasts)) CHECK(s.at.star && (regions >> s.at.spot.region & 1));
+    }
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     unsigned worlds = 0, steps = 0, longest = 0;
@@ -107,6 +122,7 @@ int main() {
             const auto roll = [&](Id id, unsigned below) { v[id] = (int)rng.Below(below); };
             roll(Id::Chests, 3); roll(Id::OldMan, 4); roll(Id::Progression, Val::FromAll + 1); roll(Id::WinConditions, 16); roll(Id::MasterSword, 2);
             roll(Id::ShrineEntrances, 2); roll(Id::BeastEntrances, 2); roll(Id::Dlc, 2); roll(Id::AbilityStart, 2);
+            roll(Id::RunLength, 3); roll(Id::NeededRegions, 4);
             v[Id::LinkAbilities] = n % 3 == 0 ? Val::AbilitiesAll : n % 3 == 1 ? (int)rng.Below(1u << kAbilityCount) & Val::AbilitiesAll : 0;
         }
         char seed[16];
@@ -115,10 +131,21 @@ int main() {
         BuildRun(g_Run, v, seed);
         Route::Build(g_Run, g_Steps);
         Walk(g_Run);
+        Regions(g_Run);
+        g_Length[v[Id::RunLength]][n % 3 == 0] += g_Steps.count;
+        ++g_Worlds[v[Id::RunLength]][n % 3 == 0];
         if (!n) CHECK(g_Steps.count == 7);                 // the usual settings: four runes, the Paraglider, the Old Man, Ganon
         ++worlds;
         steps += g_Steps.count;
         if (g_Steps.count > longest) longest = g_Steps.count;
+    }
+    // Steps by run length, with a few abilities to be found and with all of them.
+    printf("steps, short to long:");
+    for (int all = 0; all < 2; ++all) {
+        double each[3];
+        for (int l = 0; l < 3; ++l) printf(" %.1f", each[l] = (double)g_Length[l][all] / g_Worlds[l][all]);
+        CHECK(each[0] + 1 < each[1] && each[1] <= each[2] + (all ? 0 : 0.5));
+        printf(all ? "\n" : ", all abilities:");
     }
     // A run whose abilities can't all be reached, as if from another version: it still ends.
     for (unsigned n = 0; n < 300; ++n) {

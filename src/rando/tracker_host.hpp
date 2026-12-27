@@ -70,7 +70,7 @@ inline uint64_t StepsDone() {
     for (unsigned i = 0; i < 4; ++i) add(Route::kRunes + i, s.runes >> i & 1);
     for (unsigned b = 0; b < kBeastCount; ++b) { add(Route::kClear + b, s.beasts >> b & 1); add(Route::kPower + b, s.champions >> b & 1); }
     add(Route::kLeave, Entrances::impl::Flag(Places::kOldManFlag));
-    add(Route::kMemories, w.have[2] >= Win::kList[2].need);
+    add(Route::kMemories, w.have[2] >= Win::HowMany(CurrentRun().values, 2));
     add(Route::kSword, w.have[3] != 0);
     add(Route::kGanon, GanonDefeated());
     return done;

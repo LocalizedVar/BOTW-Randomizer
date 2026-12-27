@@ -192,7 +192,7 @@ public:
                             has);
                 }
                 if (!each) Picture(c, i == 2 ? Icons::kCamera : Icons::kSword, in, y, kIcon, i == 3 && !s.win.have[i] ? kDark : kLit, has);
-                Count(c, in + kIcon + 8, right, y, each ? "" : Win::kList[i].name, s.win.have[i], Win::kList[i].need);
+                Count(c, in + kIcon + 8, right, y, each ? "" : Win::kList[i].name, s.win.have[i], Win::HowMany(v, i));
             }
             if (!ganon.count && !conditions) { c.Text(f, in, y + 1, 19, "None", Pal::kDim); y += kLine; }
         }
