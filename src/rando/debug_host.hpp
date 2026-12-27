@@ -62,12 +62,12 @@ inline uint64_t (*g_StepsDone)() = nullptr;
 inline void LookWhatIsTaken(uint8_t (&taken)[sizeof(Ui::DebugWorld::taken)]) {
     const uint64_t start = base::Ticks();
     unsigned n = 0;
-    const int trade = Events::impl::CurrentTrade();        // -1: all of them, or it can't be told
+    const unsigned trades = Events::impl::TradesMade();
     for (uint8_t& b : taken) b = 0;
     for (unsigned p = 0; p < Places::kCount; ++p) {
         const unsigned spot = p - kChestCount;
         const bool yes = p >= kChestCount && p < Places::kOldMan && spot >= kFirstStatue && spot < kFirstChampion
-                             ? static_cast<int>(spot) < trade : GameCalls::GetBool(Places::Flag(p).s);
+                             ? spot - kFirstStatue < trades : GameCalls::GetBool(Places::Flag(p).s);
         if (yes) { taken[p / 8] = static_cast<uint8_t>(taken[p / 8] | 1 << p % 8); ++n; }
     }
     base::Log("Debug menu: %u places searched, looked at in %u us", n, static_cast<unsigned>((base::Ticks() - start) * 1000000 / base::kTicksPerSecond));

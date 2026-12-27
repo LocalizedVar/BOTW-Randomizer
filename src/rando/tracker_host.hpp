@@ -39,7 +39,8 @@ inline bool GanonDefeated() {
 }
 // What has been searched, for the summary.
 inline void CountPlaces(Record& r) {
-    r.chests = r.koroks = r.shrines = r.rest = 0;
+    r.chests = r.koroks = r.shrines = 0;
+    r.rest = static_cast<decltype(r.rest)>(Events::impl::TradesMade());        // those have no flag
     for (unsigned p = 0; p < Places::kOldMan; ++p) {
         if (!GameCalls::GetBool(Places::Flag(p).s)) continue;
         const unsigned spot = p - kChestCount;

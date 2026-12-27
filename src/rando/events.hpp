@@ -97,10 +97,11 @@ inline int CurrentShrine() {             // the spot of its monk
     const int n = ShrineNumber(MapName());
     return n < 0 ? -1 : MonkSpot(static_cast<unsigned>(n));
 }
-inline int CurrentTrade() {
-    const int sum = GameCalls::GetS32("Npc_Goddess_UtuwaSum");
-    return sum >= 0 && sum / 4 < static_cast<int>(kStatueCount) ? static_cast<int>(kFirstStatue) + sum / 4 : -1;
+inline unsigned TradesMade() {           // with all Goddess Statues together
+    const int sum = GameCalls::GetS32("Npc_Goddess_UtuwaSum");             // of Spirit Orbs
+    return sum < 0 ? 0 : sum / 4 < static_cast<int>(kStatueCount) ? static_cast<unsigned>(sum) / 4 : kStatueCount;
 }
+inline int CurrentTrade() { return TradesMade() < kStatueCount ? static_cast<int>(kFirstStatue + TradesMade()) : -1; }
 
 inline int Item(unsigned patch) {
     const Run& r = CurrentRun();
