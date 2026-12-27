@@ -111,7 +111,7 @@ inline const char16_t* Say(const void* set, const char* label, bool found, int l
     if (!found && s_Logged < 200) { ++s_Logged; base::Log("Text: no '%s'", label ? label : "(null)"); }
     return text;
 }
-inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook;
+inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook, FindMessageTooHook;
 inline MessageString OnFindMessage(const void* set, const char* label) {
     const char16_t* text = FindText(label);
     if (!text && !Notice::FindText(label) && !Welcome::FindText(label)) {
@@ -152,7 +152,7 @@ inline void Init() {
     if (game::g_Column > game::k182)
         impl::FirstActorPackHook.Set(game::ActorParamMgr_requestLoadActorPack, impl::OnFirstActorPack);
     else impl::ActorPackHook.Set(game::ActorParamMgr_requestLoadActorPack, impl::OnActorPack);
-    if (game::Has(game::MessageSet_findMessageToo)) impl::FindMessageHook.Set(game::MessageSet_findMessageToo, impl::OnFindMessage);
+    if (game::Has(game::MessageSet_findMessageToo)) impl::FindMessageTooHook.Set(game::MessageSet_findMessageToo, impl::OnFindMessage);
     impl::FindMessageHook.Set(game::MessageSet_findMessage, impl::OnFindMessage);
     impl::IconHook.Set(game::makeItemIconPath, impl::OnIcon);
     impl::PouchIconHook.Set(game::makePouchItemIconPath, impl::OnPouchIcon);
