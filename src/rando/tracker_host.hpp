@@ -5,6 +5,7 @@
 // too. The run is over with the last hit: HyruleCastle<BeastGanonDead> plays Demo147_0, then sets
 // the flag IsPlayed_Demo147_0, and saves with GameClear in the end.
 #include <cstdint>
+#include "common.hpp"
 #include "game_places.hpp"
 #include "tracker.hpp"
 #if SWITCH_BUILD
@@ -25,11 +26,7 @@ namespace Rando::Tracker {
 
 namespace impl {
 
-struct Lock {
-    static inline bool s_Held = false;
-    Lock() { while (__atomic_test_and_set(&s_Held, __ATOMIC_ACQUIRE)) {} }
-    ~Lock() { __atomic_clear(&s_Held, __ATOMIC_RELEASE); }
-};
+using Lock = OneAtATime<State>;
 // All three under Lock.
 inline RunClock g_Clock;
 inline State g_State;

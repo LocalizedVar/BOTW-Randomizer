@@ -21,6 +21,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "enemy_hooks.hpp"
 #include "shops.hpp"
@@ -35,16 +36,10 @@ namespace impl {
 using namespace Chests::impl;
 
 inline bool Active() { const Run& r = CurrentRun(); return r.active && Shops::On(r.values); }
-struct Lock {                                            // maps load on several threads
-    static inline bool s_Held = false;
-    Lock() { while (__atomic_test_and_set(&s_Held, __ATOMIC_ACQUIRE)) {} }
-    ~Lock() { __atomic_clear(&s_Held, __ATOMIC_RELEASE); }
-};
 // What stands at that place of a counter now, null: not ours. The names are constants.
 inline const char* OnCounter(uint32_t hash) {
     const int good = hash && Active() ? Shops::FindObject(hash) : -1;
     if (good < 0) return nullptr;
-    Lock lock;
     return Shops::kWares[Shops::Prepare(CurrentRun().seed).ware[good]].actor;
 }
 
@@ -97,8 +92,7 @@ inline void Swap(uintptr_t list, const PlainSafeString* seller, bool there, bool
     const uintptr_t entries = who >= 0 && Plausible(list) ? *reinterpret_cast<const uintptr_t*>(list + game::in::shopList::entries) : 0;
     if (!Plausible(entries)) return;
     const Run& r = CurrentRun();
-    Lock lock;
-    const Shops::Stock& stock = Shops::Prepare(r.seed);
+    const Shops::Stock stock = Shops::Prepare(r.seed);
     const uint32_t n = *reinterpret_cast<const uint32_t*>(list + game::in::shopList::count);
     for (uint32_t i = 0; i < n && i < 64; ++i) {
         const uintptr_t e = entries + game::in::shopList::entry * i;

@@ -403,7 +403,7 @@ inline void Ware(Text& t, const Names& names, unsigned ware) {
 }
 inline void WriteShops(Text& t, const Run& run, const Names& names) {
     if (!Shops::On(run.values)) return;
-    const Shops::Stock& stock = Shops::Prepare(run.seed);
+    const Shops::Stock stock = Shops::Prepare(run.seed);
     t.Part("SHOPS").Add("Region").Bar(18).Add("Place").Bar(46).Add("Seller").Bar(62).Add("Item").Bar(92).Add("Price").Bar(100).Add("Original").Line();
     for (unsigned region = 0; region < 256; ++region) for (unsigned g = 0; g < Shops::kGoodCount; ++g) {
         const Shops::Good& good = Shops::kGoods[g];

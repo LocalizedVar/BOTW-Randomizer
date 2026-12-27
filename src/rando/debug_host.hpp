@@ -36,7 +36,6 @@ namespace impl {
 
 using base::pad::Button;
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 
 inline constexpr float kFar = 1000.0f;
 inline constexpr const char* kSpotName = "RandomizerWarp";

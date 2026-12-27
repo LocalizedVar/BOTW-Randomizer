@@ -44,6 +44,7 @@
 #include "base/log.hpp"
 #include "base/system.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "enemies.hpp"
 #include "loose_items.hpp"
@@ -283,7 +284,7 @@ template <class Whose> inline int OnMapText(Whose whose, uintptr_t value, const 
     return 1;
 }
 inline int OnMapParam(uintptr_t ai, uintptr_t value, uintptr_t key, bool found) {
-    return Chests::impl::Plausible(key) ? OnMapText([ai] { return Chests::impl::ActorOf(ai); }, value, impl::NameAt(key), found) : -1;
+    return Plausible(key) ? OnMapText([ai] { return Chests::impl::ActorOf(ai); }, value, impl::NameAt(key), found) : -1;
 }
 
 inline void Init() {

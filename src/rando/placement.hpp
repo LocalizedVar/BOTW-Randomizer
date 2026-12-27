@@ -9,6 +9,7 @@
 // Each decision draws from its own random stream, seeded from the seed and a
 // name. Turning one option on or off doesn't reshuffle the others.
 #include <cstdint>
+#include "common.hpp"
 #include "chest_table.hpp"
 #include "korok_table.hpp"
 #include "own_items.hpp"
@@ -485,6 +486,7 @@ inline void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out) 
     const int at = AnyChest(rng, [&](unsigned i) {
         return ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest && !IsAbility(out.item[i]);
     });
+    if (at < 0) return;
     const uint16_t was = out.item[at];
     out.item[at] = kMasterSword;
     if (IsPlenty(was)) return;
@@ -506,22 +508,11 @@ inline void AddWeapons(const Values& vals, uint64_t seed, Placement& out) {
     }
 }
 
-inline int FindChest(uint32_t hash) {
-    unsigned lo = 0, hi = kChestCount;
-    while (lo < hi) {
-        const unsigned mid = (lo + hi) / 2;
-        if (kChests[mid].hash < hash) lo = mid + 1; else hi = mid;
-    }
-    return (lo < kChestCount && kChests[lo].hash == hash) ? static_cast<int>(lo) : -1;
-}
+inline int FindChest(uint32_t hash) { return FindHash(kChests, kChestCount, hash); }
 // The spot of a hidden Korok, by its map object id.
 inline int FindKorok(uint32_t hash) {
-    unsigned lo = 0, hi = KorokTable::kKorokCount;
-    while (lo < hi) {
-        const unsigned mid = (lo + hi) / 2;
-        if (KorokTable::kKoroks[mid].hash < hash) lo = mid + 1; else hi = mid;
-    }
-    return lo < KorokTable::kKorokCount && KorokTable::kKoroks[lo].hash == hash ? static_cast<int>(kFirstKorok + lo) : -1;
+    const int at = FindHash(KorokTable::kKoroks, KorokTable::kKorokCount, hash);
+    return at < 0 ? -1 : static_cast<int>(kFirstKorok) + at;
 }
 inline int FindItem(uint32_t nameHash) {
     for (unsigned i = 0; i < kItemCount; ++i) if (Fnv32(kItemNames[i]) == nameHash) return static_cast<int>(i);

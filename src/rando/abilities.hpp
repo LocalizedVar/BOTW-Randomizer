@@ -63,6 +63,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "hint_host.hpp"
 #include "notice.hpp"
@@ -152,14 +153,14 @@ inline bool Down(uintptr_t player, Key key, bool pressed) {
     const uintptr_t controller = *reinterpret_cast<const uintptr_t*>(player + game::in::player::controller);
     const int action = key == Key::A ? 0 : key == Key::ZL ? 0x0d : 0x03;
     if (HoldHook.original) return (pressed ? TrigHook : HoldHook).original(controller, action);
-    return Skip::impl::Plausible(controller) && (*reinterpret_cast<const uint32_t*>(controller + (pressed ? 0x10 : 0x11c)) & static_cast<uint32_t>(key));      // 1.6.0
+    return Plausible(controller) && (*reinterpret_cast<const uint32_t*>(controller + (pressed ? 0x10 : 0x11c)) & static_cast<uint32_t>(key));      // 1.6.0
 }
 // Does he touch a wall that can be climbed? The game looks at this bit once Player::
 // canStartClimb has said yes (Player::updateWallContactState, 1.9.0 0xce3394).
 inline bool AtWall(uintptr_t player) {
     const uintptr_t body = *reinterpret_cast<const uintptr_t*>(player + game::in::player::body);
-    const uintptr_t wall = Skip::impl::Plausible(body) ? *reinterpret_cast<const uintptr_t*>(body + game::in::body::wall) : 0;
-    return Skip::impl::Plausible(wall) && (*reinterpret_cast<const uint8_t*>(wall + game::in::body::wallFlags) & 0x10);
+    const uintptr_t wall = Plausible(body) ? *reinterpret_cast<const uintptr_t*>(body + game::in::body::wall) : 0;
+    return Plausible(wall) && (*reinterpret_cast<const uint8_t*>(wall + game::in::body::wallFlags) & 0x10);
 }
 inline base::Hook<bool(uintptr_t player)> ClimbHook;
 inline bool OnClimb(uintptr_t player) {
@@ -171,7 +172,6 @@ inline bool OnClimb(uintptr_t player) {
 }
 // The name of what his body does now, as the game asks for it (1.9.0 0x14a0040, 0x14bb0bc).
 inline const char* Motion(uintptr_t player) {
-    using Skip::impl::Plausible;
     auto at = [](uintptr_t p) { return Plausible(p) ? *reinterpret_cast<const uintptr_t*>(p) : 0; };
     auto count = [](uintptr_t p) { return *reinterpret_cast<const int32_t*>(p); };
     const uintptr_t list = at(player + game::in::actor::motions);
@@ -250,7 +250,7 @@ inline Ability g_GreyFor = Ability::Eat;
 inline void Refused(Ability a) { __atomic_fetch_or(&g_Refused, 1u << static_cast<unsigned>(a), __ATOMIC_RELAXED); }    // told once the menu is closed
 inline void GreyOut(uintptr_t window, unsigned at, Ability a) {
     const uintptr_t button = *reinterpret_cast<const uintptr_t*>(window + at);
-    if (!Skip::impl::Plausible(button)) return;
+    if (!Plausible(button)) return;
     const uintptr_t table = *reinterpret_cast<const uintptr_t*>(button);
     reinterpret_cast<void (*)(uintptr_t, bool)>(*reinterpret_cast<const uintptr_t*>(table + game::in::button::setGrey))(button, true);
     g_Grey = button;
@@ -286,7 +286,7 @@ inline bool IsFood(uintptr_t item) { const int type = *reinterpret_cast<const in
 inline base::Hook<void(uintptr_t screen, bool on)> EquipHook;
 inline void OnEquip(uintptr_t screen, bool on) {
     const uintptr_t item = *reinterpret_cast<const uintptr_t*>(screen + game::in::pauseMenu::selected);
-    if (!on || !Locked(Ability::Armor) || !Skip::impl::Plausible(item) || !IsArmor(item)) { EquipHook.original(screen, on); return; }
+    if (!on || !Locked(Ability::Armor) || !Plausible(item) || !IsArmor(item)) { EquipHook.original(screen, on); return; }
     Refused(Ability::Armor);
     base::Log("Abilities: armor not put on");
 }
@@ -294,7 +294,7 @@ inline void OnEquip(uintptr_t screen, bool on) {
 inline bool TakeOff(int type) {
     if (game::Has(game::takeArmorOff)) return base::Call<bool(int)>(game::takeArmorOff)(type);
     const uintptr_t pouch = base::Variable<uintptr_t>(game::var_PauseMenuDataMgr), owner = base::Variable<uintptr_t>(game::var_ArmorOwner);
-    if (!Skip::impl::Plausible(pouch) || !Skip::impl::Plausible(owner)) return false;
+    if (!Plausible(pouch) || !Plausible(owner)) return false;
     if (!game::Has(game::PauseMenuDataMgr_unequipAll)) {                    // 1.6.0 0x4144c0
         static constexpr const char* kSkin[] = {"Armor_Default_Head", "Armor_Default_Upper", "Armor_Default_Lower"};
         const uintptr_t item = Pouch::Worn(type);
@@ -346,7 +346,7 @@ inline bool g_NotEaten = false;                // both on the menu's thread, one
 inline base::Hook<void(uintptr_t screen)> EatHook;
 inline void OnEat(uintptr_t screen) {
     const uintptr_t item = *reinterpret_cast<const uintptr_t*>(screen + game::in::pauseMenu::selected);
-    g_NotEaten = Locked(Ability::Eat) && !(Skip::impl::Plausible(item) && !IsFood(item));
+    g_NotEaten = Locked(Ability::Eat) && !(Plausible(item) && !IsFood(item));
     if (!g_NotEaten) { EatHook.original(screen); return; }
     Refused(Ability::Eat);
     base::Log("Abilities: not eaten");

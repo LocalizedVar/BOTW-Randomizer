@@ -11,6 +11,7 @@
 // Changing anything here changes worlds already being played. Bump
 // kLogicVersion and keep the old rules for runs with an older `logic`.
 #include <cstdint>
+#include "common.hpp"
 #include "enemy_table.hpp"
 #include "placement.hpp"
 
@@ -180,8 +181,7 @@ inline void Shuffle(bool all, bool any, uint64_t seed, uint16_t (&from)[kSpawnCo
     }
 }
 
-// The last two shuffles asked for. The game asks from several threads, but only
-// for the current run's, which Prepare made before the run became current.
+// The last two shuffles asked for: the current run's, and the one that is about to be.
 struct Shuffled { uint64_t seed; int mode; uint16_t from[kSpawnCount]; };
 inline Shuffled g_Shuffled[2];
 inline unsigned g_NextShuffle = 0;
@@ -190,16 +190,21 @@ inline const Shuffled* FindShuffle(int mode, uint64_t seed) {
     return nullptr;
 }
 inline int ShuffleKey(const Values& v) { return v[Id::EnemySpawns] + (v[Id::AllEnemies] ? 16 : 0); }
-inline const Shuffled& Prepare(const Values& v, uint64_t seed) {
+// Null: these settings don't shuffle. It stays until two others have been asked for. Any thread may ask.
+inline const Shuffled* Prepare(const Values& v, uint64_t seed) {
     const int mode = v[Id::EnemySpawns], key = ShuffleKey(v);
-    if (const Shuffled* s = FindShuffle(key, seed)) { g_NextShuffle = s == &g_Shuffled[0]; return *s; }
+    if (mode != Val::EnemiesShuffledTame && mode != Val::EnemiesShuffledExtreme) return nullptr;
+    const OneAtATime<Shuffled> lock;
+    if (const Shuffled* s = FindShuffle(key, seed)) {
+        g_NextShuffle = s == &g_Shuffled[0];
+        return s;
+    }
     Shuffled& s = g_Shuffled[g_NextShuffle];
-    if (mode != Val::EnemiesShuffledTame && mode != Val::EnemiesShuffledExtreme) return s;
     s.mode = 0;
     Shuffle(v[Id::AllEnemies] != 0, mode == Val::EnemiesShuffledExtreme, seed, s.from);
     s.seed = seed; s.mode = key;
     g_NextShuffle ^= 1;
-    return s;
+    return &s;
 }
 
 // What stands there now. No species: what always did.
@@ -213,9 +218,7 @@ inline Who Pick(const Values& v, uint64_t seed, const Spawn& s) {
     const int mode = v[Id::EnemySpawns];
     const bool all = v[Id::AllEnemies] != 0;
     if (mode == Val::EnemiesVanilla || (IsDlc(s) && !v[Id::Dlc]) || !Exists(v, s) || (all && (s.kind & kStays))) return {};
-    if (mode == Val::EnemiesShuffledTame || mode == Val::EnemiesShuffledExtreme) {
-        const Shuffled* f = FindShuffle(ShuffleKey(v), seed);
-        if (!f) f = &Prepare(v, seed);
+    if (const Shuffled* f = Prepare(v, seed)) {
         const Spawn& was = kSpawns[f->from[&s - kSpawns]];
         // Tame keeps each place as hard as it was; Extreme moves the rank along.
         const unsigned rank = Rank(all, mode == Val::EnemiesShuffledTame ? s : was);

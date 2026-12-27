@@ -14,6 +14,7 @@
 #include "base/game_module.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "notice.hpp"
 #include "pouch.hpp"
@@ -37,10 +38,10 @@ inline int Find(uintptr_t numbers, const Pouch::PlainSafeString& key, uint32_t h
     if (game::Has(game::TriggerParam_findS32)) return base::Call<int(uintptr_t, const Pouch::PlainSafeString*)>(game::TriggerParam_findS32)(numbers, &key);
     const int count = *reinterpret_cast<const int*>(numbers);
     const uintptr_t list = *reinterpret_cast<const uintptr_t*>(numbers + 8);
-    if (count <= 0 || count > 65536 || !Pouch::Plausible(list)) return -1;
+    if (count <= 0 || count > 65536 || !Plausible(list)) return -1;
     for (int i = 0; i < count; ++i) {
-        const uintptr_t flag = reinterpret_cast<const uintptr_t*>(list)[i], table = Pouch::Plausible(flag) ? *reinterpret_cast<const uintptr_t*>(flag) : 0;
-        if (Pouch::Plausible(table) && reinterpret_cast<uint32_t (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in::flagSet::getHash))(flag) == hash) return i;
+        const uintptr_t flag = reinterpret_cast<const uintptr_t*>(list)[i], table = Plausible(flag) ? *reinterpret_cast<const uintptr_t*>(flag) : 0;
+        if (Plausible(table) && reinterpret_cast<uint32_t (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in::flagSet::getHash))(flag) == hash) return i;
     }
     return -1;
 }
@@ -51,7 +52,6 @@ inline int Find(uintptr_t numbers, const Pouch::PlainSafeString& key, uint32_t h
 inline void AllowFrom(unsigned kind, int least) {
     static constexpr uint32_t kHash[kSlotCount] = {0x8c270c56, 0xe7ce4453, 0x2fc0d2ab};
     static constexpr int kGreatest[kSlotCount] = {20, 14, 20};
-    using Pouch::Plausible;
     auto ptr = [](uintptr_t at) { return Plausible(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0; };
     Pouch::PlainSafeString key;
     if (!Pouch::MakeString(key, kFlags[kind])) return;
@@ -71,10 +71,11 @@ inline void AllowFrom(unsigned kind, int least) {
     }
 }
 inline void Set(unsigned kind, int n) {
+    const int was = Get(kind);
     AllowFrom(kind, n < kSlotKinds[kind].usual ? 1 : kSlotKinds[kind].usual);
     GameCalls::SetS32(kFlags[kind], n);
     static unsigned s_Logged = 0;
-    if (s_Logged++ < 60) base::Log("Slots: %s from %d to %d", kFlags[kind], Get(kind), n);
+    if (s_Logged++ < 60) base::Log("Slots: %s from %d to %d", kFlags[kind], was, n);
 }
 
 inline void OnTick(uintptr_t) {

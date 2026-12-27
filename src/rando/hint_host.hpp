@@ -16,6 +16,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "base/pad.hpp"
 #include "base/screen.hpp"
@@ -35,7 +36,6 @@ namespace T = TitleMenu::impl;
 using base::pad::Button;
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 
 enum : uint32_t { kClosed, kAsked, kOpen };
 enum : uint32_t { kStarNone, kStarAsked, kStarPlaced, kStarThere, kStarFull, kStarFailed };

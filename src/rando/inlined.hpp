@@ -14,6 +14,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/version.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "places_160.hpp"
 #include "abilities.hpp"
@@ -34,7 +35,6 @@ namespace impl {
 
 namespace Places = game::v160;
 using base::Registers;
-using Chests::impl::Plausible;
 
 // ---- buttons --------------------------------------------------------------
 
@@ -188,10 +188,11 @@ inline const void* OnFile(const void* set, const char* name, bool talked) {
     else if (Eq(name, "ActorType/Item")) { own = g_ItemLabels; n = 2 * (kItemCount - kHintItem); }
     else if (Eq(name, "DemoMsg/Demo007_1")) { own = kHello; n = 4; }
     else return set;
-    static bool s_Held = false;
-    while (__atomic_test_and_set(&s_Held, __ATOMIC_ACQUIRE)) {}
-    const void* copy = g_Copies.Of(reinterpret_cast<uintptr_t>(set), own, n);
-    __atomic_clear(&s_Held, __ATOMIC_RELEASE);
+    const void* copy;
+    {
+        const OneAtATime<MessageCopies> lock;
+        copy = g_Copies.Of(reinterpret_cast<uintptr_t>(set), own, n);
+    }
     static unsigned s_Logged = 0;
     if (!copy && s_Logged++ < 20) base::Log("Text: %s is not what was expected - left alone", name);
     return copy ? copy : set;

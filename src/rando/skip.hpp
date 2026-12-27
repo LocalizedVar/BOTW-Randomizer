@@ -40,6 +40,7 @@
 //   one page, and it says why the conversation is over.
 #include <atomic>
 #include <cstdint>
+#include "common.hpp"
 #include "settings.hpp"
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
@@ -55,7 +56,6 @@ namespace Rando::Skip {
 
 namespace impl {
 
-inline bool Plausible(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 
 // ---- cutscene diagnostics -------------------------------------------------
 
@@ -88,7 +88,7 @@ inline void LogEventStrings(uintptr_t ev, const char* tag, uint32_t state, uint6
             str = inl;
         } else {
             const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + off);
-            if (p >= 0x1000000 && p < 0x8000000000ull && base::Readable(p, 64) == 64 &&
+            if (InMemory(p) && base::Readable(p, 64) == 64 &&
                 PrintableRun(reinterpret_cast<const char*>(p), 64, len))
                 str = reinterpret_cast<const char*>(p);
         }
@@ -120,7 +120,7 @@ inline bool IsNamed(uintptr_t ev, const char* name) {
     unsigned len = 0;
     if (const char* s = reinterpret_cast<const char*>(ev + game::in::event::name); PrintableRun(s, 0x20, len)) return Eq(s, name);
     const uintptr_t p = *reinterpret_cast<const uintptr_t*>(ev + game::in::event::name);
-    return p >= 0x1000000 && p < 0x8000000000ull && base::Readable(p, 64) == 64 && PrintableRun(reinterpret_cast<const char*>(p), 64, len) &&
+    return InMemory(p) && base::Readable(p, 64) == 64 && PrintableRun(reinterpret_cast<const char*>(p), 64, len) &&
            Eq(reinterpret_cast<const char*>(p), name);
 }
 inline base::Hook<void(void* player)> HandleEventSkipHook;

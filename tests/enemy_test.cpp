@@ -116,10 +116,11 @@ int main() {
     // The shuffles: everyone still exists, and everyone can live where they are.
     Shuffles(false); Shuffles(true);
     // Asking for a third shuffle leaves the one made last alone. The same seed under the older rules is another one.
-    { Values a = Rules(true); a[Id::EnemySpawns] = Val::EnemiesShuffledTame; const int key = ShuffleKey(a); const Shuffled* one = &Prepare(a, 1); const Shuffled* two = &Prepare(a, 2);
-      CHECK(one != two && FindShuffle(key, 1) == one && FindShuffle(key, 2) == two); CHECK(&Prepare(a, 3) == one && FindShuffle(key, 2) == two);
-      CHECK(&Prepare(a, 2) == two && &Prepare(a, 4) == one && FindShuffle(key, 2) == two);
-      a[Id::AllEnemies] = 0; CHECK(!FindShuffle(ShuffleKey(a), 2)); }
+    { Values a = Rules(true); a[Id::EnemySpawns] = Val::EnemiesShuffledTame; const int key = ShuffleKey(a); const Shuffled* one = Prepare(a, 1); const Shuffled* two = Prepare(a, 2);
+      CHECK(one != two && FindShuffle(key, 1) == one && FindShuffle(key, 2) == two); CHECK(Prepare(a, 3) == one && FindShuffle(key, 2) == two);
+      CHECK(Prepare(a, 2) == two && Prepare(a, 4) == one && FindShuffle(key, 2) == two);
+      a[Id::AllEnemies] = 0; CHECK(!FindShuffle(ShuffleKey(a), 2)); 
+      a[Id::EnemySpawns] = Val::EnemiesVanilla; CHECK(!Prepare(a, 2)); }
 
     static unsigned count[2][5][kSpeciesCount]; unsigned plateau = 0, zora = 0, zoraOther = 0;
     for (int rules = 0; rules < 2; ++rules) for (int mode = 0; mode < 5; ++mode) for (int weapons = 0; weapons < 2; ++weapons) for (uint64_t seed = 0; seed < 40; ++seed) {

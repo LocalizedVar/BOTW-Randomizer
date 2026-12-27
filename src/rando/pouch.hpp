@@ -8,6 +8,7 @@
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "chests.hpp"
 
@@ -17,7 +18,6 @@ namespace Rando::Pouch {
 
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 
 inline uintptr_t Mgr() {                       // uking::ui::PauseMenuDataMgr
     const uintptr_t m = *reinterpret_cast<const uintptr_t*>(base::At(game::var_PauseMenuDataMgr));

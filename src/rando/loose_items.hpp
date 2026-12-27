@@ -11,6 +11,7 @@
 // already being played. Bump kLogicVersion and keep the old rules for runs with
 // an older `logic`.
 #include <cstdint>
+#include "common.hpp"
 #include "enemies.hpp"
 #include "loose_table.hpp"
 
@@ -24,20 +25,12 @@ inline const char* ThingName(unsigned t) { return t < kGearCount ? kGear[t].name
 
 // The patch that something growing belongs to.
 inline const Spot* FindPatch(uint32_t hash) {
-    unsigned lo = 0, hi = kMemberCount;
-    while (lo < hi) {
-        const unsigned mid = (lo + hi) / 2;
-        if (kMembers[mid].hash < hash) lo = mid + 1; else hi = mid;
-    }
-    return lo < kMemberCount && kMembers[lo].hash == hash ? &kPatches[kMembers[lo].patch] : nullptr;
+    const int at = FindHash(kMembers, kMemberCount, hash);
+    return at < 0 ? nullptr : &kPatches[kMembers[at].patch];
 }
 inline const Spot* FindSpot(uint32_t hash) {
-    unsigned lo = 0, hi = LooseTable::kSpotCount;
-    while (lo < hi) {
-        const unsigned mid = (lo + hi) / 2;
-        if (kSpots[mid].hash < hash) lo = mid + 1; else hi = mid;
-    }
-    return lo < LooseTable::kSpotCount && kSpots[lo].hash == hash ? &kSpots[lo] : nullptr;
+    const int at = FindHash(kSpots, LooseTable::kSpotCount, hash);
+    return at < 0 ? nullptr : &kSpots[at];
 }
 
 inline unsigned AnyGear(SplitMix64& rng, unsigned kind, bool hot, bool all) {      // all: also what only came with logic 14
@@ -91,11 +84,11 @@ inline int Pick(const Values& v, uint64_t seed, const Spot& s) {
     const unsigned was = kGear[s.was].kind;
     const bool hot = (s.flags & kHot) != 0, same = mode == Val::LooseSameKind || (s.flags & kSameKind);
     SplitMix64 rng = Enemies::Roll(seed, "loose/item", s.hash);
-    unsigned kind = was == kSmall ? kArrows : was;
+    unsigned kind = was == kSmall ? static_cast<unsigned>(kArrows) : was;
     if (!same) {
         // Single arrows lie around in tens: never a heap of ten weapons.
         const unsigned r = rng.Below(100), weapons = was == kSmall ? 0 : 55, arrows = weapons + (was == kSmall ? 25 : 12);
-        kind = r < weapons ? rng.Below(kArrows) : r < arrows ? kArrows : kStuff;
+        kind = r < weapons ? static_cast<unsigned>(rng.Below(kArrows)) : static_cast<unsigned>(r < arrows ? kArrows : kStuff);
     }
     if (kind == kArrows && hot) {                           // bomb arrows would blow up
         if (same) return -1;
@@ -112,7 +105,7 @@ inline unsigned Now(const Values& v, uint64_t seed, const Spot& s) {
 // Ores and food stay where the map put them, whatever they are now.
 inline bool Falls(const Values& v, uint64_t seed, const Spot& s) {
     const int t = Pick(v, seed, s);
-    const unsigned was = kGear[s.was].kind, now = t < 0 ? was : t < static_cast<int>(kGearCount) ? kGear[t].kind : kStuff;
+    const unsigned was = kGear[s.was].kind, now = t < 0 ? was : t < static_cast<int>(kGearCount) ? static_cast<unsigned>(kGear[t].kind) : static_cast<unsigned>(kStuff);
     return was != kStuff && now != was;
 }
 // A weapon isn't pinned like a plant. In a tree it hangs from the fruit's own

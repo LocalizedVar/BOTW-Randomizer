@@ -18,6 +18,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "chests.hpp"
 #include "chest_places.hpp"

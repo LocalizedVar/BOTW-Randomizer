@@ -8,6 +8,7 @@
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 
 namespace Rando::GameCalls {
@@ -15,14 +16,13 @@ namespace Rando::GameCalls {
 using game::Has;
 
 struct PlainSafeString { uintptr_t vtable; const char* top; };
-inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 
 // The instance a slot_* of the SDK leads to, 0: not made yet.
 inline uintptr_t Instance(uint32_t slot) {
     uintptr_t at = base::At(slot);
     if (!Has(game::in::instances::direct)) at = *reinterpret_cast<const uintptr_t*>(at);
-    const uintptr_t p = Ptr(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0;
-    return Ptr(p) ? p : 0;
+    const uintptr_t p = Plausible(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0;
+    return Plausible(p) ? p : 0;
 }
 // Where the functions of a sead::SafeString are. (A vtable's functions start at +0x10.)
 inline uintptr_t StringVtable() {
@@ -39,15 +39,15 @@ struct Flags { uintptr_t mgr = 0; uint8_t how = 0; bool both = false, locked = t
 inline Flags TheFlags() {
     Flags f;
     const uintptr_t mgr = base::Variable<uintptr_t>(game::var_GdtManager);
-    if (!Ptr(mgr)) return f;
+    if (!Plausible(mgr)) return f;
     const uint8_t* b = reinterpret_cast<const uint8_t*>(mgr + game::in::gdt::full);
     f = {mgr, b[0], b[1] != 0, b[2] != 0 || (b[0x32] & 4)};          // 1.6.0 0x104bd00 and all that write
     return f;
 }
 inline uintptr_t Set(const Flags& f, unsigned n) {
     const uintptr_t p = f.mgr ? *reinterpret_cast<const uintptr_t*>(f.mgr + game::in::gdt::sets + 8 * n) : 0;
-    const uintptr_t set = Ptr(p) ? *reinterpret_cast<const uintptr_t*>(p) : 0;
-    return Ptr(set) ? set : 0;
+    const uintptr_t set = Plausible(p) ? *reinterpret_cast<const uintptr_t*>(p) : 0;
+    return Plausible(set) ? set : 0;
 }
 
 }  // namespace impl
@@ -88,7 +88,7 @@ inline void SetS32(const char* name, int value) {
 // ksys::StageInfo: "MainField", "CDungeon"... and "Dungeon012", "RemainsWater"... Null: unknown.
 inline const char* MapText(uint32_t function, uint32_t variable) {
     const uintptr_t s = Has(function) ? base::Call<uintptr_t()>(function)() : base::At(variable);
-    return Ptr(s) ? *reinterpret_cast<const char* const*>(s + 8) : nullptr;
+    return Plausible(s) ? *reinterpret_cast<const char* const*>(s + 8) : nullptr;
 }
 inline const char* MapType() { return MapText(game::StageInfo_getCurrentMapType, game::text_CurrentMapType); }
 inline const char* MapName() { return MapText(game::StageInfo_getCurrentMapName, game::text_CurrentMapName); }
@@ -97,7 +97,7 @@ inline const char* MapName() { return MapText(game::StageInfo_getCurrentMapName,
 
 inline int* LifeOf(uintptr_t info) {               // 1.9.0 0xcc7150: his actor's own number
     const uintptr_t link = *reinterpret_cast<const uintptr_t*>(info + 0x60);
-    if (!Ptr(link)) return nullptr;
+    if (!Plausible(link)) return nullptr;
     const uintptr_t table = *reinterpret_cast<const uintptr_t*>(link);
     return reinterpret_cast<int* (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + 0x2b8))(link);
 }
@@ -146,7 +146,7 @@ inline bool StartEvent(uintptr_t mgr, const char* flow) {
     int result = 0x1ff;
     const bool ok = base::Call<bool(uintptr_t, void*, int*)>(game::EventMgr_startEvent)(mgr, &args, &result);
     if (ok && result != 0x1f4) *reinterpret_cast<uint32_t*>(mgr + game::in::eventMgr::state) |= 0x100;
-    if (const uintptr_t part = *reinterpret_cast<const uintptr_t*>(meta + 0x148); Ptr(part))
+    if (const uintptr_t part = *reinterpret_cast<const uintptr_t*>(meta + 0x148); Plausible(part))
         reinterpret_cast<void (*)(uintptr_t)>((*reinterpret_cast<const uintptr_t* const*>(part))[1])(part);
     return ok;
 }
@@ -161,12 +161,12 @@ inline bool EmitSound(uintptr_t user, const char* name) {
 // By the names the game's own code uses (UiSoundMgr).
 inline bool SystemSound(const char* name) {
     const uintptr_t inst = base::Variable<uintptr_t>(game::var_UiSoundMgr);
-    const uintptr_t player = Ptr(inst) ? *reinterpret_cast<const uintptr_t*>(inst + game::in::soundMgr::player) : 0;
-    if (!Ptr(player)) return false;
+    const uintptr_t player = Plausible(inst) ? *reinterpret_cast<const uintptr_t*>(inst + game::in::soundMgr::player) : 0;
+    if (!Plausible(player)) return false;
     const PlainSafeString s = String(name);
     if (Has(game::UiSoundMgr_playSound)) return base::Call<bool(uintptr_t, const PlainSafeString*, void*)>(game::UiSoundMgr_playSound)(player, &s, nullptr);
     const uintptr_t user = *reinterpret_cast<const uintptr_t*>(player + 0x20);
-    return Ptr(user) && EmitSound(user, name);
+    return Plausible(user) && EmitSound(user, name);
 }
 
 }  // namespace Rando::GameCalls

@@ -25,6 +25,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "fallen.hpp"
 #include "presets.hpp"
@@ -53,11 +54,10 @@ inline void ReadFallen() {
     base::Log("Permadeath: %u ended run(s) on the list", g_Fallen.count);
 }
 
-inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 // uking::act::PlayerInfo's instance, 0 until it exists.
 inline uintptr_t PlayerInfo() {
     const uintptr_t p = base::Variable<uintptr_t>(game::var_PlayerInfo);
-    return Ptr(p) ? p : 0;
+    return Plausible(p) ? p : 0;
 }
 using GameCalls::Life;
 using GameCalls::SetLife;

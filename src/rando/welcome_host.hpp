@@ -1,6 +1,7 @@
 #pragma once
 // Says hello: the game side of welcome.hpp, which tells how.
 #include <cstdint>
+#include "common.hpp"
 #include "welcome.hpp"
 #if SWITCH_BUILD
 #include "base/files.hpp"
@@ -22,7 +23,6 @@ namespace Rando::Welcome {
 
 namespace impl {
 
-using Events::impl::Plausible;
 using Events::impl::ResStrEq;
 using Events::impl::U64;
 using Talk::impl::kEventSize;
@@ -52,9 +52,9 @@ inline constexpr struct { uint8_t event; uint16_t was, now; } kNexts[3] = {{27, 
 inline constexpr uint16_t kCases[4] = {14, 15, 16, 34}, kEnd = 39;
 
 inline bool Expected() {                       // is it the flow this was written for?
-    if (!g_Flowchart || *reinterpret_cast<const uint16_t*>(g_Flowchart + 0x16) != kEvents || !Plausible(U64(g_Flowchart + 0x30))) return false;
+    if (!g_Flowchart || *reinterpret_cast<const uint16_t*>(g_Flowchart + 0x16) != kEvents || !InMemory(U64(g_Flowchart + 0x30))) return false;
     for (const auto& n : kNexts) if (Type(n.event) != 0 || Next(n.event) != n.was) return false;
-    if (Type(1) != 1 || Next(1) != 4 || !Plausible(U64(Event(1) + 0x18))) return false;
+    if (Type(1) != 1 || Next(1) != 4 || !InMemory(U64(Event(1) + 0x18))) return false;
     unsigned seen = 0;                         // the cases may be in any order
     for (unsigned i = 0; i < 4; ++i) for (unsigned k = 0; k < 4; ++k) if (Case(i) == kCases[k]) seen |= 1u << k;
     return seen == 15 && Type(kEnd) == 0 && Next(kEnd) == 0xffff;
@@ -88,13 +88,13 @@ inline void PutBack() {
 
 inline void OnFlowLoad(uintptr_t file) {
     if (file == g_FlowFile) { g_Flowchart = g_FlowFile = 0; g_Changed = false; }        // freed without Unrelocate
-    if (!Plausible(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
+    if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
     const uint16_t flows = *reinterpret_cast<const uint16_t*>(file + 0x20);
     const uintptr_t list = U64(file + 0x28);
-    if (!Plausible(list)) return;
+    if (!InMemory(list)) return;
     for (uint16_t f = 0; f < flows && f < 16; ++f) {
         const uintptr_t fc = U64(list + 8 * f);
-        if (!Plausible(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0 || !ResStrEq(U64(fc + 0x20), kFlow)) continue;
+        if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0 || !ResStrEq(U64(fc + 0x20), kFlow)) continue;
         g_Flowchart = fc;
         g_FlowFile = file;
     }
@@ -110,7 +110,7 @@ inline void OnFlowUnload(uintptr_t file) {
 enum Stage : uint8_t { kNothing, kAsleep, kAwake, kTalking };
 inline volatile uint8_t g_Stage = kNothing;
 
-inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::var_EventMgr); return Plausible(m) ? m : 0; }
+inline uintptr_t Manager() { const uintptr_t m = base::Variable<uintptr_t>(game::var_EventMgr); return InMemory(m) ? m : 0; }
 
 inline bool Start(uintptr_t mgr) { return GameCalls::StartEvent(mgr, kFlow); }
 inline void Remember() {

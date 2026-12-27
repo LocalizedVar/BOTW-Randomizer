@@ -21,6 +21,7 @@
 //
 // A save that holds one needs the mod. Without it the name means nothing.
 #include <cstdint>
+#include "common.hpp"
 #include "placement.hpp"
 #if SWITCH_BUILD
 #include "base/game_module.hpp"
@@ -46,7 +47,6 @@ namespace impl {
 
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 
 inline int Ours(const PlainSafeString* s) { return s ? FindOwn(s->top) : -1; }
 

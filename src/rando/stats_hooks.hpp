@@ -20,6 +20,7 @@
 // getMaxHp_ (0x120b930). Attack (8): Power +0x50. WeaponCommon (9): GuardPower
 // +0x90. MasterSword (0x13): TrueFormAttackPower +0x70. An actor's name is at +0x10.
 #include <cstdint>
+#include "common.hpp"
 #include "run_state.hpp"
 #include "stats.hpp"
 #if SWITCH_BUILD
@@ -37,7 +38,6 @@ namespace Rando::Stats {
 
 namespace impl {
 
-using Chests::impl::Plausible;
 
 // Two of them, as for runs: filled in the spare one, then made current.
 inline Table g_Tables[2];

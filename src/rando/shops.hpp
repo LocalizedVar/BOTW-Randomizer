@@ -12,6 +12,7 @@
 //
 // Worked out from the seed, like the enemies: the same for all of a run, whatever comes first.
 #include <cstdint>
+#include "common.hpp"
 #include "enemies.hpp"
 #include "run_state.hpp"
 #include "shop_table.hpp"
@@ -34,14 +35,11 @@ inline int FindSeller(const char* actor) {
     return -1;
 }
 inline int FindObject(uint32_t hash) {                   // -> its good
-    unsigned lo = 0, hi = kObjectCount;
-    while (lo < hi) {
-        const unsigned mid = (lo + hi) / 2;
-        if (kObjects[mid].hash < hash) lo = mid + 1; else hi = mid;
-    }
-    return lo < kObjectCount && kObjects[lo].hash == hash ? kObjects[lo].good : -1;
+    const int at = FindHash(kObjects, kObjectCount, hash);
+    return at < 0 ? -1 : kObjects[at].good;
 }
 
+// One caller at a time (Prepare).
 inline void Fill(uint64_t seed, Stock& out) {
     for (uint16_t& w : out.ware) w = kNone;
     SplitMix64 rng = Stream(seed, "shops");
@@ -100,8 +98,9 @@ inline int Price(const Values& v, uint64_t seed, const char* name, bool mon) {
     return 0;
 }
 
-// The stock of a run. Its place in memory stays, what it says doesn't: one caller at a time (shop_hooks.hpp).
-inline const Stock& Prepare(uint64_t seed) {
+// The stock of a run. Any thread may ask: maps load on several, and the spoiler log is written on another. So each gets a copy, made under one lock.
+inline Stock Prepare(uint64_t seed) {
+    const OneAtATime<Stock> lock;
     static Stock s_Stock;
     static uint64_t s_Seed = 0;
     static bool s_Known = false;

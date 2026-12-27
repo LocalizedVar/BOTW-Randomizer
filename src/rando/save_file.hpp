@@ -20,6 +20,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "run_state.hpp"
 #include "dlc.hpp"
 #include "events.hpp"
@@ -35,7 +36,6 @@ namespace Rando::SaveFile {
 namespace impl {
 
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 
 inline uint8_t g_Buffer[kRunFileMax];
 
@@ -50,6 +50,8 @@ inline bool SidecarPath(const char* path, const char* file, Str<64>& out, unsign
     return true;
 }
 
+// Not base::ReadWhole and WriteWhole: those are for the SD card. This file is a part of the game's save, which the system keeps or drops as a whole
+// when the game commits it; a second file to be safe would only be in the way.
 inline uint32_t Read(const char* path) {
     nn::fs::FileHandle h{};
     if (nn::fs::OpenFile(&h, path, nn::fs::kOpenRead) != 0) return 0;
@@ -72,7 +74,7 @@ inline bool Write(const char* path, uint32_t n) {
     }
     bool ok = nn::fs::SetFileSize(h, n) == 0;
     if (ok && n) ok = nn::fs::WriteFile(h, 0, g_Buffer, n, nn::fs::kFlush) == 0;
-    if (ok) nn::fs::FlushFile(h);
+    ok = nn::fs::FlushFile(h) == 0 && ok;
     nn::fs::CloseFile(h);
     return ok;
 }

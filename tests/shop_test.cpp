@@ -1,7 +1,9 @@
 // What the shops sell (rando/shops.hpp) on a PC.
 #include <cstdio>
 #include <cstring>
+#include <atomic>
 #include <set>
+#include <thread>
 #include <string>
 #include "rando/shops.hpp"
 using namespace Rando;
@@ -26,7 +28,7 @@ int main() {
 
     unsigned kinds[kKindCount] = {}, stays = 0; double sum = 0; int least = 1 << 30, dearest = 0; std::set<std::string> weapons;
     for (uint64_t seed = 0; seed < 400; ++seed) {
-        const Stock& s = Prepare(seed);
+        const Stock s = Prepare(seed);
         static Stock again; Fill(seed, again); CHECK(!memcmp(&s, &again, sizeof s));
         bool sold[kWareCount] = {};
         for (unsigned g = 0; g < kGoodCount; ++g) {
@@ -50,6 +52,17 @@ int main() {
             if (p > dearest) dearest = p;
         }
     }
+    // Two threads that ask for a new seed at the same moment both get the right one.
+    static Stock right[2]; unsigned wrong = 0;
+    for (uint64_t seed = 1000; seed < 1200; ++seed) {
+        Stock got[2]; std::atomic<int> ready{0};
+        for (int i = 0; i < 2; ++i) Fill(seed + 5000 * i, right[i]);
+        auto ask = [&](int i) { ++ready; while (ready < 2) {} got[i] = Prepare(seed + 5000 * i); };
+        std::thread one(ask, 0), two(ask, 1);
+        one.join(); two.join();
+        for (int i = 0; i < 2; ++i) wrong += memcmp(&got[i], &right[i], sizeof(Stock)) != 0;
+    }
+    CHECK(wrong == 0);
     Values v = DefaultValues();
     CHECK(On(v) && !On(VanillaValues()) && Price(v, 5, "Armor_011_Head", false) == 0 && Price(v, 5, "Item_Horse", false) == 0 && Price(v, 5, "Mannequin_001_Head", false) == Price(v, 5, "Armor_001_Head", false));
     v[Id::Shops] = 0; CHECK(Price(v, 5, "Armor_001_Head", false) == 0);

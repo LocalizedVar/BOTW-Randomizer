@@ -22,6 +22,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "chest_table.hpp"
 #include "game_calls.hpp"
@@ -30,18 +31,6 @@
 namespace Rando::Chests {
 
 namespace impl {
-
-inline bool Plausible(uintptr_t p) {
-    return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0;
-}
-
-inline bool StrEq(const char* a, const char* b) {
-    for (unsigned i = 0; i < 128; ++i) {
-        if (a[i] != b[i]) return false;
-        if (!a[i]) return true;
-    }
-    return false;
-}
 
 using GameCalls::PlainSafeString;
 
@@ -86,7 +75,7 @@ inline void FillChest(uintptr_t actor, uintptr_t v) {
     static unsigned s_Logged = 0;
     const char* cur = *reinterpret_cast<const char* const*>(v + 8);
     const char* vanilla = kItemNames[kChests[idx].item];
-    if (!cur || !StrEq(cur, vanilla)) {
+    if (!cur || !Eq(cur, vanilla)) {
         if (s_Logged++ < 200) base::Log("Rando: chest %u read '%s', table says '%s' - left alone", hash, cur ? cur : "(null)", vanilla);
         return;
     }
@@ -109,7 +98,7 @@ inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key)
     if (!ok || !CurrentRun().active) return ok;
     const uintptr_t k = reinterpret_cast<uintptr_t>(key);
     const char* keyStr = Plausible(k) ? *reinterpret_cast<const char* const*>(k + 8) : nullptr;
-    if (!keyStr || !StrEq(keyStr, "DropActor")) return ok;
+    if (!keyStr || !Eq(keyStr, "DropActor")) return ok;
     if (const uintptr_t actor = ActorOf(reinterpret_cast<uintptr_t>(rootAi))) FillChest(actor, reinterpret_cast<uintptr_t>(value));
     return ok;
 }

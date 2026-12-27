@@ -29,6 +29,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "base/pad.hpp"
 #include "base/screen.hpp"
@@ -50,7 +51,6 @@ namespace Rando::TitleMenu {
 namespace impl {
 
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 using base::pad::Button;
 
 // ---- shared ---------------------------------------------------------------

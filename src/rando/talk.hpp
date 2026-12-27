@@ -35,6 +35,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "events.hpp"
 #include "notice.hpp"
 #include "own_items.hpp"
@@ -52,7 +53,6 @@ inline const void* (*g_OnFile)(const void* set, const char* name, bool talked) =
 
 namespace impl {
 
-using Events::impl::Plausible;
 using Events::impl::ResStrEq;
 using Events::impl::U64;
 
@@ -100,9 +100,9 @@ inline void Settle() {
 
 // Which parameter `key` is, -1: none.
 inline int ParamIndex(uintptr_t box, const char* key) {
-    if (!Plausible(box) || *reinterpret_cast<const uint8_t*>(box) != 1) return -1;
+    if (!InMemory(box) || *reinterpret_cast<const uint8_t*>(box) != 1) return -1;
     const uintptr_t dict = U64(box + 8);
-    if (!Plausible(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return -1;
+    if (!InMemory(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return -1;
     const uint32_t n = *reinterpret_cast<const uint32_t*>(dict + 4);
     if (n > kMaxParams || n != *reinterpret_cast<const uint16_t*>(box + 2)) return -1;
     for (uint32_t i = 1; i <= n; ++i) if (ResStrEq(U64(dict + 8 + 0x10 * i + 8), key)) return static_cast<int>(i) - 1;
@@ -118,7 +118,7 @@ inline bool Prepare(Slot& s, uintptr_t fc, unsigned row) {
     s.row = static_cast<uint16_t>(row);
     // Of the flows in the table, 1.6.0 has one with an event less at its end, and is the same otherwise.
     const uint16_t events = game::g_Column == game::k160 && Eq(r.flow, "MiniGame_HorseRace") ? 262 : r.events;
-    if (*reinterpret_cast<const uint16_t*>(fc + 0x16) != events || !Plausible(s.events) || !Plausible(s.entries)) return false;
+    if (*reinterpret_cast<const uint16_t*>(fc + 0x16) != events || !InMemory(s.events) || !InMemory(s.entries)) return false;
     const uint16_t entries = *reinterpret_cast<const uint16_t*>(fc + 0x18);
     for (unsigned i = 0; i < r.count; ++i) {
         const TalkTable::Entry& e = TalkTable::g_Table->entries[r.first + i];
@@ -136,8 +136,8 @@ inline bool Prepare(Slot& s, uintptr_t fc, unsigned row) {
     const int text = ParamIndex(box, "MessageId"), close = ParamIndex(box, "IsCloseMessageDialog");
     if (*reinterpret_cast<const uint8_t*>(line + 8) != 0 || text < 0 || close < 0) return false;      // 0: an action
     const uintptr_t item = U64(box + 0x10 + 8 * static_cast<unsigned>(text));
-    const uintptr_t id = Plausible(item) && *reinterpret_cast<const uint8_t*>(item) == 5 ? U64(item + 0x10) : 0;
-    if (!Plausible(id)) return false;
+    const uintptr_t id = InMemory(item) && *reinterpret_cast<const uint8_t*>(item) == 5 ? U64(item + 0x10) : 0;
+    if (!InMemory(id)) return false;
 
     // "EventFlowMsg/Npc_X:Label" -> "EventFlowMsg/Npc_X:RandoTalk3"
     const uint16_t len = *reinterpret_cast<const uint16_t*>(id);
@@ -180,15 +180,15 @@ inline int CompareName(uintptr_t res, const char* s) {      // a flow's name wit
 // Both under Events::impl::Lock.
 inline void OnLoad(uintptr_t file) {
     for (Slot& s : g_Slots) if (s.file == file) s.file = 0;       // of a file freed without Unrelocate
-    if (!Plausible(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
+    if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
     const uint16_t flows = *reinterpret_cast<const uint16_t*>(file + 0x20);
     const uintptr_t list = U64(file + 0x28);
-    if (!Plausible(list)) return;
+    if (!InMemory(list)) return;
     for (uint16_t f = 0; f < flows && f < 16; ++f) {
         const uintptr_t fc = U64(list + 8 * f);
-        if (!Plausible(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
+        if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
         const uintptr_t name = U64(fc + 0x20);
-        if (!Plausible(name)) continue;
+        if (!InMemory(name)) continue;
         unsigned lo = 0, hi = TalkTable::g_Table->rowCount;
         while (lo < hi) {
             const unsigned mid = (lo + hi) / 2;
@@ -213,7 +213,7 @@ inline void OnUnload(uintptr_t file) {
 // The builder starts with the first and the last+1 of the flowcharts it looks at.
 inline unsigned Hold(uintptr_t builder, int by) {
     const uintptr_t first = U64(builder), last = U64(builder + 8);
-    if (!Plausible(first) || last <= first || last - first > 8 * 64) return 0;
+    if (!InMemory(first) || last <= first || last - first > 8 * 64) return 0;
     unsigned n = 0;
     Events::impl::Lock lock;
     for (uintptr_t p = first; p < last; p += 8)
@@ -223,7 +223,7 @@ inline unsigned Hold(uintptr_t builder, int by) {
 }
 inline base::Hook<bool(uintptr_t builder, void* result, void* context, void* allocate)> BuildHook;
 inline bool OnBuild(uintptr_t builder, void* result, void* context, void* allocate) {
-    const bool any = Plausible(builder) && Hold(builder, 1) != 0;
+    const bool any = InMemory(builder) && Hold(builder, 1) != 0;
     const bool ok = BuildHook.original(builder, result, context, allocate);
     if (any) Hold(builder, -1);
     return ok;

@@ -28,6 +28,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "base/screen.hpp"
 #include "challenges.hpp"
@@ -55,15 +56,14 @@ constexpr uint32_t kMapIconPosHash = 0xea9def3fu;
 inline char g_Status[64] = {};
 inline volatile uint32_t g_StatusFrames = 0;
 
-inline bool Ptr(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull && (p & 7) == 0; }
 
 inline uintptr_t TriggerParam() {
     const uintptr_t mgr = base::Variable<uintptr_t>(game::var_GdtManager);
-    if (!Ptr(mgr)) return 0;
+    if (!Plausible(mgr)) return 0;
     const uintptr_t ref = *reinterpret_cast<const uintptr_t*>(mgr + game::in::gdt::sets + 8);
-    if (!Ptr(ref)) return 0;
+    if (!Plausible(ref)) return 0;
     const uintptr_t tp = *reinterpret_cast<const uintptr_t*>(ref);
-    return Ptr(tp) ? tp : 0;
+    return Plausible(tp) ? tp : 0;
 }
 
 using GetHashFn = uint32_t (*)(void*);
@@ -75,22 +75,22 @@ inline unsigned ReadMarkers(float (*out)[3], unsigned max) {
     if (!tp) return 0;
     const int32_t count = *reinterpret_cast<const int32_t*>(tp + game::in::flagSet::places);
     const uintptr_t list = *reinterpret_cast<const uintptr_t*>(tp + game::in::flagSet::places + 8);
-    if (count <= 0 || count > 4096 || !Ptr(list)) return 0;
+    if (count <= 0 || count > 4096 || !Plausible(list)) return 0;
     for (int32_t i = 0; i < count; ++i) {
         const uintptr_t buf = *reinterpret_cast<const uintptr_t*>(list + 8 * i);
-        if (!Ptr(buf)) continue;
+        if (!Plausible(buf)) continue;
         const uint32_t n = *reinterpret_cast<const uint32_t*>(buf);
         const uintptr_t flags = *reinterpret_cast<const uintptr_t*>(buf + 8);
-        if (!n || n > 4096 || !Ptr(flags)) continue;
+        if (!n || n > 4096 || !Plausible(flags)) continue;
         void* f0 = *reinterpret_cast<void* const*>(flags);
-        if (!Ptr(reinterpret_cast<uintptr_t>(f0))) continue;
+        if (!Plausible(reinterpret_cast<uintptr_t>(f0))) continue;
         const uintptr_t vt = *reinterpret_cast<const uintptr_t*>(f0);
-        if (!Ptr(vt) || reinterpret_cast<GetHashFn>(*reinterpret_cast<const uintptr_t*>(vt + game::in::flagSet::getHash))(f0) != kMapIconPosHash)
+        if (!Plausible(vt) || reinterpret_cast<GetHashFn>(*reinterpret_cast<const uintptr_t*>(vt + game::in::flagSet::getHash))(f0) != kMapIconPosHash)
             continue;
         unsigned k = 0;
         for (uint32_t j = 0; j < n && k < max; ++j) {
             void* f = *reinterpret_cast<void* const*>(flags + 8 * j);
-            if (!Ptr(reinterpret_cast<uintptr_t>(f))) continue;
+            if (!Plausible(reinterpret_cast<uintptr_t>(f))) continue;
             const uintptr_t fvt = *reinterpret_cast<const uintptr_t*>(f);
             const float* v = reinterpret_cast<GetVec3RefFn>(*reinterpret_cast<const uintptr_t*>(fvt + game::in::flagSet::getPlace))(f);
             if (!v || !(v[0] > -90000.0f) || !Sane(v[0]) || !Sane(v[1]) || !Sane(v[2])) continue;
@@ -107,7 +107,7 @@ using PlayerSetMtxFn = void (*)(void* player, const float* mtx34, bool setActorM
 inline bool SetPlayerMtx(void* player, const float* mtx, bool reset) {
     const uintptr_t want = base::At(game::Player_setMtx);  // uking::act::Player::setMtx
     const uintptr_t vt = *reinterpret_cast<const uintptr_t*>(player);
-    if (!want || !Ptr(vt)) return false;
+    if (!want || !Plausible(vt)) return false;
     const uintptr_t fn = *reinterpret_cast<const uintptr_t*>(vt + game::in::player::setMatrix);
     if (fn != want) return false;
     reinterpret_cast<PlayerSetMtxFn>(fn)(player, mtx, true, reset);

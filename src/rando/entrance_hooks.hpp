@@ -31,6 +31,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "chests.hpp"
 #include "entrances.hpp"
@@ -45,7 +46,6 @@ namespace impl {
 
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
-using Chests::impl::Plausible;
 
 inline const char*& Text(uintptr_t object, unsigned off) { return *reinterpret_cast<const char**>(object + off + 8); }
 inline const char* Safe(const char* s) { return s ? s : ""; }

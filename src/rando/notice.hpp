@@ -13,6 +13,7 @@
 // near the top of the screen (Draw, called by watermark.hpp).
 #include <atomic>
 #include <cstdint>
+#include "common.hpp"
 #include "text_util.hpp"
 #include "ui_draw.hpp"
 #if SWITCH_BUILD
@@ -84,10 +85,10 @@ inline void Show(const char* title, const char* text, uint32_t frames) {
 namespace impl {
 inline uintptr_t Screen() {
     const uintptr_t list = *reinterpret_cast<const uintptr_t*>(base::At(game::var_ScreenMgr));
-    if (!Chests::impl::Plausible(list) || *reinterpret_cast<const uint32_t*>(list + game::in::screenMgr::count) <= game::in::screenMgr::dungeonMessage) return 0;
+    if (!Plausible(list) || *reinterpret_cast<const uint32_t*>(list + game::in::screenMgr::count) <= game::in::screenMgr::dungeonMessage) return 0;
     const uintptr_t all = *reinterpret_cast<const uintptr_t*>(list + game::in::screenMgr::screens);
-    const uintptr_t screen = Chests::impl::Plausible(all) ? *reinterpret_cast<const uintptr_t*>(all + 8 * game::in::screenMgr::dungeonMessage) : 0;
-    return Chests::impl::Plausible(screen) ? screen : 0;
+    const uintptr_t screen = Plausible(all) ? *reinterpret_cast<const uintptr_t*>(all + 8 * game::in::screenMgr::dungeonMessage) : 0;
+    return Plausible(screen) ? screen : 0;
 }
 inline Str<64> g_Said;
 inline bool Speaking() { const uintptr_t s = Screen(); return s && *reinterpret_cast<const uint32_t*>(s + game::in::dungeonMessage::state) != 3; }

@@ -31,6 +31,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "common.hpp"
 #include "game_places.hpp"
 #include "chests.hpp"
 
@@ -128,15 +129,10 @@ inline int Item(unsigned patch) {
     return item < kItemCount ? item : -1;
 }
 
-inline bool Plausible(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull; }
 
 // Slots we repointed, per loaded file, so Unrelocate can put them back.
 struct Applied { uintptr_t file; uintptr_t* slot; uintptr_t orig; unsigned patch; };
-struct Lock {                       // loader and save threads both get here
-    static inline bool s_Held = false;
-    Lock() { while (__atomic_test_and_set(&s_Held, __ATOMIC_ACQUIRE)) {} }
-    ~Lock() { __atomic_clear(&s_Held, __ATOMIC_RELEASE); }
-};
+using Lock = OneAtATime<Applied>;   // loader and save threads both get here
 inline Applied g_Applied[128];
 inline unsigned g_AppliedCount = 0;
 
@@ -161,7 +157,7 @@ inline void Restore(uintptr_t file) {
 }
 
 inline bool ResStrEq(uintptr_t res, const char* s) {
-    if (!Plausible(res) || (res & 1)) return false;
+    if (!InMemory(res) || (res & 1)) return false;
     const uint16_t n = *reinterpret_cast<const uint16_t*>(res);
     const char* c = reinterpret_cast<const char*>(res + 2);
     for (uint16_t i = 0; i < n; ++i) if (!s[i] || c[i] != s[i]) return false;
@@ -172,14 +168,14 @@ inline uintptr_t U64(uintptr_t p) { return *reinterpret_cast<const uintptr_t*>(p
 
 // Returns the address of the string-pointer slot of `key` in a container.
 inline uintptr_t* FindStringParam(uintptr_t container, const char* key) {
-    if (!Plausible(container) || *reinterpret_cast<const uint8_t*>(container) != 1) return nullptr;
+    if (!InMemory(container) || *reinterpret_cast<const uint8_t*>(container) != 1) return nullptr;
     const uintptr_t dict = U64(container + 8);
-    if (!Plausible(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return nullptr;
+    if (!InMemory(dict) || __builtin_memcmp(reinterpret_cast<const void*>(dict), "DIC ", 4) != 0) return nullptr;
     const uint32_t n = *reinterpret_cast<const uint32_t*>(dict + 4);
     for (uint32_t i = 1; i <= n && i < 256; ++i) {
         if (!ResStrEq(U64(dict + 8 + 0x10 * i + 8), key)) continue;
         const uintptr_t item = U64(container + 0x10 + 8 * (i - 1));
-        if (!Plausible(item) || *reinterpret_cast<const uint8_t*>(item) != 5) return nullptr;  // 5 = string
+        if (!InMemory(item) || *reinterpret_cast<const uint8_t*>(item) != 5) return nullptr;  // 5 = string
         return reinterpret_cast<uintptr_t*>(item + 0x10);
     }
     return nullptr;
@@ -190,19 +186,19 @@ inline void (*g_OnLoad[3])(uintptr_t file) = {};
 inline void (*g_OnUnload[3])(uintptr_t file) = {};
 
 inline void PatchFile(uintptr_t file) {
-    if (!Plausible(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
+    if (!InMemory(file) || __builtin_memcmp(reinterpret_cast<const void*>(file), "BFEVFL", 6) != 0) return;
     const uint16_t nfc = *reinterpret_cast<const uint16_t*>(file + 0x20);
     const uintptr_t fcs = U64(file + 0x28);
-    if (!Plausible(fcs)) return;
+    if (!InMemory(fcs)) return;
     for (uint16_t f = 0; f < nfc && f < 16; ++f) {
         const uintptr_t fc = U64(fcs + 8 * f);
-        if (!Plausible(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
+        if (!InMemory(fc) || __builtin_memcmp(reinterpret_cast<const void*>(fc), "EVFL", 4) != 0) continue;
         const uintptr_t name = U64(fc + 0x20);
         const uint16_t nev = *reinterpret_cast<const uint16_t*>(fc + 0x16);
         const uintptr_t events = U64(fc + 0x30);
         for (unsigned k = 0; k < kPatchCount; ++k) {
             const Patch pt = PatchAt(k);
-            if (!ResStrEq(name, pt.flowchart) || pt.event >= nev || !Plausible(events)) continue;
+            if (!ResStrEq(name, pt.flowchart) || pt.event >= nev || !InMemory(events)) continue;
             const uintptr_t e = events + 0x28u * pt.event;
             if (*reinterpret_cast<const uint8_t*>(e + 8) != (k < kFirstSeedCheck ? 4 : 1)) {     // 4 = subflow, 1 = switch; both have their parameters at +0x10
                 base::Log("Events: %s event %u is of another kind - left alone", pt.flowchart, pt.event);
@@ -252,8 +248,8 @@ inline void PointAll() {
 inline base::Hook<void(uintptr_t ai)> KorokHook;
 inline void OnKorok(uintptr_t ai) {
     if (CurrentRun().active) {
-        const uintptr_t actor = Plausible(ai) ? U64(ai + game::in::ai::actor) : 0;
-        const uint32_t hash = Plausible(actor) ? EnemyHooks::impl::MapId(actor) : 0;
+        const uintptr_t actor = InMemory(ai) ? U64(ai + game::in::ai::actor) : 0;
+        const uint32_t hash = InMemory(actor) ? EnemyHooks::impl::MapId(actor) : 0;
         const int spot = FindKorok(hash);
         base::Log("Korok: %u is spot %d", hash, spot);
         if (spot != g_Korok) { g_Korok = spot; PointAll(); }
