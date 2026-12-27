@@ -62,7 +62,7 @@ inline bool ReadTable() {
         g_Text[kPieces[kWorn[i].piece].effect] = g_Worn[i].was;
         ++found;
     }
-    base::Log("Effects: %u of %u values are where they should be", found, kFoodCount * 2 + kWornCount);
+    base::Log("Effects: %u actors have one", found);
     return g_Read = true;
 }
 

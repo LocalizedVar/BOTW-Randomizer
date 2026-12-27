@@ -164,6 +164,32 @@ void ReadAutopilot() {
             base::Log("test: enemies %d, seed %llx", mode[0] - '0', static_cast<unsigned long long>(run.seed));
         }
     }
+    // "sd:/effects.txt" is there: food and armor effects are shuffled whatever the save says, and Link gets some of both to try.
+    static bool s_Effects = false;
+    if (!s_Effects && Rando::CurrentRun().active && Rando::PosHud::impl::g_Player) {
+        s_Effects = true;
+        char some[4] = {};
+        size_t m = 0;
+        if (base::ReadWhole("sd:/effects.txt", some, sizeof(some) - 1, m) && m) {
+            Rando::Run& run = const_cast<Rando::Run&>(Rando::CurrentRun());
+            run.values[Rando::Id::FoodEffects] = run.values[Rando::Id::ArmorEffects] = 1;
+            Rando::Effects::Prepare(run.values, run.seed);
+            const Rando::Effects::Table now = Rando::Effects::Build(run.values, run.seed);
+            namespace D = Rando::DebugHost::impl;
+            D::g_Order.names = 0;
+            for (const char* name : {"PlayerStole2", "Armor_014_Head", "Armor_014_Upper", "Armor_014_Lower", "Item_Fruit_H", "Item_Mushroom_J", "Item_Fruit_D"}) {
+                D::g_Order.name[D::g_Order.names++] = name;
+                int effect = -1;
+                for (unsigned i = 0; i < Rando::Effects::kFoodCount; ++i)
+                    if (Rando::Eq(Rando::Effects::kFoods[i].name, name)) effect = Rando::Effects::kFoods[now.food[i]].effect;
+                if (const int i = Rando::Effects::PieceOf(name); i >= 0) effect = Rando::Effects::kPieces[now.piece[i]].effect;
+                if (effect >= 0) base::Log("test: %s gives %s", name, Rando::Effects::kNames[effect]);
+            }
+            D::g_Order.times = 5;
+            D::g_OrderRun = run.id;
+            Rando::Store(D::g_OrderAsked, 1);
+        }
+    }
     static int s_Warp = 0;
     if (stick[2] && stick[2] != s_Warp && Rando::CurrentRun().active) {
         s_Warp = stick[2];
