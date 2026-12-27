@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include "check.hpp"
+#include "play.hpp"
 #include "rando/run_state.hpp"
 #include "rando/presets.hpp"
 #include "rando/fallen.hpp"
@@ -70,63 +71,6 @@ struct Disk {
         for (size_t i = n.size(); i--;) fn(n[i].c_str());
     }
 };
-// Plays a world: Link picks up every ability he can get to, over and over. Written apart from generate.hpp's
-// own rule (which looks for loops), so that one checks the other. -> the abilities he can't get.
-static uint32_t Play(const Run& r) {
-    const Entrances::Map doors = Entrances::Build(r.values, r.seed);
-    const uint32_t locks = (uint32_t)r.values[Id::LinkAbilities];
-    uint32_t have = ~locks;
-    // He starts with something if everything is locked.
-    const bool all = locks == 0xFFFFBu, extreme = all && r.values[Id::AbilityStart] == 1;
-    if (extreme) have |= 1u << (int)Ability::Sprint | 1u << (int)Ability::Crouch;
-    else if (all) have |= 1u << (int)Ability::Climb;
-    bool left = false;
-    have &= ~(15u << NeedsTable::kFirstRune);
-    auto can = [&](uint32_t need) {
-        return !(need & NeedsTable::kHit && !((have >> (int)Ability::Weapon | have >> (int)Ability::Bow) & 1)) && !(need & ~NeedsTable::kHit & ~have);
-    };
-    auto has = [&](Ability a) { return (have >> (int)a & 1) != 0; };
-    auto enter = [&](unsigned s) {
-        const unsigned g = doors.from[s];
-        return ((g != 9 && g != 65) || has(Ability::Eat)) && can(NeedsTable::kGate[g]) && can(NeedsTable::kInside[s]);
-    };
-    // What a chest on the Great Plateau takes, wherever its shrine is.
-    auto reach = [&](const Entry& c) {
-        if (c.shrine != kNoShrine) return enter(c.shrine);
-        if (c.flags & kNeedsArmor) return has(Ability::Armor);
-        if (!(c.flags & kParaglider)) return true;
-        for (const auto& p : NeedsTable::kPlateauChests)
-            if (p.hash == c.hash && !can(p.need)) return false;
-        return (c.flags & (kWarm | kFirst)) != 0 || has(Ability::Eat);
-    };
-    for (bool more = true; more;) {
-        more = false;
-        if (has(Ability::Climb))
-            for (unsigned k = 0; k < 4; k++)
-                if (!(have >> (NeedsTable::kFirstRune + k) & 1) && enter(NeedsTable::kRuneShrine[k])) {
-                    have |= 1u << (NeedsTable::kFirstRune + k);
-                    more = true;
-                }
-        for (unsigned i = 0; i < kChestCount; i++) {
-            const uint16_t it = r.placement.item[i];
-            if (!IsAbility(it) || has((Ability)(it - kFirstAbility))) continue;
-            const Entry& c = kChests[i];
-            // Still in the Shrine of Resurrection; or out of it by a clip, and can only walk to these two.
-            if (!(c.flags & kFirst) && !has(Ability::Climb) && !(extreme && (c.hash == 946822747u || c.hash == 1313140003u))) continue;
-            if (!(c.flags & kParaglider) && !left) continue;              // still on the Great Plateau
-            if (c.flags & kDlc || !reach(c)) continue;
-            have |= 1u << (it - kFirstAbility);
-            more = true;
-        }
-        if (!left && has(Ability::Climb) && has(Ability::Talk)) {
-            bool all = has(Ability::Climb);
-            for (unsigned s : {9u, 38u, 41u, 65u}) all = all && enter(s);
-            if (r.placement.paragliderChest >= 0) all = all && reach(kChests[r.placement.paragliderChest]);
-            if (all) left = more = true;
-        }
-    }
-    return ~have | (left ? 0u : 1u << 31);
-}
 // What the DLC may and may not do to a world.
 static void CheckDlc(const Run& r) {
     const bool dlc = r.values[Id::Dlc] != 0;
@@ -939,9 +883,13 @@ int main(int argc, char** argv) {
         Values all = DefaultValues(), v;
         Values all13 = all;                                // every setting there was up to 1.3.0
         for (const Field& f : kFields) all[f.id] = Info(f.id).flags && f.usual ? 1 : f.usual == Top(Info(f.id)) ? Info(f.id).min : Top(Info(f.id));
+        Values mystery = DefaultValues();
+        mystery[Id::Mystery] = 1;
+        all[Id::Mystery] = 0;                              // or nothing else would count
         for (unsigned i = 0; i < 37; ++i) all13[kFields[i].id] = all[kFields[i].id];
         const struct { Values v; const char* code; } fixed[] = {{DefaultValues(), "1MWM"}, {VanillaValues(), "1H02-4RW0-G009-GN1G"}, {all13, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNMQ"},
-                                                                      {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNCH-MW"}};
+                                                                      {all, "1N06-7RWB-1ZZZ-QCZ0-1DXQ-ZNCH-MW"},
+                                                                      {mystery, "1000-0000-0G44-K"}};
         for (const auto& f : fixed) {
             if (strcmp(Write(f.v).s, f.code)) printf("code %s\n", Write(f.v).s);
             CHECK(!strcmp(Write(f.v).s, f.code) && Decode(f.code, v) == Read::Ok && same(v, f.v));
@@ -1083,6 +1031,38 @@ int main(int argc, char** argv) {
               l[Id::InstantText] == 1);
         CHECK(t[Id::Progression] == 0 && t[Id::World] == 0 && t[Id::EnemySpawns] == 0 && t[Id::OldMan] == 3 && t[Id::Cutscenes] == 1 &&
               t[Id::InstantText] == 0);
+    }
+    // Mystery: the seed rolls, always the same, the words don't tell, and every world can be won.
+    {
+        unsigned same[kSettingCount] = {}, worlds = 0;
+        for (int i = part; i < 400; i += parts) {
+            Values v = DefaultValues();
+            v[Id::Mystery] = 1;
+            v[Id::Permadeath] = i & 1;
+            const std::string seed = std::to_string(i);
+            const Phrase words = RaceCode(v, SeedFromText(seed.c_str()));
+            BuildRun(a, v, seed.c_str());
+            BuildRun(b, v, seed.c_str());
+            CHECK(!memcmp(&a.values, &b.values, sizeof a.values) && !memcmp(&a.placement, &b.placement, sizeof a.placement));
+            CHECK(!strcmp(RaceCode(a.values, a.seed).s, words.s) && a.values[Id::Permadeath] == (i & 1) && a.values[Id::Dlc] == v[Id::Dlc]);
+            CHECK(!(Play(a) & 1u << 31) && !(Play(a) & a.values[Id::LinkAbilities]) && a.values[Id::AbilityStart] == Val::StartSimple);
+            for (unsigned s = 0; s < kSettingCount; ++s) {
+                CHECK(ClampValue(s, a.values.v[s]) == a.values.v[s] && (kSettings[s].flags || a.values.v[s] <= Top(kSettings[s])));
+                same[s] += a.values.v[s] == kSettings[s].def;
+            }
+            Values edit = v, back;                         // what was chosen under it is neither in the words nor in the code
+            edit[Id::EnemySpawns] = 0;
+            edit[Id::WinConditions] = 7;
+            CHECK(!strcmp(RaceCode(edit, a.seed).s, words.s) && !strcmp(PresetCode::Write(edit).s, PresetCode::Write(v).s));
+            CHECK(PresetCode::Decode(PresetCode::Write(v).s, back) == PresetCode::Read::Ok && back[Id::Mystery] == 1);
+            ++worlds;
+        }
+        for (Id id : {Id::Chests, Id::Progression, Id::World, Id::EnemySpawns, Id::ShrineEntrances, Id::LinkAbilities, Id::WinConditions, Id::RunLength,
+                      Id::NeededRegions, Id::RandomStats, Id::MasterSword})
+            CHECK(same[(unsigned)id] > worlds / 20 && same[(unsigned)id] < worlds * 19 / 20);
+        Values off = DefaultValues();
+        BuildRun(a, off, "1");
+        CHECK(a.values[Id::EnemySpawns] == off[Id::EnemySpawns] && a.values[Id::RunLength] == Val::LengthNormal);
     }
     // keywords
     Values v = DefaultValues();

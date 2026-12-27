@@ -283,6 +283,20 @@ static void Flows() {
     Press(A);
     CHECK(g_Menu.edit[Id::Chests] == Val::ChestsRandom);
 
+    // Mystery: what the seed rolls can't be changed and isn't shown.
+    {
+        g_Menu.edit = DefaultValues();
+        g_Menu.edit[Id::Mystery] = 1;
+        const Values was = g_Menu.edit;
+        Press(R);
+        Press(Down);
+        Press(Right);
+        Shot("mystery");
+        CHECK(!memcmp(&was, &g_Menu.edit, sizeof was));
+        Press(L);
+        g_Menu.edit = DefaultValues();
+        g_Menu.edit[Id::Chests] = Val::ChestsRandom;
+    }
     // Export Preset shows a code, Import Preset takes it: also with a typo that is put right.
     {
         g_Menu.edit[Id::LinkAbilities] = Val::AbilitiesAll;

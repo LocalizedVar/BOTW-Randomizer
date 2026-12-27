@@ -42,7 +42,7 @@ inline float g_StarAt[3] = {};                 // written before g_Star is set t
 inline Ui::HintWorld g_World;                  // the game thread's while it is closed, else the draw callback's
 inline Ui::HintMenu g_Menu;
 
-inline bool On() { const Run& r = CurrentRun(); return r.active && Hints::On(r.values) && T::g_Texture; }
+inline bool On() { const Run& r = CurrentRun(); return r.active && Hints::HasPage(r.values) && T::g_Texture; }
 
 // ---- paying ---------------------------------------------------------------
 
@@ -109,7 +109,9 @@ inline void Open() {
     Run& r = CurrentRun();
     g_World.run = &r;
     g_World.names = &T::g_Names;
-    g_World.balance = Pouch::Count(CurrencyItem(r.values[Id::HintCurrency])) - static_cast<int>(r.hints.Owed());
+    const char* const currency = CurrencyItem(r.values[Id::HintCurrency]);
+    g_World.balance = currency ? Pouch::Count(currency) - static_cast<int>(r.hints.Owed()) : 0;
+    g_World.steps = DebugHost::impl::g_StepsDone ? DebugHost::impl::g_StepsDone() : 0;
     if (g_World.balance < 0) g_World.balance = 0;
     g_World.cleared = Entrances::ClearedBeasts();
     for (uint8_t& b : g_World.done) b = 0;

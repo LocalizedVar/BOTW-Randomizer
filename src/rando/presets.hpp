@@ -49,13 +49,15 @@ struct PresetList {
 
 struct BuiltinPreset { const char* name; const char* help; Values values; };
 inline const BuiltinPreset* BuiltinPresets(unsigned& count) {
-    static BuiltinPreset s[3] = {
+    static BuiltinPreset s[4] = {
         {"Standard", "The recommended way to play.", DefaultValues()},
         {"Chaos", "Every chest and reward rolls its own item.", DefaultValues()},
+        {"Mystery", "The seed chooses the settings, and nobody knows them until Ganon is defeated.", DefaultValues()},
         {"Vanilla", "The original game, with nothing changed.", VanillaValues()},
     };
     s[1].values[Id::Chests] = Val::ChestsRandom;
-    count = 3;
+    s[2].values[Id::Mystery] = 1;
+    count = 4;
     return s;
 }
 

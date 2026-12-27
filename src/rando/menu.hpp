@@ -138,6 +138,7 @@ private:
         return "Custom";
     }
 
+    bool Secret(unsigned i) const { return edit[Id::Mystery] && IsRolled(i); }
     int Rows() const {
         if (m_Tab == 0) return kStartRows;
         return SectionRows(m_Tab - 1);
@@ -190,9 +191,10 @@ private:
         const SettingInfo& s = kSettings[u];
         const int dir = (p.right || p.a) ? 1 : p.left ? -1 : 0;
         if (!dir && !p.y) return;
-        if (!IsRelevant(edit, u)) {
+        if (!IsOpen(edit, u)) {
             Str<64> t;
-            if (u == static_cast<unsigned>(Id::Dlc)) t.Add("The DLC isn't installed");
+            if (Secret(u)) t.Add("The seed chooses this one: turn \"Mystery\" off first");
+            else if (u == static_cast<unsigned>(Id::Dlc)) t.Add("The DLC isn't installed");
             else t.Add(NeedsAll(u) ? "Pick all of \"" : "Change \"").Add(Info(Blocker(edit, u)).name).Add("\" first");
             Note(t.s, true); Play(Sfx::Error);
             return;
@@ -352,13 +354,14 @@ private:
         const int rows = SectionRows(section), top = m_Scroll[m_Tab], cur = m_Cur[m_Tab] < rows ? m_Cur[m_Tab] : rows - 1;
         for (int r = top; r < rows && r < top + kVisible; ++r) {
             const unsigned i = static_cast<unsigned>(SectionRow(section, r));
-            const bool on = r == cur, use = IsRelevant(edit, i);
+            const bool on = r == cur, use = IsOpen(edit, i);
             const float y = kTop + kRowH * static_cast<float>(r - top);
             Row(c, 70, y, 680, on, use);
             const Color name = !use ? Pal::kOff : on ? Pal::kSelect : Pal::kText;
             c.TextFit(f, 92, y + 7, 27, 330, kSettings[i].name, name);
             const bool changed = use && edit.v[i] != kSettings[i].def;
-            const Str<24> t = ValueText(i, i == static_cast<unsigned>(Id::Dlc) && !use ? 0 : edit.v[i]);
+            Str<24> t = ValueText(i, i == static_cast<unsigned>(Id::Dlc) && !use ? 0 : edit.v[i]);
+            if (Secret(i)) t.Clear().Ch('?');
             c.TextFit(f, 595, y + 7, 26, 236, t.s, !use ? Pal::kOff : changed ? Pal::kGold : on ? Pal::kSelect : Pal::kText, Align::Center);
             if (on && use) {
                 const float d = 2.5f * Pulse();
@@ -378,10 +381,11 @@ private:
         c.TextFit(f, in, kTop + 16, 30, tw, s.name, Pal::kText);
         c.Rule(x + 10, kTop + 54, w - 20, Pal::kLine);
         float y = c.Wrapped(f, in, kTop + 66, 23, tw, 28, s.help, Pal::kText) + 12;
-        if (!IsRelevant(edit, i)) {
+        if (!IsOpen(edit, i)) {
             const Id by = Blocker(edit, i);
             Str<96> t;
-            if (i == static_cast<unsigned>(Id::Dlc)) t.Add("The DLC, version 3.0, isn't installed. The game is played without it.");
+            if (Secret(i)) t.Add("The seed chooses. You will know once Ganon is defeated.");
+            else if (i == static_cast<unsigned>(Id::Dlc)) t.Add("The DLC, version 3.0, isn't installed. The game is played without it.");
             else if (NeedsAll(i)) t.Add("Only counts if all of \"").Add(Info(by).name).Add("\" is picked.");
             else t.Add("Does nothing while \"").Add(Info(by).name).Add("\" is ").Add(ValueText(static_cast<unsigned>(by), Info(by).vanilla).s).Ch('.');
             c.Wrapped(f, in, y, 22, tw, 27, t.s, Pal::kWarn);
@@ -398,7 +402,7 @@ private:
                 if (on) y = c.Wrapped(f, in + 22, y, 21, tw - 22, 25, s.choices[v].help, Pal::kDim) + 5;
             }
         }
-        if (s.choices || !IsRelevant(edit, i)) return;
+        if (s.choices || !IsOpen(edit, i)) return;
         const float k = static_cast<float>(edit.v[i] - s.min) / static_cast<float>(s.max - s.min);
         c.Rect(in, y + 14, tw, 4, {1, 1, 1, 0.18f});
         c.Rect(in, y + 14, tw * k, 4, Pal::kGold);

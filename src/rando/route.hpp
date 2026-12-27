@@ -282,6 +282,15 @@ inline void Build(const Run& run, Steps& out, uint64_t done = 0) {
     impl::Planner(run, out, done).Plan();
 }
 
+// The regions with a step that is still to be done, a bit each. What is in no one place doesn't count (memories, the orbs for a statue, a side quest),
+// nor does the end of it all: everybody knows where Ganon is.
+inline uint32_t RegionsLeft(const Steps& steps, uint64_t done) {
+    uint32_t left = 0;
+    for (unsigned i = 0; i < steps.count; ++i)
+        if (const Step& s = steps.list[i]; !(done >> s.goal & 1) && s.goal != kGanon && s.at.star) left |= 1u << s.at.spot.region;
+    return left;
+}
+
 // What a step gets, in words. The Old Man gives the Paraglider, if no chest has it.
 inline Str<40> Name(const Run& run, const Step& s) {
     static constexpr const char* kRuneNames[4] = {"Remote Bombs", "Magnesis", "Stasis", "Cryonis"};

@@ -18,6 +18,7 @@
 //   u32 hints: spent   u32 hints: paid
 //   u8[20] regions known   u8[20] positions known        (0.11.0 and up)
 //   u32 milliseconds played   u32 1: Ganon is defeated   (1.1.0 and up)
+//   u32 regions checked                                  (1.4.0 and up)
 //   -- header ends (header size bytes; newer builds may append fields) --
 //   settings: { u32 key hash, i32 value } * count
 //   chests:   { u32 chest hash, u32 item name hash } * count
@@ -27,6 +28,7 @@
 #include <atomic>
 #include <cstdint>
 #include "generate.hpp"
+#include "mystery.hpp"
 #include "version.hpp"
 #include "keywords.hpp"
 
@@ -42,6 +44,7 @@ struct HintBook {
     static constexpr unsigned kTargets = 160;
     uint32_t spent, paid;
     uint8_t region[kTargets / 8], exact[kTargets / 8];
+    uint32_t checked;                        // regions, a bit each: he knows whether he needs anything there
     uint32_t Owed() const { return spent > paid ? spent - paid : 0; }
     static bool Has(const uint8_t (&m)[kTargets / 8], unsigned t) { return t < kTargets && (m[t / 8] >> (t % 8) & 1); }
     static void Set(uint8_t (&m)[kTargets / 8], unsigned t) { if (t < kTargets) m[t / 8] = static_cast<uint8_t>(m[t / 8] | 1u << (t % 8)); }
@@ -92,6 +95,7 @@ inline void BuildRun(Run& r, const Values& v, const char* seedText, uint32_t id 
     r.values = v;
     if (!g_DlcInstalled || g_FirstVersion) r.values[Id::Dlc] = 0;
     Retire(r.values);
+    RollSettings(r.values, r.seed);
     Derive(r.values);
     r.hints = HintBook{};
     r.playedMs = 0;
@@ -116,7 +120,8 @@ inline constexpr uint32_t kHeaderSize1 = 4 + 2 + 2 + 4 + 4 + 8 + 20 + 2 + 2 + 4;
 inline constexpr uint32_t kHeaderSize2 = kHeaderSize1 + 2 + 2;                     // format 2 up to 0.8.1
 inline constexpr uint32_t kHeaderSize3 = kHeaderSize2 + 4;                         // 0.9.0 to 0.10.0
 inline constexpr uint32_t kHeaderSize4 = kHeaderSize3 + 8 + 2 * HintBook::kTargets / 8;   // 0.11.0 to 1.0.0
-inline constexpr uint32_t kHeaderSize = kHeaderSize4 + 8;
+inline constexpr uint32_t kHeaderSize5 = kHeaderSize4 + 8;                          // 1.1.0 to 1.3.0
+inline constexpr uint32_t kHeaderSize = kHeaderSize5 + 4;
 
 struct Writer {
     uint8_t* p; uint32_t cap, n; bool ok;
@@ -156,6 +161,7 @@ inline uint32_t SerializeRun(const Run& r, uint8_t* out, uint32_t cap) {
     w.U32(r.hints.spent); w.U32(r.hints.paid);
     w.Bytes(r.hints.region, sizeof(r.hints.region)); w.Bytes(r.hints.exact, sizeof(r.hints.exact));
     w.U32(r.playedMs); w.U32(r.done);
+    w.U32(r.hints.checked);
     for (unsigned i = 0; i < kSettingCount; ++i) {
         w.U32(Fnv32(kSettings[i].key));
         w.U32(static_cast<uint32_t>(r.values.v[i]));
@@ -207,7 +213,8 @@ inline LoadResult DeserializeRun(const uint8_t* data, uint32_t size, Run& r) {
         t.hints.spent = rd.U32(); t.hints.paid = rd.U32();
         rd.Bytes(t.hints.region, sizeof(t.hints.region)); rd.Bytes(t.hints.exact, sizeof(t.hints.exact));
     }
-    if (header >= kHeaderSize) { t.playedMs = rd.U32(); t.done = (rd.U32() & 1) != 0; }
+    if (header >= kHeaderSize5) { t.playedMs = rd.U32(); t.done = (rd.U32() & 1) != 0; }
+    if (header >= kHeaderSize) t.hints.checked = rd.U32();
     rd.n = header;
     SettingsReader settings;
     for (uint32_t i = 0; i < nSet; ++i) { const uint32_t key = rd.U32(); settings.Put(key, static_cast<int32_t>(rd.U32())); }

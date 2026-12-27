@@ -32,7 +32,7 @@ inline constexpr Field kFields[] = {
     {Id::Hearts, 2, 0}, {Id::InventorySlots, 2, 0}, {Id::Permadeath, 0, 0}, {Id::RandomStats, 0, 0}, {Id::StatsDeviation, 0, 1},
     {Id::StatsCustom, 10, 10}, {Id::Cutscenes, 2, 1}, {Id::InstantText, 0, 1}, {Id::TextAdvance, 0, 1}, {Id::Timer, 0, 0}, {Id::BeastTracker, 0, 0},
     {Id::PlateauTracker, 0, 0}, {Id::GanonTracker, 0, 0}, {Id::PositionHud, 0, 0}, {Id::MarkerWarp, 0, 0},
-    {Id::RunLength, 3, 1}, {Id::NeededRegions, 3, 0},                  // 1.4.0
+    {Id::RunLength, 3, 1}, {Id::NeededRegions, 3, 0}, {Id::HintRegionCheck, 6, 2}, {Id::Mystery, 0, 0},                // 1.4.0
 };
 
 namespace impl {
@@ -75,7 +75,7 @@ inline Code Write(const Values& v) {
     for (const Field& f : kFields) {
         const unsigned s = static_cast<unsigned>(f.id);
         // What does nothing isn't worth a letter. The DLC does something for those who have it, even if it isn't here.
-        const int32_t x = f.id == Id::Dlc || IsRelevant(v, s) ? v.v[s] : f.usual;
+        const int32_t x = f.id == Id::Dlc || IsOpen(v, s) ? v.v[s] : f.usual;
         put(x != f.usual, 1);
         if (x == f.usual) continue;
         if (f.bits) put(static_cast<uint32_t>(x), f.bits);

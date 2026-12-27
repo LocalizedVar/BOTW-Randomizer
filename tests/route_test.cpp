@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 #include "check.hpp"
+#include "play.hpp"
 #include "rando/route.hpp"
 
 using namespace Rando;
@@ -112,6 +113,17 @@ static void Regions(const Run& r) {
     }
 }
 
+// "Nothing you need is here" has to be true: he wins without ever going to any of those regions.
+static unsigned g_Free;
+static void Spared(const Run& r) {
+    const uint32_t left = Route::RegionsLeft(g_Steps, 0), closed = kAllRegions & ~left & ~(1u << kPlateauRegion);
+    g_Free += CountFlags((int)closed);
+    CHECK(!(Play(r, closed) & (1u << 31 | Bit(Ability::Weapon) | Bit(Ability::Bow))));
+    uint64_t all = 0;
+    for (unsigned i = 0; i < g_Steps.count; ++i) all |= Route::One(g_Steps.list[i].goal);
+    CHECK(Route::RegionsLeft(g_Steps, all) == 0);
+}
+
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     unsigned worlds = 0, steps = 0, longest = 0;
@@ -123,6 +135,7 @@ int main() {
             roll(Id::Chests, 3); roll(Id::OldMan, 4); roll(Id::Progression, Val::FromAll + 1); roll(Id::WinConditions, 16); roll(Id::MasterSword, 2);
             roll(Id::ShrineEntrances, 2); roll(Id::BeastEntrances, 2); roll(Id::Dlc, 2); roll(Id::AbilityStart, 2);
             roll(Id::RunLength, 3); roll(Id::NeededRegions, 4);
+            v[Id::Mystery] = n % 10 == 9;
             v[Id::LinkAbilities] = n % 3 == 0 ? Val::AbilitiesAll : n % 3 == 1 ? (int)rng.Below(1u << kAbilityCount) & Val::AbilitiesAll : 0;
         }
         char seed[16];
@@ -132,15 +145,16 @@ int main() {
         Route::Build(g_Run, g_Steps);
         Walk(g_Run);
         Regions(g_Run);
-        g_Length[v[Id::RunLength]][n % 3 == 0] += g_Steps.count;
-        ++g_Worlds[v[Id::RunLength]][n % 3 == 0];
+        Spared(g_Run);
+        g_Length[g_Run.values[Id::RunLength]][n % 3 == 0] += v[Id::Mystery] ? 0 : g_Steps.count;
+        g_Worlds[g_Run.values[Id::RunLength]][n % 3 == 0] += !v[Id::Mystery];
         if (!n) CHECK(g_Steps.count == 7);                 // the usual settings: four runes, the Paraglider, the Old Man, Ganon
         ++worlds;
         steps += g_Steps.count;
         if (g_Steps.count > longest) longest = g_Steps.count;
     }
     // Steps by run length, with a few abilities to be found and with all of them.
-    printf("steps, short to long:");
+    printf("regions with nothing needed: %.1f of 14\nsteps, short to long:", (double)g_Free / worlds);
     for (int all = 0; all < 2; ++all) {
         double each[3];
         for (int l = 0; l < 3; ++l) printf(" %.1f", each[l] = (double)g_Length[l][all] / g_Worlds[l][all]);

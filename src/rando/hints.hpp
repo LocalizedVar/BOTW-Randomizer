@@ -3,7 +3,7 @@
 //
 // Hints are about things there is only one of: the items in kItems, every shrine
 // and every Divine Beast. Each has up to two hints: the region, and the exact
-// spot. The answers follow shuffled entrances: "where a shrine is" always means
+// spot. Of a region there is one hint: whether Link needs anything there (route.hpp). The answers follow shuffled entrances: "where a shrine is" always means
 // the entrance that leads to it now.
 //
 // TO ADD AN ITEM: append it to kItems (never reorder: saves count by position).
@@ -19,7 +19,8 @@
 
 namespace Rando::Hints {
 
-inline constexpr unsigned kFirstBeast = kMonkCount, kFirstItem = 128;
+inline constexpr unsigned kFirstBeast = kMonkCount, kFirstItem = 128, kFirstRegion = 192;
+inline constexpr bool IsRegion(unsigned target) { return target >= kFirstRegion; }
 
 struct Item { uint16_t item; bool region; };     // region: has a region hint
 inline constexpr Item kItems[] = {
@@ -40,6 +41,8 @@ inline constexpr unsigned kItemHints = sizeof(kItems) / sizeof(kItems[0]);
 static_assert(kFirstItem + kItemHints <= HintBook::kTargets);
 static_assert(Entrances::kGateCount <= kFirstItem);
 
+// The page can say something: hints to buy, or at least in which regions what Link needs can be.
+inline bool HasPage(const Values& v) { return v[Id::HintCurrency] != Val::HintsOff || v[Id::NeededRegions] != Val::RegionsAll; }
 inline bool On(const Values& v) { return v[Id::HintCurrency] != Val::HintsOff; }
 inline constexpr const char* CurrencyName(int currency, bool one) {
     switch (currency) {
@@ -64,17 +67,23 @@ enum class Kind : uint8_t { Region, Exact };
 
 inline int Price(const Values& v, unsigned target, Kind k) {
     const bool exact = k == Kind::Exact;
+    if (IsRegion(target)) return v[Id::HintRegionCheck];
     if (target >= kFirstItem) return v[exact ? Id::HintItemExact : Id::HintItemRegion];
     if (target >= kFirstBeast) return v[exact ? Id::HintBeastExact : Id::HintBeastRegion];
     return v[exact ? Id::HintShrineExact : Id::HintShrineRegion];
 }
-inline bool Sold(unsigned target, Kind k) { return k == Kind::Exact || target < kFirstItem || kItems[target - kFirstItem].region; }
+inline bool Sold(unsigned target, Kind k) {
+    if (IsRegion(target)) return k == Kind::Region;
+    return k == Kind::Exact || target < kFirstItem || kItems[target - kFirstItem].region;
+}
 // The exact spot gives the region away, too.
 inline bool Known(const HintBook& b, unsigned target, Kind k) {
+    if (IsRegion(target)) return k == Kind::Region && (b.checked >> (target - kFirstRegion) & 1);
     return HintBook::Has(b.exact, target) || (k == Kind::Region && HintBook::Has(b.region, target));
 }
 inline void Buy(HintBook& b, unsigned target, Kind k, int price) {
-    HintBook::Set(k == Kind::Exact ? b.exact : b.region, target);
+    if (IsRegion(target)) b.checked |= 1u << (target - kFirstRegion);
+    else HintBook::Set(k == Kind::Exact ? b.exact : b.region, target);
     b.spent += static_cast<uint32_t>(price > 0 ? price : 0);
 }
 

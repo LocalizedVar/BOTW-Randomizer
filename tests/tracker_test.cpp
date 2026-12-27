@@ -325,17 +325,23 @@ int main(int argc, char** argv) {
         g_Run.hints.spent = 12;
         g_Run.hints.paid = 3;
         n = SerializeRun(g_Run, buf, sizeof buf);
-        const uint32_t h4 = Rando::impl::kHeaderSize4, h = Rando::impl::kHeaderSize;
-        CHECK(h == h4 + 8);
-        memcpy(old, buf, h4);
-        memcpy(old + h4, buf + h, n - h);
-        old[6] = (uint8_t)h4;
-        old[9] = 0;
-        old[8] = 0;
-        const uint32_t crc = Crc32(old, n - 12);
-        memcpy(old + n - 12, &crc, 4);
-        CHECK(DeserializeRun(old, n - 8, g_Back) == LoadResult::OkOlder && !g_Back.playedMs && !g_Back.done && g_Back.hints.spent == 12 && g_Back.id == 5);
-        CHECK(!memcmp(&g_Back.placement.item, &g_Run.placement.item, sizeof g_Run.placement.item));
+        g_Run.hints.checked = 6;
+        n = SerializeRun(g_Run, buf, sizeof buf);
+        // Headers of 0.11.0 to 1.0.0, and of 1.1.0 to 1.3.0: what came later is missing, and all the rest is there.
+        for (const uint32_t was : {Rando::impl::kHeaderSize4, Rando::impl::kHeaderSize5}) {
+            const uint32_t h = Rando::impl::kHeaderSize, size = n - (h - was);
+            memcpy(old, buf, was);
+            memcpy(old + was, buf + h, n - h);
+            old[6] = (uint8_t)was;
+            old[7] = (uint8_t)(was >> 8);
+            old[9] = 0;
+            old[8] = 0;
+            const uint32_t crc = Crc32(old, size - 4);
+            memcpy(old + size - 4, &crc, 4);
+            CHECK(DeserializeRun(old, size, g_Back) == LoadResult::OkOlder && g_Back.hints.spent == 12 && g_Back.id == 5 && !g_Back.hints.checked);
+            CHECK(was == Rando::impl::kHeaderSize4 ? !g_Back.playedMs && !g_Back.done : g_Back.playedMs == g_Run.playedMs && g_Back.done == g_Run.done);
+            CHECK(!memcmp(&g_Back.placement.item, &g_Run.placement.item, sizeof g_Run.placement.item));
+        }
     }
 
     // ---- the welcome ----

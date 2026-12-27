@@ -39,8 +39,8 @@ enum class Id : uint8_t {
     Chests, Progression, World, Shops, ShrineEntrances, BeastEntrances, Dlc,
     EnemySpawns, EnemyWeapons, EnemyDrops,
     OldMan, MasterSword, LinkAbilities, AbilityStart, WinConditions, RunLength, NeededRegions,
-    HintCurrency, HintItemRegion, HintItemExact, HintShrineRegion, HintShrineExact, HintBeastRegion, HintBeastExact,
-    Hearts, InventorySlots, Permadeath, RandomStats, StatsDeviation, StatsCustom,
+    HintCurrency, HintItemRegion, HintItemExact, HintShrineRegion, HintShrineExact, HintBeastRegion, HintBeastExact, HintRegionCheck,
+    Hearts, InventorySlots, Permadeath, RandomStats, StatsDeviation, StatsCustom, Mystery,
     Cutscenes, InstantText, TextAdvance,
     Timer, BeastTracker, PlateauTracker, GanonTracker,
     PositionHud, MarkerWarp,
@@ -193,7 +193,7 @@ inline constexpr Choice kRegionChoices[] = {               // placement.hpp: kRe
     {"3 Regions", "Three regions, and the Great Plateau."},
 };
 inline constexpr Choice kHintCurrencyChoices[] = {
-    {"No Hints", "There is no Hints page."},
+    {"No Hints", "There are no hints to buy."},
     {"Korok Seeds", "Hints cost Korok Seeds."},
     {"Star Fragments", "Hints cost Star Fragments. There are few of them, so keep the prices low."},
     {"Gossip Shards", "Hints cost Gossip Shards, an item of their own. Some of the ores, food and monster parts in chests and rewards become shards."},
@@ -217,6 +217,10 @@ inline constexpr Choice kStatsChoices[] = {
 inline constexpr Choice kDeviationChoices[] = {
     {"Max", "From 1 to 999. 9 in 10 end up at 20 or less."},
     {"Custom", "Up to as much more or less as you set below. 3 in 4 get worse."},
+};
+inline constexpr Choice kMysteryChoices[] = {
+    {"Off", "You choose the settings."},
+    {"On", "The seed chooses, and doesn't tell. Only DLC Content, Permadeath, Quality of Life and what is on the screen are up to you."},
 };
 inline constexpr Choice kCutsceneChoices[] = {
     {"Off", "Cutscenes play as usual."},
@@ -310,6 +314,9 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Hints, "hint_beast_exact", "Beast Entrance Position",
      "Price for the exact entrance that leads to a Divine Beast. Puts a star on your map.",
      nullptr, 0, 50, 1, 5, 5, "", Id::HintCurrency, true},
+    {Section::Hints, "hint_region_check", "Region Check",
+     "Price for whether there is anything in a region that you still need to win.",
+     nullptr, 0, 50, 1, 2, 2, "", Id::HintCurrency, true},
 
     {Section::Challenge, "starting_hearts", "Starting Hearts",
      "How many hearts Link wakes up with.",
@@ -329,6 +336,9 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Challenge, "stats_custom", "Custom Deviation",
      "The most a stat can go up or down.",
      nullptr, 1, 998, 1, 10, 10, "", Id::StatsDeviation, true},
+    {Section::Challenge, "mystery", "Mystery",
+     "Settings that nobody knows until Ganon is defeated. The same seed always rolls the same ones.",
+     kMysteryChoices, 0, 1, 1, 0, 0, "", Id::Chests, false},
 
     {Section::Story, "cutscenes", "Skip Cutscenes",
      "Whether cutscenes play.",
@@ -461,10 +471,18 @@ inline Id Blocker(const Values& vals, unsigned i) {
         if (vals[kSettings[i].needs] == Info(kSettings[i].needs).vanilla) by = kSettings[i].needs;
     return by;
 }
+// Does the setting `mystery` roll this one? (mystery.hpp)
+inline constexpr bool IsRolled(unsigned i) {
+    const Section s = kSettings[i].section;
+    return s != Section::Story && s != Section::Tracker && s != Section::Debug && s != Section::Hidden && i != static_cast<unsigned>(Id::Dlc) &&
+           i != static_cast<unsigned>(Id::Permadeath) && i != static_cast<unsigned>(Id::Mystery);
+}
+// Is it for the player to choose?
+inline bool IsOpen(const Values& vals, unsigned i) { return IsRelevant(vals, i) && !(vals[Id::Mystery] && IsRolled(i)); }
 // The value that counts: an irrelevant setting can't change the game, so it
-// must not change the keywords either.
+// must not change the keywords either. Nor may they give away what was rolled.
 inline int32_t Effective(const Values& vals, unsigned i) {
-    return IsRelevant(vals, i) ? vals.v[i] : kSettings[i].vanilla;
+    return IsOpen(vals, i) ? vals.v[i] : kSettings[i].vanilla;
 }
 
 inline int FindSetting(uint32_t keyHash) {

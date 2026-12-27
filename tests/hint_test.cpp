@@ -207,8 +207,10 @@ int main(int argc, char** argv) {
     Press(R);
     CHECK(g_Menu.CountForTest() == 4);
     Press(R);
+    CHECK(g_Menu.CountForTest() == 14);    // regions, without the Great Plateau
+    Press(R);
     CHECK(g_Menu.CountForTest() == 5);
-    Press(L);
+    Press(L, 2);
     Press(A);
     Press(Down);
     Press(A);
@@ -227,7 +229,7 @@ int main(int argc, char** argv) {
     }
     Shot("hint_done");
     Press(B);
-    CHECK(Press(L, 3));
+    CHECK(Press(L, 4));
     Open(5);
     CHECK(Press(L));
     CHECK(!Press(B));
@@ -253,6 +255,59 @@ int main(int argc, char** argv) {
     Press(Down);
     CHECK(!Press(B));
     CHECK(Hints::On(DefaultValues()) && !Hints::On(VanillaValues()));
+
+    // Regions: one hint each, saved with the run. With no hints to buy the page only tells where key items can be.
+    v = DefaultValues();
+    v[Id::LinkAbilities] = Val::AbilitiesAll;
+    v[Id::WinConditions] = Val::WinBeasts;
+    v[Id::NeededRegions] = Val::RegionsThree;
+    Fresh(v, "regions", 6);
+    g_World.steps = 0;
+    Open(3);
+    Press(L);
+    {
+        const uint32_t can = KeyRegions(g_Run.values, g_Run.seed);
+        Route::Steps steps;
+        Route::Build(g_Run, steps);
+        const uint32_t left = Route::RegionsLeft(steps, 0);
+        unsigned bought = 0;
+        g_Menu.TakeStar(to);
+        for (unsigned r = 0; r < 14; ++r) {
+            const unsigned t = g_Menu.TargetForTest();
+            CHECK(Hints::IsRegion(t) && t - Hints::kFirstRegion != kPlateauRegion && !g_Menu.TakeStar(to));
+            CHECK(g_Menu.NeededForTest(t) == ((left >> (t - Hints::kFirstRegion) & 1) != 0));
+            if (r == 1 || r == 3) {
+                Press(A);
+                if (r == 1) Shot("hint_region_ask");
+                Press(A);
+                Press(A);
+                CHECK(Hints::Known(g_Run.hints, t, Kind::Region) == !bought && !Hints::Known(g_Run.hints, t, Kind::Exact));
+                ++bought;
+                Press(B);
+            }
+            Press(Down);
+        }
+        CHECK(g_Run.hints.spent == 2 && g_Menu.BalanceForTest() == 1);      // the second one was too dear
+        CHECK(CountFlags((int)can) == 4);
+        g_Run.hints.checked = kAllRegions;
+        Shot("hint_regions");
+        static uint8_t buf[kRunFileMax];
+        const uint32_t n = SerializeRun(g_Run, buf, sizeof buf);
+        CHECK(n && DeserializeRun(buf, n, g_Copy) == LoadResult::Ok && g_Copy.hints.checked == kAllRegions);
+        // He has all of it: nothing is left anywhere.
+        g_World.steps = ~0ull;
+        Open(3);
+        for (unsigned r = 0; r < kMapRegions; ++r) CHECK(!g_Menu.NeededForTest(Hints::kFirstRegion + r));
+        g_World.steps = 0;
+    }
+    v[Id::HintCurrency] = Val::HintsOff;
+    CHECK(Hints::HasPage(v) && !Hints::On(v) && !Hints::HasPage(VanillaValues()));
+    Fresh(v, "regions", 7);
+    Open(0);
+    CHECK(g_Menu.CountForTest() == 14 && Press(R) && g_Menu.CountForTest() == 14);
+    Press(A, 3);
+    Shot("hint_only_regions");
+    CHECK(!g_Run.hints.spent && !Press(B));
 
     // The other currencies, and the shard's own text.
     for (int cur : {Val::HintsStars, Val::HintsShards}) {
@@ -322,6 +377,17 @@ int main(int argc, char** argv) {
     CHECK(g_Run.hints.spent == 6);
     Shot("hint_bow");
     Press(B);
+
+    // A short run asks for half.
+    {
+        Values w = VanillaValues();
+        w[Id::WinConditions] = Val::WinAll;
+        Win::Progress half{{2, 2, 6, 1}}, most{{4, 4, 12, 1}}, less{{2, 1, 6, 1}};
+        CHECK(!Win::Met(w, half) && !Win::Met(w, most));
+        w[Id::RunLength] = Val::LengthShort;
+        CHECK(Win::Met(w, half) && !Win::Met(w, less) && Win::HowMany(w, 3) == 1);
+        CHECK(!strcmp(Win::Describe(w, less).s + strlen(Win::Describe(w, less).s) - 3, "1/1"));
+    }
 
     // The notices, and where Ganon can't be approached.
     {
@@ -441,7 +507,7 @@ int main(int argc, char** argv) {
     for (int round = 0; round < 60; ++round) {
         srand(round);
         Values w = DefaultValues();
-        for (auto id : {Id::HintItemRegion, Id::HintItemExact, Id::HintShrineRegion, Id::HintShrineExact, Id::HintBeastRegion, Id::HintBeastExact})
+        for (auto id : {Id::HintItemRegion, Id::HintItemExact, Id::HintShrineRegion, Id::HintShrineExact, Id::HintBeastRegion, Id::HintBeastExact, Id::HintRegionCheck})
             w[id] = (int16_t)(rand() % 6);
         char seed[12];
         sprintf(seed, "%d", rand());
@@ -463,6 +529,7 @@ int main(int argc, char** argv) {
             if (HintBook::Has(g_Run.hints.exact, t)) sum += Hints::Price(w, t, Kind::Exact);
             if (HintBook::Has(g_Run.hints.region, t)) sum += Hints::Price(w, t, Kind::Region);
         }
+        for (unsigned r = 0; r < kMapRegions; ++r) if (g_Run.hints.checked >> r & 1) sum += w[Id::HintRegionCheck];
         CHECK(sum == g_Run.hints.spent);
     }
     printf("hint_test: %s (%d failed), at most %u quads\n", g_Fails ? "FAILED" : "ok", g_Fails, g_MaxQuads);

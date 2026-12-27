@@ -1,12 +1,13 @@
 #pragma once
 // The Hints page: pick an item, a shrine or a Divine Beast and pay to learn
-// where it is. In the game L + D-Pad Down opens it.
+// where it is, or a region to learn whether to go there at all. In the game L + D-Pad Down opens it.
 //
 // No game access here: hint_host.hpp feeds it the controller and the number of
 // seeds and places its stars on the map; tests drives it on a PC.
 #include <cstdint>
 #include <initializer_list>
 #include "hints.hpp"
+#include "route.hpp"
 #include "ui_lists.hpp"
 
 namespace Rando::Ui {
@@ -16,6 +17,7 @@ struct HintWorld {                  // the moment the page opens
     const Spoiler::Names* names;
     int balance;                    // what the player can spend
     unsigned cleared;               // Divine Beasts, one bit each
+    uint64_t steps;                 // of the route, a bit for each Route::Goal: done. Items in `done` needn't be in it
     uint8_t done[HintBook::kTargets / 8];   // found or finished already
 };
 
@@ -32,6 +34,9 @@ public:
             m_Tab = 0; m_Search.Clear();
             for (unsigned t = 0; t < kTabs; ++t) m_Cur[t] = m_Top[t] = 0;
         }
+        if (OnlyRegions()) m_Tab = kRegions;
+        m_Regions = KeyRegions(m_W.run->values, m_W.run->seed);
+        FindNeeded();
         for (unsigned n = 0; n < Entrances::kGateCount; ++n) m_Name[n] = GateName(n);
         Fill();
     }
@@ -57,7 +62,7 @@ public:
             else if (p.b) { m_Confirm = false; Play(Sfx::Cancel); }
             return true;
         }
-        if (p.l || p.r) {
+        if ((p.l || p.r) && !OnlyRegions()) {
             m_Tab = (m_Tab + (p.r ? 1u : kTabs - 1u)) % kTabs;
             m_Level = 0; m_NoteLeft = 0;
             Fill();
@@ -81,7 +86,7 @@ public:
         }
         if (m_Tab == kShrines && p.y) { m_Typing = true; OpenKeys("Find a shrine", m_Search.s, 16, false); return true; }
         if (m_Tab == kShrines && p.x && m_Search.n) { m_Search.Clear(); Fill(); Play(Sfx::Cancel); return true; }
-        if (p.a && m_Count) { m_Level = 1; m_Offer = 0; Play(Sfx::Decide); }
+        if (p.a && m_Count && !OnlyRegions()) { m_Level = 1; m_Offer = 0; Play(Sfx::Decide); }
         return true;
     }
 
@@ -96,17 +101,20 @@ public:
     unsigned CountForTest() const { return m_Count; }
     Str<64> RegionForTest(unsigned t) const { return RegionText(t); }
     Str<64> ExactForTest(unsigned t) const { Str<64> line; Str<200> more; ExactText(t, Ask(t), line, more); return line; }
+    bool NeededForTest(unsigned t) const { return Has(m_Needed, t); }
     unsigned TargetForTest() const { return m_Count ? Target() : HintBook::kTargets; }
 
     void Draw(Canvas& c) {
         const float open = m_Age >= 8 ? 1.0f : static_cast<float>(m_Age) / 8.0f;
         c.RectV(0, 0, 1280, 720, {0.01f, 0.03f, 0.04f, 0.74f * open}, {0.0f, 0.0f, 0.0f, 0.84f * open});
-        static const char* const kNames[kTabs] = {"Special Items", "Shrines", "Divine Beasts"};
-        Header(c, "Hints", "SHEIKAH SLATE", kNames, kTabs, m_Tab);
+        static const char* const kNames[kTabs] = {"Special Items", "Shrines", "Divine Beasts", "Regions"};
+        if (OnlyRegions()) Header(c, "Hints", "SHEIKAH SLATE", kNames + kRegions, 1, 0);
+        else Header(c, "Hints", "SHEIKAH SLATE", kNames, kTabs, m_Tab);
         static const char* const kHelp[kTabs] = {"Things there is only one of. Where did they end up?",
                                                  "Which entrance leads to the shrine you are looking for?",
-                                                 "Which entrance leads to each Divine Beast?"};
-        SectionTitle(c, kHelp[m_Tab]);
+                                                 "Which entrance leads to each Divine Beast?",
+                                                 "Is there anything you still need? Hyrule Castle, where Ganon is, doesn't count."};
+        SectionTitle(c, OnlyRegions() ? "What you need to win can only be in some regions, and on the Great Plateau." : kHelp[m_Tab]);
         DrawBalance(c);
         DrawList(c);
         DrawSide(c);
@@ -116,7 +124,7 @@ public:
     }
 
 private:
-    enum : unsigned { kItems, kShrines, kBeasts, kTabs };
+    enum : unsigned { kItems, kShrines, kBeasts, kRegions, kTabs };
     using Kind = Hints::Kind;
     using Where = Hints::Where;
 
@@ -124,6 +132,17 @@ private:
     HintBook& Book() const { return m_W.run->hints; }
     unsigned Target() const { return m_List[m_Cur[m_Tab]]; }
     bool Done(unsigned t) const { return HintBook::Has(m_W.done, t); }
+    bool OnlyRegions() const { return !Hints::On(m_W.run->values); }         // nothing to buy: only where things can be
+    bool Limited() const { return m_Regions != kAllRegions; }
+    bool Has(uint32_t regions, unsigned target) const { return regions >> (target - Hints::kFirstRegion) & 1; }
+    void FindNeeded() {
+        uint64_t done = m_W.steps;
+        for (unsigned g = 0; g < Route::kGoals; ++g)
+            for (unsigned i = 0; i < Hints::kItemHints; ++i)
+                if (Hints::kItems[i].item == Route::ItemOf(g) && Done(Hints::kFirstItem + i)) done |= Route::One(g);
+        Route::Build(*m_W.run, m_Route, done);
+        m_Needed = Route::RegionsLeft(m_Route, done);
+    }
     Hints::Answer Ask(unsigned t) const { return Hints::Ask(*m_W.run, m_Gates, m_W.cleared, t); }
 
     // ---- names ------------------------------------------------------------
@@ -132,6 +151,7 @@ private:
         return Plain([&](Spoiler::Text& t) { Spoiler::ShrineOrBeast(t, *m_W.names, n); });
     }
     Str<48> Name(unsigned target) const {
+        if (Hints::IsRegion(target)) return RegionName(target - Hints::kFirstRegion);
         if (target < Entrances::kGateCount) return m_Name[target];
         return Plain([&](Spoiler::Text& t) { Spoiler::Item(t, *m_W.names, Hints::kItems[target - Hints::kFirstItem].item); });
     }
@@ -197,6 +217,8 @@ private:
         m_Count = 0;
         if (m_Tab == kItems) {
             for (unsigned i = 0; i < Hints::kItemHints; ++i) if (Hints::Hidden(*m_W.run, i)) m_List[m_Count++] = static_cast<uint8_t>(Hints::kFirstItem + i);
+        } else if (m_Tab == kRegions) {
+            for (unsigned r = 0; r < kMapRegions; ++r) if (r != kPlateauRegion) m_List[m_Count++] = static_cast<uint8_t>(Hints::kFirstRegion + r);
         } else if (m_Tab == kBeasts) {
             for (unsigned b = 0; b < kBeastCount; ++b) m_List[m_Count++] = static_cast<uint8_t>(Hints::kFirstBeast + b);
         } else {
@@ -220,7 +242,8 @@ private:
 
     void Offers(const Pad& p) {
         Kind k[2];
-        const unsigned n = OffersOf(Target(), k), t = Target();
+        const unsigned t = Target(), n = OnlyRegions() ? 0 : OffersOf(t, k);
+        if (!n) return;
         if (m_Offer >= n) m_Offer = 0;
         if ((p.up || p.down) && n > 1) { m_Offer ^= 1; Play(Sfx::Cursor); }
         if (!p.a) return;
@@ -258,6 +281,7 @@ private:
     // ---- drawing ----------------------------------------------------------
 
     void DrawBalance(Canvas& c) {
+        if (OnlyRegions()) return;
         Str<80> s; s.Add("You have ").Add(Amount(m_W.balance).s);
         c.Text(c.fonts->body, 1208, 181, 25, s.s, Pal::kGold, Align::Right);
         if (m_Tab == kShrines && m_Search.n) {
@@ -274,6 +298,12 @@ private:
         const int cur = m_Cur[m_Tab], top = m_Top[m_Tab];
         for (int i = top; i < static_cast<int>(m_Count) && i < top + kVisible; ++i) {
             const unsigned t = m_List[i];
+            if (Hints::IsRegion(t)) {
+                const bool known = Hints::Known(Book(), t, Kind::Region), out = !Has(m_Regions, t);
+                ListRow(c, i - top, i == cur, Name(t).s, known ? Has(m_Needed, t) ? "Something Needed" : "Nothing Needed" : out ? "No Key Items" : "",
+                        known ? Has(m_Needed, t) : !out);
+                continue;
+            }
             const char* state = Done(t) ? (t < Hints::kFirstItem ? "Finished" : "Found") : Hints::Known(Book(), t, Kind::Exact) ? "Position Known" :
                                 Hints::Known(Book(), t, Kind::Region) ? "Region Known" : "";
             ListRow(c, i - top, i == cur, Name(t).s, state, !Done(t));
@@ -287,11 +317,18 @@ private:
         const bool item = t >= Hints::kFirstItem;
         float y = Side(c, Name(t).s);
         Kind k[2];
-        const unsigned n = OffersOf(t, k);
-        if (Hints::Sold(t, Kind::Region))
+        const unsigned n = OnlyRegions() ? 0 : OffersOf(t, k);
+        if (Hints::IsRegion(t)) {
+            const bool known = Hints::Known(Book(), t, Kind::Region);
+            if (Limited()) y = Fact(c, y, "Key items", Has(m_Regions, t) ? "Can be here" : "None are here");
+            if (n) y = Fact(c, y, "What you still need", !known ? "?" : Has(m_Needed, t) ? "Something is here" : "Nothing is here");
+            c.Wrapped(f, 764, y, 21, 422, 26, known && !Has(m_Needed, t) ? "You can win without going there." : known ? "An item, a Divine Beast or a shrine on the way to Ganon." :
+                      Limited() && !Has(m_Regions, t) ? "A Divine Beast you need can still be here." : "", Pal::kDim);
+        } else if (Hints::Sold(t, Kind::Region))
             y = Fact(c, y, item ? "Region" : "Region of the entrance", Hints::Known(Book(), t, Kind::Region) ? RegionText(t).s : "?");
         const char* label = item ? "Exact position" : "Entrance";
-        if (Hints::Known(Book(), t, Kind::Exact)) {
+        if (Hints::IsRegion(t)) {                          // said above
+        } else if (Hints::Known(Book(), t, Kind::Exact)) {
             Str<64> line; Str<200> more;
             ExactText(t, Ask(t), line, more);
             y = Fact(c, y, label, line.s);
@@ -305,7 +342,8 @@ private:
             const int price = Hints::Price(Vals(), t, k[i]);
             Row(c, 756, at, 438, on, m_Level != 0);
             c.Text(f, 772, at + 8, 25,
-                   k[i] == Kind::Region ? "Region"
+                   Hints::IsRegion(t)   ? "Check This Region"
+                   : k[i] == Kind::Region ? "Region"
                    : item               ? "Exact Position"
                                         : "Exact Entrance",
                    on        ? Pal::kSelect
@@ -324,7 +362,8 @@ private:
         c.Text(f, 640, 278, 32, s.s, Pal::kText, Align::Center);
         const bool item = Target() >= Hints::kFirstItem;
         Str<96> what;
-        what.Add(m_Kind == Kind::Region ? (item ? "Region" : "Region of the entrance")
+        what.Add(Hints::IsRegion(Target())   ? "Anything needed in"
+                 : m_Kind == Kind::Region ? (item ? "Region" : "Region of the entrance")
                  : item                 ? "Exact position"
                                         : "Exact entrance")
             .Add(":  ")
@@ -337,7 +376,7 @@ private:
     void DrawFooter(Canvas& c) {
         H h[5] = {}; int n = 0;
         if (!m_Typing && !m_Confirm) {
-            if (m_Count) h[n++] = {Icon::A, "Select"};
+            if (m_Count && !OnlyRegions()) h[n++] = {Icon::A, "Select"};
             if (m_Tab == kShrines && !m_Level) {
                 h[n++] = {Icon::Y, "Search"};
                 if (m_Search.n) h[n++] = {Icon::X, "Show All"};
@@ -356,6 +395,8 @@ private:
     uint64_t m_ForSeed = 0;
     float m_StarAt[3] = {};
     Entrances::Map m_Gates = {};
+    Route::Steps m_Route = {};
+    uint32_t m_Regions = 0, m_Needed = 0;                  // that can have what Link needs; that do, and he hasn't got it yet
     Str<24> m_Search;
     Str<48> m_Name[Entrances::kGateCount];
     uint8_t m_List[HintBook::kTargets] = {};
