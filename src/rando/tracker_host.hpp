@@ -59,9 +59,15 @@ inline void Remember(Run& r, bool saving) {
     Lock lock;
     Summary::Look(r.record, done, g_Clock.Ms(), looks == kFirst && !saving);
 }
+#if SELF_TEST == 2
+inline bool g_Over = false;                    // "sd:/over.txt" is there: as if Ganon was defeated
+#endif
 inline void WatchEnd(Run& r) {
     if (!r.active) return;
-    const bool over = GanonDefeated();
+    bool over = GanonDefeated();
+#if SELF_TEST == 2
+    over = over || g_Over;
+#endif
     bool now;
     uint32_t ms;
     { Lock lock; now = g_Clock.Ended(over); ms = g_Clock.Ms(); }

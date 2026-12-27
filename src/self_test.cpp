@@ -190,6 +190,11 @@ void ReadAutopilot() {
             Rando::Store(D::g_OrderAsked, 1);
         }
     }
+    static unsigned s_Turn = 0;
+    if (char over[4] = {}; !Rando::Tracker::impl::g_Over && s_Turn++ % 32 == 0) {
+        size_t m = 0;
+        Rando::Tracker::impl::g_Over = base::ReadWhole("sd:/over.txt", over, sizeof(over) - 1, m) && m;
+    }
     static int s_Warp = 0;
     if (stick[2] && stick[2] != s_Warp && Rando::CurrentRun().active) {
         s_Warp = stick[2];
