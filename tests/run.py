@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 INC = os.path.join(ROOT, 'src')
 sys.path.insert(0, ROOT)
-from build import SDK  # noqa: E402
+from build import SDK, need_sdk  # noqa: E402
 TESTS = ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test',
          'hint_test', 'stats_test', 'tracker_test', 'shop_test', 'message_test', 'route_test', 'old_runs_test')
 OLD_RUNS = 'e92c1f15'         # what old_runs_test.cpp printed with the headers of 1.1.0
@@ -45,6 +45,7 @@ def messages(romfs, to):
 
 
 def main():
+    need_sdk()
     keep = '--keep' in sys.argv
     if keep:
         sys.argv.remove('--keep')

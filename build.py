@@ -13,9 +13,13 @@ PLACES = [os.path.join(HERE, *up, 'BOTW-ModdingSDK') for up in (['..'], ['..', '
 SDK = os.path.abspath(os.environ.get('BOTW_MODDING_SDK') or next((p for p in PLACES if os.path.isdir(p)), PLACES[0]))
 
 
-def main():
+def need_sdk():
     if not os.path.isdir(SDK):
         sys.exit(f'BOTW-ModdingSDK is missing: {SDK}')
+
+
+def main():
+    need_sdk()
     sys.path.insert(0, os.path.join(SDK, 'build_tools'))
     import sdk
     src = os.path.join(HERE, 'src')
