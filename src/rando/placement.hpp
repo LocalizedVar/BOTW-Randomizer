@@ -77,7 +77,13 @@ inline constexpr QuestItems kQuestItems = [] {
     for (unsigned i = 0; i < QuestTable::kQuestCount; ++i) q.item[i] = ItemNamed(QuestTable::kQuests[i].vanilla);
     return q;
 }();
-static_assert([] { for (uint16_t i : kQuestItems.item) if (i >= kItemCount) return false; return true; }(), "gen_chest_table.py must know what the quests give");
+static_assert(
+    [] {
+        for (uint16_t i : kQuestItems.item)
+            if (i >= kItemCount) return false;
+        return true;
+    }(),
+    "gen_chest_table.py must know what the quests give");
 
 // Who gives it: the bit of the setting Progression Rewards (Val::From...).
 inline constexpr int RewardGroup(unsigned spot) {
@@ -209,14 +215,8 @@ inline void VanillaPlacement(Placement& out) {
     out.oldMan = kNoItem;
 }
 
-// Chests Shuffled: chests and progression events trade items, and the Old Man
-// gives what the Paraglider pushed out of its chest. Random: everyone rolls.
-// Chests Vanilla with random events: the events keep the usual rewards among
-// themselves and roll the rest.
-//
-// Only the rewards picked in the settings take part; the others stay kNoItem, the usual. Koroks bring
-// more places than things. Without them and with Chests Vanilla there would only be the usual rewards
-// to go round, so every third orb, heart and vessel makes way for a rolled item.
+// The chests of one group (kLater and the like: `group`) trade what they hold among themselves; Random: each rolls one of those things.
+// For chests that not every world has, so that the others get the same with and without them.
 inline void ShuffleGroup(const Values& vals, uint64_t seed, uint16_t group, const char* stream, Placement& out) {
     if (!HasDlc(vals) || vals[Id::Chests] == Val::ChestsVanilla) return;
     const bool roll = vals[Id::Chests] == Val::ChestsRandom;
@@ -237,128 +237,136 @@ inline void ShuffleGroup(const Values& vals, uint64_t seed, uint16_t group, cons
     }
 }
 
-inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
-    VanillaPlacement(out);
-    const int mode = vals[Id::Chests], old = vals[Id::OldMan];
-    const bool roll = mode != Val::ChestsShuffled;
+// What Distribute hands out, and where. Places are numbered: chests, then spots.
+struct Handout {
+    uint16_t place[kChestCount + kSpotCount], bag[kChestCount + kSpotCount], special[kSpotCount + kMostSlots];
+    bool done[kChestCount + kSpotCount];
+    unsigned places, n, specials, chests;      // how many places; things in the bag; specials; how many of the places are chests
+    SplitMix64 fill;
 
-    // The Paraglider's chest first: nothing that must exist may land in it.
-    if (old != Val::OldManVanilla) {
-        auto fits = [&](const Entry& c) {
-            if (!(c.flags & kParaglider) || (c.flags & kFixed)) return false;
-            return old == Val::OldManAll || ((c.flags & kShrine) != 0) == (old == Val::OldManShrine);
-        };
-        unsigned eligible = 0;
-        for (const Entry& c : kChests) eligible += fits(c);
-        unsigned pick = Stream(seed, "paraglider").Below(eligible);
-        for (unsigned i = 0; i < kChestCount && out.paragliderChest < 0; ++i)
-            if (fits(kChests[i]) && pick-- == 0) out.paragliderChest = static_cast<int>(i);
+    void Put(Placement& out, unsigned at, uint16_t item) {
+        if (at < kChestCount) out.item[at] = item; else out.spot[at - kChestCount] = item;
+        done[at] = true;
     }
-
-    // Places are numbered: chests, then spots.
-    static uint16_t s_Place[kChestCount + kSpotCount], s_Bag[kChestCount + kSpotCount], s_Special[kSpotCount + kMostSlots];
-    static bool s_Done[kChestCount + kSpotCount];
-    auto put = [&](unsigned place, uint16_t item) {
-        if (place < kChestCount) out.item[place] = item; else out.spot[place - kChestCount] = item;
-        s_Done[place] = true;
-    };
-    for (bool& d : s_Done) d = false;
-
-    SplitMix64 fill = Stream(seed, "fillers");
-    auto filler = [&]() -> uint16_t {            // an ore, food or monster part
+    uint16_t Common() {                        // an ore, food or monster part
         unsigned total = 0, i = 0;
         for (const Filler& f : kFillers) total += f.weight;
         unsigned r = fill.Below(total);
         while (r >= kFillers[i].weight) r -= kFillers[i++].weight;
         return kFillers[i].item;
-    };
+    }
+};
 
-    unsigned places = 0, n = 0, specials = 0;
+inline void PickParagliderChest(const Values& vals, uint64_t seed, Placement& out) {
+    const int old = vals[Id::OldMan];
+    if (old == Val::OldManVanilla) return;
+    auto fits = [&](const Entry& c) {
+        if (!(c.flags & kParaglider) || (c.flags & kFixed)) return false;
+        return old == Val::OldManAll || ((c.flags & kShrine) != 0) == (old == Val::OldManShrine);
+    };
+    unsigned eligible = 0;
+    for (const Entry& c : kChests) eligible += fits(c);
+    unsigned pick = Stream(seed, "paraglider").Below(eligible);
+    for (unsigned i = 0; i < kChestCount && out.paragliderChest < 0; ++i)
+        if (fits(kChests[i]) && pick-- == 0) out.paragliderChest = static_cast<int>(i);
+}
+// The chests as places, and what is in them into the bag.
+inline void TakeChests(const Values& vals, Handout& h) {
+    const int mode = vals[Id::Chests];
+    const bool roll = mode != Val::ChestsShuffled;
     for (unsigned i = 0; i < kChestCount; ++i) {
         if ((kChests[i].flags & kFixed) || !InPool(kChests[i], vals)) continue;
-        if (mode != Val::ChestsVanilla) s_Place[places++] = static_cast<uint16_t>(i);
+        if (mode != Val::ChestsVanilla) h.place[h.places++] = static_cast<uint16_t>(i);
         const uint16_t it = kChests[i].item;
         if (roll) {                              // every distinct item once
             bool seen = false;
-            for (unsigned k = 0; k < n && !seen; ++k) seen = s_Bag[k] == it;
+            for (unsigned k = 0; k < h.n && !seen; ++k) seen = h.bag[k] == it;
             if (seen) continue;
         }
-        s_Bag[n++] = it;
+        h.bag[h.n++] = it;
     }
-    const unsigned chests = places;
-    if (vals[Id::Progression]) {
-        const bool koroks = (vals[Id::Progression] & Val::FromKoroks) != 0, thin = !koroks && mode == Val::ChestsVanilla;
-        unsigned nth[3] = {};
-        for (unsigned s = 0; s < kSpotCount; ++s) {
-            if (!SpotPicked(s, vals)) continue;
-            if (GivesSouls(vals) && s >= kFirstChampion && s < kFirstHeart) out.spot[s] = static_cast<uint16_t>(kFirstSoul + s - kFirstChampion);
-            else s_Place[places++] = static_cast<uint16_t>(kChestCount + s);
-            const uint16_t was = SpotVanilla(s);
-            if (IsSpecial(was)) {
-                bool less = false;
-                for (unsigned k = 0; thin && k < 3; ++k) if (was == kSpecials[k]) less = ++nth[k] % 3 == 0;
-                if (less) continue;
-                if (!IsKorok(s) || s < kFirstKorok + kSeedCount) s_Special[specials++] = was;
-                continue;
-            }
-            bool seen = false;                   // a side quest's: one more thing in the bag
-            for (unsigned k = 0; roll && k < n && !seen; ++k) seen = s_Bag[k] == was;
-            if (!seen) s_Bag[n++] = was;
+    h.chests = h.places;
+}
+// The rewards of progression events as places. What they give goes to the specials or into the bag.
+inline void TakeRewards(const Values& vals, uint64_t seed, Handout& h, Placement& out) {
+    const int mode = vals[Id::Chests];
+    const bool roll = mode != Val::ChestsShuffled;
+    const bool koroks = (vals[Id::Progression] & Val::FromKoroks) != 0, thin = !koroks && mode == Val::ChestsVanilla;
+    unsigned nth[3] = {};
+    for (unsigned s = 0; s < kSpotCount; ++s) {
+        if (!SpotPicked(s, vals)) continue;
+        if (GivesSouls(vals) && s >= kFirstChampion && s < kFirstHeart) out.spot[s] = static_cast<uint16_t>(kFirstSoul + s - kFirstChampion);
+        else h.place[h.places++] = static_cast<uint16_t>(kChestCount + s);
+        const uint16_t was = SpotVanilla(s);
+        if (IsSpecial(was)) {
+            bool less = false;
+            for (unsigned k = 0; thin && k < 3; ++k) if (was == kSpecials[k]) less = ++nth[k] % 3 == 0;
+            if (less) continue;
+            if (!IsKorok(s) || s < kFirstKorok + kSeedCount) h.special[h.specials++] = was;
+            continue;
         }
-        // Only the Divine Beasts, and four of their eight places are for souls: the hearts are gone then.
-        for (unsigned k = specials; thin && specials > places && k-- > 0;) if (s_Special[k] == kHeartItem) s_Special[k] = s_Special[--specials];
-        for (unsigned k = 0; koroks && k < kSlotCount; ++k)
-            for (int i = SlotsToFind(vals, k); i > 0; --i) s_Special[specials++] = static_cast<uint16_t>(kFirstSlot + k);
-        // Fewer seeds than Koroks, and no money for a quest: that can leave the bag short of items.
-        if (!roll) while (n < places - specials) s_Bag[n++] = filler();
-        // Without Koroks it can be too full, as Champions with a soul to give take nothing else.
-        SplitMix64 spare = Stream(seed, "chests/spare");
-        while (!roll && n > places - specials) {
-            const unsigned k = spare.Below(n);
-            if (IsPlenty(s_Bag[k])) s_Bag[k] = s_Bag[--n];
-        }
+        bool seen = false;                   // a side quest's: one more thing in the bag
+        for (unsigned k = 0; roll && k < h.n && !seen; ++k) seen = h.bag[k] == was;
+        if (!seen) h.bag[h.n++] = was;
     }
-    if (places) {
-        SplitMix64 rng = Stream(seed, "chests/main");
-        auto shuffle = [&](uint16_t* v, unsigned count) {
-            for (unsigned i = count; i-- > 1;) {
-                const unsigned j = rng.Below(i + 1);
-                const uint16_t t = v[i]; v[i] = v[j]; v[j] = t;
-            }
-        };
-        // 1. The specials, over every place that may hold one.
-        if (specials) {
-            shuffle(s_Special, specials);
-            unsigned open = 0;
-            static uint16_t s_Open[kChestCount + kSpotCount];
-            for (unsigned i = 0; i < places; ++i) {
-                const unsigned at = s_Place[i];
-                if (at >= kChestCount || (ChestTakesSpecials(kChests[at]) && static_cast<int>(at) != out.paragliderChest)) s_Open[open++] = s_Place[i];
-            }
-            shuffle(s_Open, open);
-            for (unsigned i = 0; i < specials; ++i) put(s_Open[i], s_Special[i]);
-        }
-        // 2. The other rewards, which don't take everything. 3. The chests.
-        if (!roll) shuffle(s_Bag, n);
-        unsigned used = 0;
-        for (unsigned i = chests; i < places + chests; ++i) {
-            const unsigned at = s_Place[i < places ? i : i - places];
-            if (s_Done[at]) continue;
-            const bool spot = at >= kChestCount;
-            if (roll && spot && IsKorok(at - kChestCount)) { put(at, filler()); continue; }
-            if (roll) {
-                unsigned k = rng.Below(n);
-                while (spot && !SpotTakes(at - kChestCount, s_Bag[k])) k = rng.Below(n);
-                put(at, s_Bag[k]);
-                continue;
-            }
-            unsigned k = used;
-            while (spot && k < n && !SpotTakes(at - kChestCount, s_Bag[k])) ++k;
-            if (k >= n) { put(at, filler()); continue; }
-            const uint16_t t = s_Bag[k]; s_Bag[k] = s_Bag[used]; s_Bag[used++] = t;
-            put(at, t);
-        }
+    // Only the Divine Beasts, and four of their eight places are for souls: the hearts are gone then.
+    for (unsigned k = h.specials; thin && h.specials > h.places && k-- > 0;) if (h.special[k] == kHeartItem) h.special[k] = h.special[--h.specials];
+    for (unsigned k = 0; koroks && k < kSlotCount; ++k)
+        for (int i = SlotsToFind(vals, k); i > 0; --i) h.special[h.specials++] = static_cast<uint16_t>(kFirstSlot + k);
+    // Fewer seeds than Koroks, and no money for a quest: that can leave the bag short of items.
+    if (!roll) while (h.n < h.places - h.specials) h.bag[h.n++] = h.Common();
+    // Without Koroks it can be too full, as Champions with a soul to give take nothing else.
+    SplitMix64 spare = Stream(seed, "chests/spare");
+    while (!roll && h.n > h.places - h.specials) {
+        const unsigned k = spare.Below(h.n);
+        if (IsPlenty(h.bag[k])) h.bag[k] = h.bag[--h.n];
     }
+}
+inline void HandOut(const Values& vals, uint64_t seed, Handout& h, Placement& out) {
+    const bool roll = vals[Id::Chests] != Val::ChestsShuffled;
+    SplitMix64 rng = Stream(seed, "chests/main");
+    auto shuffle = [&](uint16_t* v, unsigned count) {
+        for (unsigned i = count; i-- > 1;) {
+            const unsigned j = rng.Below(i + 1);
+            const uint16_t t = v[i]; v[i] = v[j]; v[j] = t;
+        }
+    };
+    // 1. The specials, over every place that may hold one.
+    if (h.specials) {
+        shuffle(h.special, h.specials);
+        unsigned open = 0;
+        static uint16_t s_Open[kChestCount + kSpotCount];
+        for (unsigned i = 0; i < h.places; ++i) {
+            const unsigned at = h.place[i];
+            if (at >= kChestCount || (ChestTakesSpecials(kChests[at]) && static_cast<int>(at) != out.paragliderChest)) s_Open[open++] = h.place[i];
+        }
+        shuffle(s_Open, open);
+        for (unsigned i = 0; i < h.specials; ++i) h.Put(out, s_Open[i], h.special[i]);
+    }
+    // 2. The other rewards, which don't take everything. 3. The chests.
+    if (!roll) shuffle(h.bag, h.n);
+    unsigned used = 0;
+    for (unsigned i = h.chests; i < h.places + h.chests; ++i) {
+        const unsigned at = h.place[i < h.places ? i : i - h.places];
+        if (h.done[at]) continue;
+        const bool spot = at >= kChestCount;
+        if (roll && spot && IsKorok(at - kChestCount)) { h.Put(out, at, h.Common()); continue; }
+        if (roll) {
+            unsigned k = rng.Below(h.n);
+            while (spot && !SpotTakes(at - kChestCount, h.bag[k])) k = rng.Below(h.n);
+            h.Put(out, at, h.bag[k]);
+            continue;
+        }
+        unsigned k = used;
+        while (spot && k < h.n && !SpotTakes(at - kChestCount, h.bag[k])) ++k;
+        if (k >= h.n) { h.Put(out, at, h.Common()); continue; }
+        const uint16_t t = h.bag[k]; h.bag[k] = h.bag[used]; h.bag[used++] = t;
+        h.Put(out, at, t);
+    }
+}
+// The Paraglider goes into its chest, and the Old Man gets something to give.
+inline void PlaceParaglider(const Values& vals, uint64_t seed, Placement& out) {
+    const int mode = vals[Id::Chests];
     if (out.paragliderChest < 0) return;
 
     // The Paraglider: exactly one. What it displaced goes to the Old Man. If that
@@ -366,7 +374,8 @@ inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
     // it first trades places with something from another chest.
     if (mode == Val::ChestsShuffled && !IsInventoryItem(out.item[out.paragliderChest])) {
         auto fits = [&](unsigned i) {
-            return !(kChests[i].flags & kFixed) && InPool(kChests[i], vals) && IsInventoryItem(out.item[i]) && !IsSpecial(out.item[i]) && !NeedsStandIn(out.item[i]);
+            return !(kChests[i].flags & kFixed) && InPool(kChests[i], vals) && IsInventoryItem(out.item[i]) && !IsSpecial(out.item[i]) &&
+                   !NeedsStandIn(out.item[i]);
         };
         unsigned count = 0;
         for (unsigned i = 0; i < kChestCount; ++i) count += fits(i);
@@ -392,6 +401,30 @@ inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
     unsigned g = Stream(seed, "old_man").Below(gifts);
     for (unsigned i = 0; i < kItemCount; ++i)
         if (gift(i) && g-- == 0) { out.oldMan = static_cast<uint16_t>(i); break; }
+}
+
+// Chests Shuffled: chests and progression events trade items, and the Old Man
+// gives what the Paraglider pushed out of its chest. Random: everyone rolls.
+// Chests Vanilla with random events: the events keep the usual rewards among
+// themselves and roll the rest.
+//
+// Only the rewards picked in the settings take part; the others stay kNoItem, the usual. Koroks bring
+// more places than things. Without them and with Chests Vanilla there would only be the usual rewards
+// to go round, so every third orb, heart and vessel makes way for a rolled item.
+//
+// Afterwards every special there is lies somewhere, once, and only where Link can get it. The order in which numbers are drawn may not change,
+// or an old seed gives another world. datagen/shuffle.py does the same.
+inline void Distribute(const Values& vals, uint64_t seed, Placement& out) {
+    static Handout h;
+    h.places = h.n = h.specials = h.chests = 0;
+    for (bool& d : h.done) d = false;
+    h.fill = Stream(seed, "fillers");
+    VanillaPlacement(out);
+    PickParagliderChest(vals, seed, out);      // first: nothing that must exist may land in it
+    TakeChests(vals, h);
+    if (vals[Id::Progression]) TakeRewards(vals, seed, h, out);
+    if (h.places) HandOut(vals, seed, h, out);
+    PlaceParaglider(vals, seed, out);
 }
 
 // Any chest that `fits`, -1: none.
@@ -460,7 +493,8 @@ inline void SpreadHearts(const Values& vals, uint64_t seed, Placement& out) {
         if (isNear ? open && (seeds ? at == kSeedItem : IsCommon(at)) : at == kHeartItem) (isNear ? s_Near[near++] : s_Far[far++]) = &at;
     };
     for (unsigned i = 0; i < kChestCount; ++i)
-        look(out.item[i], !IsExtra(kChests[i]), vals[Id::Chests] != Val::ChestsVanilla && ChestTakesSpecials(kChests[i]) && static_cast<int>(i) != out.paragliderChest);
+        look(out.item[i], !IsExtra(kChests[i]),
+             vals[Id::Chests] != Val::ChestsVanilla && ChestTakesSpecials(kChests[i]) && static_cast<int>(i) != out.paragliderChest);
     for (unsigned s = 0; s < kSpotCount; ++s) {
         look(out.spot[s], IsNearSpot(s), true);
         have += out.spot[s] == kNoItem && IsNearSpot(s) && SpotVanilla(s) == kHeartItem;
@@ -485,7 +519,8 @@ inline void PlaceMasterSword(const Values& vals, uint64_t seed, Placement& out) 
     if (vals[Id::MasterSword] != Val::SwordChest) return;
     SplitMix64 rng = Stream(seed, "master_sword");
     const int at = AnyChest(rng, [&](unsigned i) {
-        return ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest && !IsAbility(out.item[i]);
+        return ChestTakesSpecials(kChests[i]) && !IsExtra(kChests[i]) && !(kChests[i].flags & kFirst) && static_cast<int>(i) != out.paragliderChest &&
+               !IsAbility(out.item[i]);
     });
     if (at < 0) return;
     const uint16_t was = out.item[at];

@@ -41,7 +41,9 @@ inline int Find(uintptr_t numbers, const Pouch::PlainSafeString& key, uint32_t h
     if (count <= 0 || count > 65536 || !Plausible(list)) return -1;
     for (int i = 0; i < count; ++i) {
         const uintptr_t flag = reinterpret_cast<const uintptr_t*>(list)[i], table = Plausible(flag) ? *reinterpret_cast<const uintptr_t*>(flag) : 0;
-        if (Plausible(table) && reinterpret_cast<uint32_t (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in::flagSet::getHash))(flag) == hash) return i;
+        if (Plausible(table) &&
+            reinterpret_cast<uint32_t (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in::flagSet::getHash))(flag) == hash)
+            return i;
     }
     return -1;
 }

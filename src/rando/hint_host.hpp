@@ -91,7 +91,8 @@ inline uint32_t PlaceStar() {
         room = Plausible(mark) && !(*reinterpret_cast<const uint32_t*>(mark + game::in::mapMenu::stampFlags) & 0x10);
     }
     if (!room) return kStarFull;
-    reinterpret_cast<void (*)(uintptr_t, int, const float*, bool)>(fn)(map, kStarStamp, g_StarAt, false);      // (the last one only in 1.6.0, for stamps Link sets himself)
+    reinterpret_cast<void (*)(uintptr_t, int, const float*, bool)>(fn)(map, kStarStamp, g_StarAt,
+                                                                       false);    // (the last one only in 1.6.0, for stamps Link sets himself)
     return kStarPlaced;
 }
 

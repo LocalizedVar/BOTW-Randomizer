@@ -267,7 +267,8 @@ private:
     }
     void DrawList(Canvas& c) {
         if (!m_Count) {
-            c.Text(c.fonts->body, 380, kTop + 20, 27, m_Tab == kItems ? "No special items are hidden in this run" : "Nothing by that name", Pal::kDim, Align::Center);
+            c.Text(c.fonts->body, 380, kTop + 20, 27, m_Tab == kItems ? "No special items are hidden in this run" : "Nothing by that name", Pal::kDim,
+                   Align::Center);
             return;
         }
         const int cur = m_Cur[m_Tab], top = m_Top[m_Tab];
@@ -303,7 +304,13 @@ private:
             const bool on = m_Level && m_Offer == i, known = Hints::Known(Book(), t, k[i]);
             const int price = Hints::Price(Vals(), t, k[i]);
             Row(c, 756, at, 438, on, m_Level != 0);
-            c.Text(f, 772, at + 8, 25, k[i] == Kind::Region ? "Region" : item ? "Exact Position" : "Exact Entrance", on ? Pal::kSelect : m_Level ? Pal::kText : Pal::kDim);
+            c.Text(f, 772, at + 8, 25,
+                   k[i] == Kind::Region ? "Region"
+                   : item               ? "Exact Position"
+                                        : "Exact Entrance",
+                   on        ? Pal::kSelect
+                   : m_Level ? Pal::kText
+                             : Pal::kDim);
             const Str<48> cost = Amount(price);
             const bool star = known && k[i] == Kind::Exact && Ask(t).star;
             c.Text(f, 1180, at + 10, 22, star ? "Mark Again" : known ? "Known" : price ? cost.s : "Free",
@@ -316,7 +323,12 @@ private:
         Str<96> s; s.Add("Spend ").Add(Amount(Hints::Price(Vals(), Target(), m_Kind)).s).Ch('?');
         c.Text(f, 640, 278, 32, s.s, Pal::kText, Align::Center);
         const bool item = Target() >= Hints::kFirstItem;
-        Str<96> what; what.Add(m_Kind == Kind::Region ? (item ? "Region" : "Region of the entrance") : item ? "Exact position" : "Exact entrance").Add(":  ").Add(Name(Target()).s);
+        Str<96> what;
+        what.Add(m_Kind == Kind::Region ? (item ? "Region" : "Region of the entrance")
+                 : item                 ? "Exact position"
+                                        : "Exact entrance")
+            .Add(":  ")
+            .Add(Name(Target()).s);
         c.TextFit(f, 640 - 250, 330, 24, 500, what.s, Pal::kDim);
         const H h[2] = {{Icon::A, "Buy Hint"}, {Icon::B, "Cancel"}};
         const float w = c.HintWidth(h[0].i, h[0].t) + 40 + c.HintWidth(h[1].i, h[1].t);

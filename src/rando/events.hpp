@@ -60,6 +60,8 @@ inline void BuildNames() {
 // The hand-outs we control. Item(): what the current run gives there, as an
 // index into kItemNames, or -1 for the vanilla item.
 struct Patch { const char* flowchart; uint16_t event; const char* key; const char* vanilla; };
+// Which of kPatches gives what (Item).
+enum : unsigned { kOldMan = 0, kFirstMonk = 1, kFirstTrade = 4, kFirstFreed = 6, kFirstFound = 10 };
 inline constexpr Patch kPatches[] = {      // datagen/check_events.py compares these with the RomFS
     // The Old Man's Paraglider (Demo154_0), when it is in a chest instead.
     {"FindDungeon", 3, "CheckTargetActorName", "PlayerStole2"},
@@ -87,17 +89,21 @@ inline constexpr Patch kPatches[] = {      // datagen/check_events.py compares t
 // Where Hestu, and the scenes around him, look whether Link has a Korok Seed. With Slot Up items
 // to find (slots.hpp) he looks for something Link never has, and so asks for nothing and gives nothing.
 struct SeedCheck { const char* flowchart; uint16_t event; };
-inline constexpr SeedCheck kSeedChecks[] = {  // datagen/check_events.py compares these, too
-    {"Npc_OldKorok", 12}, {"Npc_OldKorok", 83}, {"Npc_OldKorok", 103}, {"Npc_OldKorok", 125}, {"Npc_OldKorok", 142}, {"Npc_OldKorok", 208}, {"Npc_OldKorok", 237},
-    {"OldKorok_Help", 33}, {"OldKorok_Help", 119}, {"OldKorok_Help", 121}, {"OldKorok_Help", 131}, {"OldKorok_Help", 145}, {"OldKorok_Help", 152}, {"OldKorok_Help", 160},
-    {"OldKorok_Help", 162}, {"Npc_OldKorok_Forest", 0}, {"Npc_OldKorok_Rvs", 0}, {"Npc_OldKorok_WetLand", 0},
+inline constexpr SeedCheck kSeedChecks[] = {
+    // datagen/check_events.py compares these, too
+    {"Npc_OldKorok", 12},   {"Npc_OldKorok", 83},   {"Npc_OldKorok", 103},  {"Npc_OldKorok", 125},      {"Npc_OldKorok", 142},   {"Npc_OldKorok", 208},
+    {"Npc_OldKorok", 237},  {"OldKorok_Help", 33},  {"OldKorok_Help", 119}, {"OldKorok_Help", 121},     {"OldKorok_Help", 131},  {"OldKorok_Help", 145},
+    {"OldKorok_Help", 152}, {"OldKorok_Help", 160}, {"OldKorok_Help", 162}, {"Npc_OldKorok_Forest", 0}, {"Npc_OldKorok_Rvs", 0}, {"Npc_OldKorok_WetLand", 0},
 };
 // All of them: those above, the side quests' rewards (quest_table.hpp), Hestu's.
 inline constexpr unsigned kOwnCount = sizeof(kPatches) / sizeof(kPatches[0]), kFirstSeedCheck = kOwnCount + QuestTable::kCallCount,
                           kPatchCount = kFirstSeedCheck + sizeof(kSeedChecks) / sizeof(kSeedChecks[0]);
 inline constexpr Patch PatchAt(unsigned i) {
     if (i < kOwnCount) return kPatches[i];
-    if (i < kFirstSeedCheck) { const QuestTable::Call& c = QuestTable::kCalls[i - kOwnCount]; return {c.flowchart, c.event, "CheckTargetActorName", c.vanilla}; }
+    if (i < kFirstSeedCheck) {
+        const QuestTable::Call& c = QuestTable::kCalls[i - kOwnCount];
+        return {c.flowchart, c.event, "CheckTargetActorName", c.vanilla};
+    }
     return {kSeedChecks[i - kFirstSeedCheck].flowchart, kSeedChecks[i - kFirstSeedCheck].event, "PorchItemName", "Obj_KorokNuts"};
 }
 
@@ -122,8 +128,13 @@ inline int Item(unsigned patch) {
     const Run& r = CurrentRun();
     if (!r.active) return -1;
     if (patch >= kFirstSeedCheck) return r.values[Id::SlotItems] ? kHintItem : -1;
-    if (patch == 0) return r.placement.oldMan < kItemCount ? r.placement.oldMan : -1;
-    const int spot = patch >= kOwnCount ? static_cast<int>(kFirstQuest + QuestTable::kCalls[patch - kOwnCount].quest) : patch <= 3 ? g_Shrine : patch <= 5 ? g_Trade : patch >= 10 ? g_Korok : static_cast<int>(kFirstChampion + patch - 6);
+    if (patch == kOldMan) return r.placement.oldMan < kItemCount ? r.placement.oldMan : -1;
+    int spot;
+    if (patch >= kOwnCount) spot = static_cast<int>(kFirstQuest + QuestTable::kCalls[patch - kOwnCount].quest);
+    else if (patch >= kFirstFound) spot = g_Korok;
+    else if (patch >= kFirstFreed) spot = static_cast<int>(kFirstChampion + patch - kFirstFreed);
+    else if (patch >= kFirstTrade) spot = g_Trade;
+    else spot = g_Shrine;
     if (spot < 0) return -1;
     const uint16_t item = r.placement.spot[spot];
     return item < kItemCount ? item : -1;
@@ -139,8 +150,8 @@ inline unsigned g_AppliedCount = 0;
 inline void Point(const Applied& a) {
     const int item = Item(a.patch);
     *a.slot = item >= 0 ? reinterpret_cast<uintptr_t>(&g_Names[item]) : a.orig;
-    base::Log(a.patch < kFirstSeedCheck ? "Events: %s event %u gives %s" : "Events: %s event %u looks for %s", PatchAt(a.patch).flowchart, PatchAt(a.patch).event,
-              item >= 0 ? kItemNames[item] : "its vanilla item");
+    base::Log(a.patch < kFirstSeedCheck ? "Events: %s event %u gives %s" : "Events: %s event %u looks for %s", PatchAt(a.patch).flowchart,
+              PatchAt(a.patch).event, item >= 0 ? kItemNames[item] : "its vanilla item");
 }
 inline void Forget(uintptr_t file) {
     unsigned w = 0;

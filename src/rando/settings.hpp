@@ -469,7 +469,9 @@ public:
     }
     Values Done() {
         Values& v = m_Values;
-        if (!Has(Id::Progression)) for (unsigned i : {unsigned{Rewards}, unsigned{Monks}, unsigned{Statues}, unsigned{Champions}, unsigned{BeastHearts}, unsigned{Koroks}}) if (m_Old[i] > 0) v[Id::Progression] = Val::FromAll;
+        if (!Has(Id::Progression))
+            for (unsigned i : {unsigned{Rewards}, unsigned{Monks}, unsigned{Statues}, unsigned{Champions}, unsigned{BeastHearts}, unsigned{Koroks}})
+                if (m_Old[i] > 0) v[Id::Progression] = Val::FromAll;
         if (!Has(Id::World)) {
             const int loose = v[Id::LooseItems], wild = v[Id::WildItems];
             v[Id::World] = loose > Val::LooseSameKind || wild > Val::WildSameKind ? Val::WorldAnything :
@@ -486,9 +488,27 @@ public:
     }
 
 private:
-    enum { Monks, Statues, Champions, BeastHearts, Koroks, Enemies, Paraglider, SkipForbidden, TextSpeed, Abilities, WinBeast, WinChampion, WinMemory, WinMaster, Rewards, kOldCount };
-    static constexpr const char* kOldKeys[kOldCount] = {"monks", "statues", "champions", "beast_hearts", "koroks", "enemies", "paraglider",
-                                                        "skip_forbidden", "text_speed", "link_abilities", "win_beasts", "win_champions", "win_memories", "win_sword", "progression"};
+    enum {
+        Monks,
+        Statues,
+        Champions,
+        BeastHearts,
+        Koroks,
+        Enemies,
+        Paraglider,
+        SkipForbidden,
+        TextSpeed,
+        Abilities,
+        WinBeast,
+        WinChampion,
+        WinMemory,
+        WinMaster,
+        Rewards,
+        kOldCount
+    };
+    static constexpr const char* kOldKeys[kOldCount] = {"monks",      "statues",       "champions",      "beast_hearts", "koroks",
+                                                        "enemies",    "paraglider",    "skip_forbidden", "text_speed",   "link_abilities",
+                                                        "win_beasts", "win_champions", "win_memories",   "win_sword",    "progression"};
     bool Has(Id id) const { return m_Has[static_cast<unsigned>(id)]; }
     Values m_Values = VanillaValues();
     bool m_Has[kSettingCount] = {};

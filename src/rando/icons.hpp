@@ -57,7 +57,12 @@ inline void Shrink(uint8_t* cell, uint32_t w, Get&& get) {
     for (int y = 0; y < kCell; ++y)
         for (int x = 0; x < kCell; ++x) {
             const bool edge = x == 0 || y == 0 || x > kSize || y > kSize;
-            const uint32_t cx = static_cast<uint32_t>(x < 1 ? 0 : x > kSize ? kSize - 1 : x - 1), cy = static_cast<uint32_t>(y < 1 ? 0 : y > kSize ? kSize - 1 : y - 1);
+            const uint32_t cx = static_cast<uint32_t>(x < 1       ? 0
+                                                      : x > kSize ? kSize - 1
+                                                                  : x - 1),
+                           cy = static_cast<uint32_t>(y < 1       ? 0
+                                                      : y > kSize ? kSize - 1
+                                                                  : y - 1);
             // In 48ths of a pixel, so it works for any width.
             const uint32_t x0 = cx * w, x1 = x0 + w, y0 = cy * w, y1 = y0 + w;
             uint64_t s[4] = {}, plain[3] = {}, all = 0;
@@ -228,7 +233,8 @@ private:
     template <class PutCell>
     void Finish(bool ok, PutCell&& put) {
         const Ui::Region r = Place(m_Next);
-        if (ok && put(static_cast<unsigned>(r.x - 1), static_cast<unsigned>(r.y - 1), static_cast<unsigned>(kCell), static_cast<unsigned>(kCell), static_cast<const uint8_t*>(m_Cell)))
+        if (ok && put(static_cast<unsigned>(r.x - 1), static_cast<unsigned>(r.y - 1), static_cast<unsigned>(kCell), static_cast<unsigned>(kCell),
+                      static_cast<const uint8_t*>(m_Cell)))
             m_Has |= 1ull << m_Next;
         ++m_Next;
         if (m_Next == static_cast<unsigned>(Ability::Jump)) ++m_Next;      // part of Climbing

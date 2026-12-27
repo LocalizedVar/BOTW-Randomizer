@@ -144,7 +144,9 @@ inline bool Refuse(int action, bool trig) {
 }
 
 inline base::Hook<bool(uintptr_t controller, int action)> HoldHook;
-inline bool OnHold(uintptr_t controller, int action) { return HoldHook.original(controller, action) && !Sword::g_LetGo && !(g_Locked && Refuse(action, false)); }
+inline bool OnHold(uintptr_t controller, int action) {
+    return HoldHook.original(controller, action) && !Sword::g_LetGo && !(g_Locked && Refuse(action, false));
+}
 inline base::Hook<bool(uintptr_t controller, int action)> TrigHook;
 inline bool OnTrig(uintptr_t controller, int action) { return TrigHook.original(controller, action) && !(g_Locked && Refuse(action, true)); }
 // Is a button of his down, or was it just pressed? Without asking Refuse().
@@ -229,7 +231,8 @@ inline base::Hook<void(uintptr_t player)> GroundHook;
 inline void OnGround(uintptr_t player) {
     GroundHook.original(player);
     if (!Locked(Ability::Swim) || !*reinterpret_cast<const uint8_t*>(player + game::in::player::inWater)) return;     // in water
-    const float deep = *reinterpret_cast<const float*>(player + game::in::player::waterSurface) - *reinterpret_cast<const float*>(player + game::in::actor::matrix + 0x1c);
+    const float deep =
+        *reinterpret_cast<const float*>(player + game::in::player::waterSurface) - *reinterpret_cast<const float*>(player + game::in::actor::matrix + 0x1c);
     if (!(deep > 0.6f)) return;
     *reinterpret_cast<uint32_t*>(player + game::in::player::ground) |= 8;
     if (deep > 1.1f) Tell(Ability::Swim, 3);
@@ -272,7 +275,8 @@ inline void OnFoodWindow(uintptr_t window, const Chests::impl::PlainSafeString* 
     if (type != 7 && type != 8) return;
     // 1.6.0's asks for tags by an actor's row, but the window says it itself.
     const bool two = !game::Has(game::InfoData_hasTag) ? *reinterpret_cast<const uint32_t*>(window + game::in::window::layout) == 0x5c
-        : type == 8 && base::Call<bool(uintptr_t, const char*, uint32_t)>(game::InfoData_hasTag)(GameCalls::Instance(game::slot_InfoData), name->top, 0x812ee444);
+                                                       : type == 8 && base::Call<bool(uintptr_t, const char*, uint32_t)>(game::InfoData_hasTag)(
+                                                                          GameCalls::Instance(game::slot_InfoData), name->top, 0x812ee444);
     GreyOut(window, two ? game::in::window::firstOfTwo : game::in::window::firstOfThree, Ability::Eat);
 }
 inline base::Hook<void(uintptr_t window, uintptr_t button)> WindowPressHook;
@@ -281,8 +285,14 @@ inline void OnWindowPress(uintptr_t window, uintptr_t button) {
     WindowPressHook.original(window, button);
 }
 
-inline bool IsArmor(uintptr_t item) { const int type = *reinterpret_cast<const int32_t*>(item + game::in::pouchItem::type); return type >= 4 && type <= 6; }      // head, body, legs
-inline bool IsFood(uintptr_t item) { const int type = *reinterpret_cast<const int32_t*>(item + game::in::pouchItem::type); return type == 7 || type == 8; }        // materials, meals and elixirs
+inline bool IsArmor(uintptr_t item) {
+    const int type = *reinterpret_cast<const int32_t*>(item + game::in::pouchItem::type);
+    return type >= 4 && type <= 6;
+}    // head, body, legs
+inline bool IsFood(uintptr_t item) {
+    const int type = *reinterpret_cast<const int32_t*>(item + game::in::pouchItem::type);
+    return type == 7 || type == 8;
+}    // materials, meals and elixirs
 inline base::Hook<void(uintptr_t screen, bool on)> EquipHook;
 inline void OnEquip(uintptr_t screen, bool on) {
     const uintptr_t item = *reinterpret_cast<const uintptr_t*>(screen + game::in::pauseMenu::selected);
@@ -389,7 +399,10 @@ inline void OnTick(uintptr_t player) {
     const uint32_t index = g_RunIndex.load(std::memory_order_acquire), was = g_Locked;
     uint32_t locked = was;
     const int32_t picked = r.values[Id::LinkAbilities];
-    if (const uint32_t n = __atomic_load_n(&Skip::impl::g_EventFrames, __ATOMIC_RELAXED); n != s_Events) { s_Events = n; g_EventTick = PosHud::impl::g_TickSeq; }
+    if (const uint32_t n = __atomic_load_n(&Skip::impl::g_EventFrames, __ATOMIC_RELAXED); n != s_Events) {
+        s_Events = n;
+        g_EventTick = PosHud::impl::g_TickSeq;
+    }
     if (!r.active || !picked) {
         locked = 0;
     } else {

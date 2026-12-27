@@ -64,10 +64,12 @@ inline void AddAny(Needs& n, const Run& r, const State& s, uint32_t any) {
 
 // What the way to each Divine Beast takes: its quest, until it can be entered.
 inline constexpr uint32_t kQuest[kBeastCount][5] = {
-    {Bit(Ability::Talk), Bit(Ability::Bow), kWarmth, 0, 0},                                                  // Medoh: Teba, his targets and the cannons, the cold up there
-    {Bit(Ability::Talk), Bit(Ability::Ride), Bit(Ability::Bow), Bit(Ability::Swim), Bit(Ability::Armor)},          // Ruta: on Sidon's back, shock arrows, up its waterfalls in Zora armor
-    {Bit(Ability::Talk), Bit(Ability::Whistle), kWarmth, kFight, 0},                                         // Rudania: Yunobo goes and stops by whistle, the heat, monsters at the bridge
-    {Bit(Ability::Talk), Bit(Ability::Armor), Bit(Ability::Ride), Bit(Ability::Shield), Bit(Ability::Bow)},        // Naboris: dressed for Gerudo Town, on a sand seal with a shield, bomb arrows
+    {Bit(Ability::Talk), Bit(Ability::Bow), kWarmth, 0, 0},    // Medoh: Teba, his targets and the cannons, the cold up there
+    {Bit(Ability::Talk), Bit(Ability::Ride), Bit(Ability::Bow), Bit(Ability::Swim),
+     Bit(Ability::Armor)},                                              // Ruta: on Sidon's back, shock arrows, up its waterfalls in Zora armor
+    {Bit(Ability::Talk), Bit(Ability::Whistle), kWarmth, kFight, 0},    // Rudania: Yunobo goes and stops by whistle, the heat, monsters at the bridge
+    {Bit(Ability::Talk), Bit(Ability::Armor), Bit(Ability::Ride), Bit(Ability::Shield),
+     Bit(Ability::Bow)},    // Naboris: dressed for Gerudo Town, on a sand seal with a shield, bomb arrows
 };
 
 inline constexpr uint32_t kAnything = 0xdfb18;           // gen_needs.py's QUEST
@@ -143,7 +145,8 @@ public:
         if (v[Id::Timer]) h += 32;
         if (rows && v[Id::BeastTracker]) h += kHead + kBeastCount * kRow;
         if (rows && v[Id::PlateauTracker]) h += kHead + (plateauDone ? 0 : (2 + (plateau.count - 1) / kAcross) * kRow);
-        if (rows && v[Id::GanonTracker]) h += kHead + (ganon.count ? kRow : 0) + static_cast<float>(conditions) * kRow + (ganon.count || conditions ? 0 : kLine);
+        if (rows && v[Id::GanonTracker])
+            h += kHead + (ganon.count ? kRow : 0) + static_cast<float>(conditions) * kRow + (ganon.count || conditions ? 0 : kLine);
         c.RectV(x, kTop, kWidth, h, {0.03f, 0.05f, 0.07f, 0.66f}, {0.02f, 0.03f, 0.05f, 0.66f});
         c.Frame(x, kTop, kWidth, h, Alpha(Pal::kGold, 0.60f), Canvas::kThin);
 
@@ -192,7 +195,11 @@ public:
                 const bool each = i < 2;                 // a picture for each beast and each Champion's ability
                 for (unsigned b = 0; each && b < kBeastCount; ++b) {
                     const bool have = (i ? s.champions : s.beasts) >> b & 1;
-                    Picture(c, static_cast<Icons::Pic>((i ? Icons::kSoul0 : Icons::kBeast0) + b), in + static_cast<float>(b) * (kIcon + 4), y, kIcon, !have ? kDark : i ? kLit : kTints[b], has);
+                    Picture(c, static_cast<Icons::Pic>((i ? Icons::kSoul0 : Icons::kBeast0) + b), in + static_cast<float>(b) * (kIcon + 4), y, kIcon,
+                            !have ? kDark
+                            : i   ? kLit
+                                  : kTints[b],
+                            has);
                 }
                 if (!each) Picture(c, i == 2 ? Icons::kCamera : Icons::kSword, in, y, kIcon, i == 3 && !s.win.have[i] ? kDark : kLit, has);
                 Count(c, in + kIcon + 8, right, y, each ? "" : Win::kList[i].name, s.win.have[i], Win::kList[i].need);

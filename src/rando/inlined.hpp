@@ -63,7 +63,8 @@ inline bool OnMapParams(const Param** list, uintptr_t actor, void* definition, v
         const uintptr_t value = reinterpret_cast<uintptr_t>(p->value);
         switch (p->type) {
             case 0:
-                if (EnemyHooks::OnMapText([actor] { return actor; }, value, p->name, true) < 0 && Eq(p->name, "DropActor")) Chests::impl::FillChest(actor, value);
+                if (EnemyHooks::OnMapText([actor] { return actor; }, value, p->name, true) < 0 && Eq(p->name, "DropActor"))
+                    Chests::impl::FillChest(actor, value);
                 break;
             case 1:
                 if (int& v = *static_cast<int*>(p->value); !v && Wanted(Id::LooseItems) && Eq(p->name, "InitMotionStatus") && Falls(actor, p->name)) v = 1;
@@ -156,7 +157,8 @@ inline void OnGameOver(Registers& r) {         // which: the register with the b
 // ---- shops ----------------------------------------------------------------
 
 inline void OnGoodsName(Registers& r) {
-    if (const char* now = ShopHooks::impl::OnCounter(EnemyHooks::impl::ReadHash(r.x(23) + game::in::mapObject::data))) r.x(8) = reinterpret_cast<uintptr_t>(now);
+    if (const char* now = ShopHooks::impl::OnCounter(EnemyHooks::impl::ReadHash(r.x(23) + game::in::mapObject::data)))
+        r.x(8) = reinterpret_cast<uintptr_t>(now);
 }
 inline void OnCounterPrice(Registers& r) { if (const int p = ShopHooks::impl::PriceOnCounter(r.x(20))) r.w(0, static_cast<uint32_t>(p)); }
 
@@ -176,7 +178,8 @@ inline void NameLabels() {
 }
 // The file the game gets for the one it has, `set`. talked: people speak from it (talk.hpp).
 inline const void* OnFile(const void* set, const char* name, bool talked) {
-    static constexpr const char* kTalk[] = {"RandoTalk0", "RandoTalk1", "RandoTalk2", "RandoTalk3", "RandoTalk4", "RandoTalk5", "RandoTalk6", "RandoTalk7", "RandoTalkR"};
+    static constexpr const char* kTalk[] = {"RandoTalk0", "RandoTalk1", "RandoTalk2", "RandoTalk3", "RandoTalk4",
+                                            "RandoTalk5", "RandoTalk6", "RandoTalk7", "RandoTalkR"};
     static constexpr const char* kHello[] = {"RandoHi0", "RandoHi1", "9701", "9702"};
     static constexpr const char* kSay[] = {"RandoSay0", "RandoSay1"};
     static_assert(kBabbleCount == 8);

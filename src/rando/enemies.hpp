@@ -172,7 +172,8 @@ inline void Shuffle(bool all, bool any, uint64_t seed, uint16_t (&from)[kSpawnCo
     for (unsigned dlc = 0; dlc < 2; ++dlc) for (unsigned threat = 0; threat < (any ? 1u : 3u); ++threat) {
         unsigned n = 0;
         for (unsigned i = 0; i < count; ++i)
-            if (IsDlc(kSpawns[i]) == (dlc != 0) && (any || Threat(all, kSpawns[i]) == threat) && !(all && (kSpawns[i].kind & kStays))) list[n++] = static_cast<uint16_t>(i);
+            if (IsDlc(kSpawns[i]) == (dlc != 0) && (any || Threat(all, kSpawns[i]) == threat) && !(all && (kSpawns[i].kind & kStays)))
+                list[n++] = static_cast<uint16_t>(i);
         for (unsigned k = 0; k < trades * n; ++k) {         // nothing if n is 0
             const unsigned a = list[k % n], b = list[rng.Below(n)];
             if (!lives(a, from[b]) || !lives(b, from[a])) continue;
@@ -305,15 +306,60 @@ inline constexpr const char* kPlain[kClassCount][3] = {
     {"Weapon_Shield_002", "Weapon_Shield_003", "Weapon_Shield_003"}};
 // style: 0 to 99
 inline int UsualClass(uint32_t style) { return style < 45 ? kSword : style < 65 ? kLsword : style < 85 ? kSpear : kBow; }
+// What one of a species holds in a slot. give(class, usual, burns): the usual, or a random one; burns: also where the usual would burn.
+template <class Give> inline const char* SpeciesArms(const Species& to, unsigned rank, unsigned slot, uint32_t style, Give give) {
+    static constexpr const char* kLynel[kClassCount][3] = {
+        {"Weapon_Sword_016", "Weapon_Sword_017", "Weapon_Sword_018"}, {"Weapon_Lsword_016", "Weapon_Lsword_017", "Weapon_Lsword_018"},
+        {"Weapon_Spear_016", "Weapon_Spear_017", "Weapon_Spear_018"}, {"Weapon_Bow_009", "Weapon_Bow_026", "Weapon_Bow_032"},
+        {"Weapon_Shield_016", "Weapon_Shield_017", "Weapon_Shield_018"}};
+    const auto plain = [&](int cls) { return give(cls, kPlain[cls][rank], true); };
+    switch (to.arms) {
+        case Arms::Human: {
+            const int cls = UsualClass(style);
+            if (slot == 1) return plain(cls);
+            return slot == 2 && style < 25 ? plain(kShield) : kEmpty;
+        }
+        case Arms::Lynel: {
+            static constexpr const char* kArrow[5] = {"NormalArrow", "NormalArrow", "FireArrow", "IceArrow", "ElectricArrow"};
+            const int cls = style < 40 ? kSword : style < 70 ? kLsword : kSpear;
+            if (slot == 0) return kArrow[style % 5];
+            if (slot == 1) return give(cls, kLynel[cls][rank], true);
+            if (slot == 2) return cls == kSword ? give(kShield, kLynel[kShield][rank], true) : kEmpty;
+            return slot == 3 ? give(kBow, kLynel[kBow][rank], true) : kEmpty;
+        }
+        case Arms::Hinox:                          // on its necklace
+            return slot == 3 ? plain(kSword) : slot == 4 ? plain(kBow) : slot == 5 ? plain(style & 1 ? kSpear : kLsword) : kEmpty;
+        case Arms::Rod: {
+            if (slot != 1) return kEmpty;
+            const bool big = rank == 2;
+            const char* n = to.name[0] + Len("Enemy_Wizzrobe_");
+            return *n == 'F' ? (big ? "Weapon_Sword_048" : "Weapon_Sword_060") : *n == 'I' ? (big ? "Weapon_Sword_049" : "Weapon_Sword_061")
+                                                                               : (big ? "Weapon_Sword_050" : "Weapon_Sword_062");
+        }
+        case Arms::Scout: {                        // as many arms as its size
+            static constexpr const char* kAncient[kClassCount][3] = {
+                {"Weapon_Sword_013", "Weapon_Sword_014", "Weapon_Sword_015"}, {"Weapon_Lsword_013", "Weapon_Lsword_014", "Weapon_Lsword_015"},
+                {"Weapon_Spear_013", "Weapon_Spear_014", "Weapon_Spear_015"}, {}, {"Weapon_Shield_013", "Weapon_Shield_014", "Weapon_Shield_015"}};
+            static constexpr Class kHolds[3][2][3] = {
+                {{kSword}, {kSpear}}, {{kSword, kShield}, {kSpear, kLsword}}, {{kSword, kShield, kSpear}, {kSword, kLsword, kSpear}}};
+            if (!slot || slot > rank + 1) return kEmpty;
+            const Class cls = kHolds[rank][style & 1][slot - 1];
+            return give(cls, kAncient[cls][rank], false);
+        }
+        case Arms::Yiga: {
+            if (slot != 1) return kEmpty;
+            const char* n = to.name[0] + Len("Enemy_Assassin_");
+            const Class cls = *n == 'S' ? kBow : *n == 'M' ? kLsword : kSword;
+            return give(cls, cls == kBow ? "Weapon_Bow_040" : cls == kLsword ? "Weapon_Lsword_074" : "Weapon_Sword_053", false);
+        }
+        default: return kEmpty;
+    }
+}
 
 // slot: 1-5 for EquipItem1-5, 0 for ArrowName (always a real arrow: that's what
 // the map gives even to enemies without a bow). `was`: what the map says there
 // ("" if nothing). Returns what it holds, or null to leave it alone.
 inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsigned slot, const char* was) {
-    static constexpr const char* kLynel[kClassCount][3] = {
-        {"Weapon_Sword_016", "Weapon_Sword_017", "Weapon_Sword_018"}, {"Weapon_Lsword_016", "Weapon_Lsword_017", "Weapon_Lsword_018"},
-        {"Weapon_Spear_016", "Weapon_Spear_017", "Weapon_Spear_018"}, {"Weapon_Bow_009", "Weapon_Bow_026", "Weapon_Bow_032"},
-        {"Weapon_Shield_016", "Weapon_Shield_017", "Weapon_Shield_018"}};
     if (slot > 5) return nullptr;
     const bool random = v[Id::EnemyWeapons] != 0, all = v[Id::AllWeapons] != 0;
     const bool every = v[Id::AllEnemies] != 0;
@@ -335,50 +381,8 @@ inline const char* Equipment(const Values& v, uint64_t seed, uint32_t hash, unsi
     if (slot == 0 && to->arms != Arms::Lynel) return "NormalArrow";
     const unsigned rank = who.rank > 2 ? 2 : who.rank;
     const uint32_t style = Roll(seed, "enemy/style", hash).Below(100);
-    auto give = [&](int cls) {
-        if (random || hot) return AnyWeapon(rng, cls, hot, all);
-        return to->arms == Arms::Lynel ? kLynel[cls][rank] : kPlain[cls][rank];
-    };
-    switch (to->arms) {
-        case Arms::Human: {
-            const int cls = UsualClass(style);
-            if (slot == 1) return give(cls);
-            return slot == 2 && style < 25 ? give(kShield) : kEmpty;
-        }
-        case Arms::Lynel: {
-            static constexpr const char* kArrow[5] = {"NormalArrow", "NormalArrow", "FireArrow", "IceArrow", "ElectricArrow"};
-            const int cls = style < 40 ? kSword : style < 70 ? kLsword : kSpear;
-            if (slot == 0) return kArrow[style % 5];
-            if (slot == 1) return give(cls);
-            if (slot == 2) return cls == kSword ? give(kShield) : kEmpty;
-            return slot == 3 ? give(kBow) : kEmpty;
-        }
-        case Arms::Hinox:                          // on its necklace
-            return slot == 3 ? give(kSword) : slot == 4 ? give(kBow) : slot == 5 ? give(style & 1 ? kSpear : kLsword) : kEmpty;
-        case Arms::Rod: {
-            if (slot != 1) return kEmpty;
-            const bool big = rank == 2;
-            const char* n = to->name[0] + Len("Enemy_Wizzrobe_");
-            return *n == 'F' ? (big ? "Weapon_Sword_048" : "Weapon_Sword_060") : *n == 'I' ? (big ? "Weapon_Sword_049" : "Weapon_Sword_061")
-                                                                               : (big ? "Weapon_Sword_050" : "Weapon_Sword_062");
-        }
-        case Arms::Scout: {                        // as many arms as its size
-            static constexpr const char* kAncient[kClassCount][3] = {
-                {"Weapon_Sword_013", "Weapon_Sword_014", "Weapon_Sword_015"}, {"Weapon_Lsword_013", "Weapon_Lsword_014", "Weapon_Lsword_015"},
-                {"Weapon_Spear_013", "Weapon_Spear_014", "Weapon_Spear_015"}, {}, {"Weapon_Shield_013", "Weapon_Shield_014", "Weapon_Shield_015"}};
-            static constexpr Class kHolds[3][2][3] = {{{kSword}, {kSpear}}, {{kSword, kShield}, {kSpear, kLsword}}, {{kSword, kShield, kSpear}, {kSword, kLsword, kSpear}}};
-            if (!slot || slot > rank + 1) return kEmpty;
-            const Class cls = kHolds[rank][style & 1][slot - 1];
-            return random ? AnyWeapon(rng, cls, hot, all) : kAncient[cls][rank];
-        }
-        case Arms::Yiga: {
-            if (slot != 1) return kEmpty;
-            const char* n = to->name[0] + Len("Enemy_Assassin_");
-            const Class cls = *n == 'S' ? kBow : *n == 'M' ? kLsword : kSword;
-            return random ? AnyWeapon(rng, cls, hot, all) : cls == kBow ? "Weapon_Bow_040" : cls == kLsword ? "Weapon_Lsword_074" : "Weapon_Sword_053";
-        }
-        default: return kEmpty;
-    }
+    const auto give = [&](int cls, const char* usual, bool burns) { return random || (burns && hot) ? AnyWeapon(rng, cls, hot, all) : usual; };
+    return SpeciesArms(*to, rank, slot, style, give);
 }
 // Up to 1.1.1 no Guardian and nobody of the Yiga Clan held anything else. Those of the hideout,
 // of a quest and of the first shrine still don't.
@@ -412,11 +416,13 @@ inline const char* Ambient(const Values& v, const char* actor, uint64_t roll) {
     for (const char* c = actor; *c; ++c) { hot |= StartsWith(c, "_Fire"); night |= StartsWith(c, "_Bone"); }
     const bool water = Eq(actor, "Enemy_Octarock"), sand = Eq(actor, "Enemy_Octarock_Desert");
     const bool any = mode == Val::EnemiesRandomWild || mode == Val::EnemiesShuffledExtreme;
-    const bool small = !StartsWith(actor + 6, "Bokoblin") && !StartsWith(actor + 6, "Moriblin") && !StartsWith(actor + 6, "Lizalfos") && !StartsWith(actor + 6, "Assassin");
+    const bool small =
+        !StartsWith(actor + 6, "Bokoblin") && !StartsWith(actor + 6, "Moriblin") && !StartsWith(actor + 6, "Lizalfos") && !StartsWith(actor + 6, "Assassin");
     auto weight = [&](const Species& to) -> unsigned {
         const uint16_t f = to.flags;
         if (to.threat == kBig || (f & (kOnlyAir | kOnlyHot)) || Eq(to.name[0], "Enemy_Assassin_Junior")) return 0;
-        if ((hot && !(f & kLivesHot)) || (water && !(f & kSwims)) || (!water && (f & kOnlyWater)) || (!sand && (f & kOnlySand)) || (!night && (f & kOnlyNight))) return 0;
+        if ((hot && !(f & kLivesHot)) || (water && !(f & kSwims)) || (!water && (f & kOnlyWater)) || (!sand && (f & kOnlySand)) || (!night && (f & kOnlyNight)))
+            return 0;
         if (!any && to.threat != (small ? kSmall : kMedium)) return 0;
         return any ? to.wild : to.similar;
     };
@@ -448,7 +454,9 @@ inline const char* AmbientArms(const Values& v, uint64_t seed, const char* actor
     while (rank < 2 && !Eq(s->name[rank], actor)) ++rank;
     if (s->arms == Arms::Rod) {
         const char k = actor[Len("Enemy_Wizzrobe_")];
-        return k == 'F' ? (rank ? "Weapon_Sword_048" : "Weapon_Sword_060") : k == 'I' ? (rank ? "Weapon_Sword_049" : "Weapon_Sword_061") : (rank ? "Weapon_Sword_050" : "Weapon_Sword_062");
+        return k == 'F'   ? (rank ? "Weapon_Sword_048" : "Weapon_Sword_060")
+               : k == 'I' ? (rank ? "Weapon_Sword_049" : "Weapon_Sword_061")
+                          : (rank ? "Weapon_Sword_050" : "Weapon_Sword_062");
     }
     if (s->arms == Arms::Scout) return rank == 0 ? "Weapon_Sword_013" : rank == 1 ? "Weapon_Sword_014" : "Weapon_Sword_015";
     if (s->arms != Arms::Human) return nullptr;

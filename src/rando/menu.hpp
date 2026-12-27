@@ -85,7 +85,11 @@ private:
 
     void Change(PresetChange::Kind kind, const char* name, const char* before = "") {
         m_Change.kind = kind; m_Change.values = edit;
-        auto copy = [](char (&to)[kFileNameMax + 1], const char* from) { unsigned i = 0; for (; i < kFileNameMax && from[i]; ++i) to[i] = from[i]; to[i] = '\0'; };
+        auto copy = [](char (&to)[kFileNameMax + 1], const char* from) {
+            unsigned i = 0;
+            for (; i < kFileNameMax && from[i]; ++i) to[i] = from[i];
+            to[i] = '\0';
+        };
         copy(m_Change.name, name); copy(m_Change.before, before);
     }
 
@@ -486,7 +490,10 @@ private:
         }
         if (m_Flags >= 0) {
             const SettingInfo& s = kSettings[m_Flags];
-            h[n++] = {Icon::A, "Pick"}; h[n++] = {Icon::X, edit.v[m_Flags] == s.max ? "None" : "All"}; h[n++] = {Icon::Y, "Default"}; h[n++] = {Icon::B, "Back"};
+            h[n++] = {Icon::A, "Pick"};
+            h[n++] = {Icon::X, edit.v[m_Flags] == s.max ? "None" : "All"};
+            h[n++] = {Icon::Y, "Default"};
+            h[n++] = {Icon::B, "Back"};
             Footer(c, h, n);
             return;
         }

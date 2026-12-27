@@ -152,7 +152,8 @@ inline bool Redirect(const char* map, const char* pos, const char* event) {
 
 inline base::Hook<void(uintptr_t action, void* params)> ChangeSceneHook;
 inline void OnChangeScene(uintptr_t action, void* params) {
-    if (!On() || !Redirect(Safe(Text(action, game::in::changeScene::map)), Safe(Text(action, game::in::changeScene::position)), Safe(Text(action, game::in::changeScene::event)))) {
+    if (!On() || !Redirect(Safe(Text(action, game::in::changeScene::map)), Safe(Text(action, game::in::changeScene::position)),
+                           Safe(Text(action, game::in::changeScene::event)))) {
         g_Changing = true;
         ChangeSceneHook.original(action, params);
         g_Changing = false;
@@ -181,7 +182,8 @@ inline void OnWarpEvent(uintptr_t action, PlainSafeString* map, PlainSafeString*
         WarpEventHook.original(action, map, pos);
         return;
     }
-    if (g_Changing || !On() || !Eq(Safe(Text(action, game::in::changeScene::event)), "Demo008_2") || !StartsWith(Safe(map->top), "CDungeon/")) return WarpEventHook.original(action, map, pos);
+    if (g_Changing || !On() || !Eq(Safe(Text(action, game::in::changeScene::event)), "Demo008_2") || !StartsWith(Safe(map->top), "CDungeon/"))
+        return WarpEventHook.original(action, map, pos);
     const int gate = FromMapName(map->top + 9);
     const unsigned to = gate < 0 ? 0 : In(static_cast<unsigned>(gate));
     if (gate < 0 || to == static_cast<unsigned>(gate)) return WarpEventHook.original(action, map, pos);
@@ -208,7 +210,8 @@ inline void OnLeaveShrine(int startType, uintptr_t mapOut, uintptr_t posOut) {
     const int inside = On() ? FromMapName(Events::impl::MapName()) : -1;
     const unsigned gate = inside < 0 ? 0 : Out(static_cast<unsigned>(inside));
     const uintptr_t change = base::At(game::changeSceneImpl);      // uking::changeSceneImpl
-    if (inside < 0 || IsBeast(static_cast<unsigned>(inside)) || gate == static_cast<unsigned>(inside) || !change) return LeaveShrineHook.original(startType, mapOut, posOut);
+    if (inside < 0 || IsBeast(static_cast<unsigned>(inside)) || gate == static_cast<unsigned>(inside) || !change)
+        return LeaveShrineHook.original(startType, mapOut, posOut);
     const Target& t = Outside(gate, true);
     const PlainSafeString map = MakeString(t.map.s), pos = MakeString(t.pos.s);
     base::Log("Entrances: left %d by gate %u", inside, gate);

@@ -258,7 +258,8 @@ inline const void* OnSet(uintptr_t mgr, const Chests::impl::PlainSafeString* nam
 
 // What someone says instead of a text of the game, whether Link can talk or not. Null: that text.
 // Hestu, when he has no use for Korok Seeds, and the Great Deku Tree without the Master Sword.
-inline constexpr const char16_t* kHestuSays = u"Shalaka! Korok Seeds are of no use to me\nany more. But I heard there are things\nout there that let you carry more gear!";
+inline constexpr const char16_t* kHestuSays =
+    u"Shalaka! Korok Seeds are of no use to me\nany more. But I heard there are things\nout there that let you carry more gear!";
 inline constexpr const char16_t* kDekuSays = u"Sorry, but Zelda never gave me the\nMaster Sword. It must be in a chest\nsomewhere in Hyrule.";
 inline const char16_t* Answer(const void* set, const char* label) {
     static constexpr uint32_t kHestu[] = {Fnv32("Npc_OldKorok:talk32"), Fnv32("OldKorok_Help:Talk12"), Fnv32("Npc_OldKorok_Forest:talk02"),

@@ -21,6 +21,8 @@ ROOT = os.path.dirname(HERE)
 INC = os.path.join(ROOT, 'src')
 sys.path.insert(0, ROOT)
 from build import SDK  # noqa: E402
+TESTS = ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test',
+         'hint_test', 'stats_test', 'tracker_test', 'shop_test', 'message_test', 'old_runs_test')
 OLD_RUNS = 'e92c1f15'         # what old_runs_test.cpp printed with the headers of 1.1.0
 
 
@@ -69,7 +71,8 @@ def run_all(tmp):
         bat = os.path.join(tmp, name + '.bat')
         with open(bat, 'w') as f:
             f.write(f'@call "{vc[-1]}" >nul 2>nul\n@cl /nologo /std:c++20 /EHsc /O2 /W3 /wd4244 /wd4305 /wd4838 /wd4267 '
-                    f'/F8000000 /I "{INC}" /I "{SDK}\\src" /I "{SDK}\\targets\\switch" "{os.path.join(HERE, name)}.cpp" /Fe:"{tmp}\\{name}.exe" /Fo:"{tmp}\\{name}.obj"\n')
+                    f'/F8000000 /I "{INC}" /I "{SDK}\\src" /I "{SDK}\\targets\\switch" '
+                    f'"{os.path.join(HERE, name)}.cpp" /Fe:"{tmp}\\{name}.exe" /Fo:"{tmp}\\{name}.obj"\n')
         r = subprocess.run(['cmd', '/c', bat], capture_output=True, text=True, cwd=tmp)
         return r.returncode, r.stdout
 
@@ -81,7 +84,7 @@ def run_all(tmp):
 
     bad, times, begun = 0, [], time.time()
     with ThreadPoolExecutor(14) as ex:
-        for rc, text in ex.map(build, ('data_test', 'menu_test', 'spoiler_test', 'enemy_test', 'debug_test', 'loose_test', 'entrance_test', 'hint_test', 'stats_test', 'tracker_test', 'shop_test', 'message_test', 'old_runs_test')):
+        for rc, text in ex.map(build, TESTS):
             if rc:
                 sys.exit(text)
             if 'warning' in text:

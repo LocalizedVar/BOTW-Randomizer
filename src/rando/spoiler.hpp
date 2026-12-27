@@ -408,8 +408,12 @@ inline void WriteShops(Text& t, const Run& run, const Names& names) {
         const Shops::Good& good = Shops::kGoods[g];
         const Shops::Seller& s = Shops::kSellers[good.seller];
         if (s.region != region) continue;
-        if (region < 255) { Region(t, names, region); t.Bar(18); if (names.shop[s.place].n) t.Game(names.shop[s.place]); else t.Add(Shops::kPlaceLabels[s.place]); }
-        else t.Add("On the road").Bar(18);
+        if (region < 255) {
+            Region(t, names, region);
+            t.Bar(18);
+            if (names.shop[s.place].n) t.Game(names.shop[s.place]);
+            else t.Add(Shops::kPlaceLabels[s.place]);
+        } else t.Add("On the road").Bar(18);
         t.Bar(46); if (names.seller[good.seller].n) t.Game(names.seller[good.seller]); else t.Add(StartsWith(s.actor, "Npc_TripMaster") ? "Beedle" : "Vendor");
         t.Bar(62); Ware(t, names, stock.ware[g]);
         t.Bar(92).Num(Shops::Price(run.seed, Shops::kWares[stock.ware[g]], Eq(s.actor, "Npc_MamonoShop")));
@@ -446,7 +450,8 @@ inline void WriteEnemies(Text& t, const Run& run, const Names& names) {
     const bool all = run.values[Id::AllEnemies] != 0;
     for (unsigned region = 0; region <= ChestPlaces::kBeastRegion; ++region)
         for (const EnemyTable::Spawn& s : EnemyTable::kSpawns) {
-            if (s.region != region || (Enemies::IsDlc(s) && !HasDlc(run.values)) || !Enemies::Exists(run.values, s) || (all && (s.kind & EnemyTable::kStays))) continue;
+            if (s.region != region || (Enemies::IsDlc(s) && !HasDlc(run.values)) || !Enemies::Exists(run.values, s) || (all && (s.kind & EnemyTable::kStays)))
+                continue;
             Region(t, names, region);
             t.Bar(18).Add(s.kind & EnemyTable::kIsInside ? "" : "Near ");
             if (names.near[s.place].n) t.Game(names.near[s.place]); else t.Add(EnemyTable::kPlaceLabels[s.place]);
@@ -508,7 +513,10 @@ inline void WriteStats(Text& t, const Run& run, const Names& names) {
         if (names.stats[r].n) t.Game(names.stats[r]); else t.Add(row.name);
         t.Bar(44);
         if (row.kind == GearTable::Armor) t.Num(row.level);
-        for (unsigned s = 0; s < Stats::kStatCount; ++s) { t.Bar(52 + 13 * s); if (Stats::Vanilla(r, s) > 0) t.Num(Stats::Roll(run.values, run.seed, run.logic, r, s)); }
+        for (unsigned s = 0; s < Stats::kStatCount; ++s) {
+            t.Bar(52 + 13 * s);
+            if (Stats::Vanilla(r, s) > 0) t.Num(Stats::Roll(run.values, run.seed, run.logic, r, s));
+        }
         for (unsigned s = 0; s < Stats::kStatCount; ++s) { t.Bar(104 + 17 * s); if (Stats::Vanilla(r, s) > 0) t.Num(Stats::Vanilla(r, s)); }
         t.Line();
     }

@@ -32,7 +32,8 @@ void TryFiles() {
     base::Log("test: made shorter %d, %u bytes", shorter, static_cast<unsigned>(n));
     const bool none = base::ReadWhole("sd:/BOTW Randomizer/no such file", back, sizeof(back), n);
     const bool font = base::ReadWhole("content:/Font/Font_US.sbfarc", g_Buffer, sizeof(g_Buffer), n);
-    base::Log("test: missing file %d (0 is right), game font %d, %u bytes, starts '%.4s'", none, font, static_cast<unsigned>(n), reinterpret_cast<const char*>(g_Buffer));
+    base::Log("test: missing file %d (0 is right), game font %d, %u bytes, starts '%.4s'", none, font, static_cast<unsigned>(n),
+              reinterpret_cast<const char*>(g_Buffer));
 }
 
 void OnFrame(void* framework) {
@@ -49,7 +50,8 @@ using base::screen::Vertex;
 
 void Rectangle(float x, float y, float w, float h, float u0, float v0, float u1, float v1, float r, float g, float b, float a) {
     const float x0 = x * 2 - 1, x1 = (x + w) * 2 - 1, y0 = 1 - y * 2, y1 = 1 - (y + h) * 2;
-    const Vertex tl{x0, y0, 0, 1, u0, v0, r, g, b, a}, bl{x0, y1, 0, 1, u0, v1, r, g, b, a}, br{x1, y1, 0, 1, u1, v1, r, g, b, a}, tr{x1, y0, 0, 1, u1, v0, r, g, b, a};
+    const Vertex tl{x0, y0, 0, 1, u0, v0, r, g, b, a}, bl{x0, y1, 0, 1, u0, v1, r, g, b, a}, br{x1, y1, 0, 1, u1, v1, r, g, b, a},
+        tr{x1, y0, 0, 1, u1, v0, r, g, b, a};
     const Vertex v[6] = {tl, bl, br, tl, br, tr};
     base::screen::Draw(v, 6);
 }
@@ -73,7 +75,8 @@ void OnReady() {
 base::Hook<void(void* timeMgr)> g_Clock;
 int g_Hour = -1;
 void OnClock(void* timeMgr) {
-    if (const uintptr_t info = g_Hour >= 0 ? Rando::Challenges::impl::PlayerInfo() : 0; info && Rando::Challenges::impl::Life(info) > 0) Rando::Challenges::impl::SetLife(info, 12);       // and he can't die
+    if (const uintptr_t info = g_Hour >= 0 ? Rando::Challenges::impl::PlayerInfo() : 0; info && Rando::Challenges::impl::Life(info) > 0)
+        Rando::Challenges::impl::SetLife(info, 12);    // and he can't die
     if (g_Hour >= 0 && game::Has(game::TimeMgr_setTime)) base::Call<void(void*, float)>(game::TimeMgr_setTime)(timeMgr, static_cast<float>(g_Hour * 15));
     g_Clock.original(timeMgr);
 }
@@ -204,9 +207,10 @@ void SelfTest() {
     base::screen::OnReady(OnReady);
 #endif
     base::screen::OnFrame(OnPicture);
-    base::Log("test: main at %p, formats %d %u %x %08x %5d|%-5d| %c %f %.1f %s %lx", reinterpret_cast<void*>(base::g_Main), -5, 7u, 0xabu, 0xabu, 42, 42, 'c', 1.5, -2.25,
-              "text", 0x123456789abcul);
-    base::Log("test: readable: main %x, nothing %x", static_cast<unsigned>(base::Readable(base::g_Main, 0x1000)), static_cast<unsigned>(base::Readable(0x1000, 0x1000)));
+    base::Log("test: main at %p, formats %d %u %x %08x %5d|%-5d| %c %f %.1f %s %lx", reinterpret_cast<void*>(base::g_Main), -5, 7u, 0xabu, 0xabu, 42, 42, 'c',
+              1.5, -2.25, "text", 0x123456789abcul);
+    base::Log("test: readable: main %x, nothing %x", static_cast<unsigned>(base::Readable(base::g_Main, 0x1000)),
+              static_cast<unsigned>(base::Readable(0x1000, 0x1000)));
 #if SELF_TEST == 2
     g_Clock.Set(game::TimeMgr_calc, OnClock);
 #endif

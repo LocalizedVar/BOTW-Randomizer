@@ -1,0 +1,15 @@
+# Tests are formatted with it; in src only lines that got too long: clang-format -i --lines=<from>:<to> <file>
+BasedOnStyle: Google
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 160
+DerivePointerAlignment: false
+SortIncludes: Never
+ReflowComments: Never
+AllowShortFunctionsOnASingleLine: All
+AllowShortLambdasOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
+AllowShortCaseLabelsOnASingleLine: true
+SpacesBeforeTrailingComments: 4

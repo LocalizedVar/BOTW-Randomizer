@@ -145,7 +145,8 @@ private:
     static_assert(ChestPlaces::kRowCount == kChestCount);
     // Groups of Give Items.
     enum Group : uint8_t { kAbilities, kSpecial, kWeapons, kBows, kShields, kArmor, kStuff, kGroups };
-    static constexpr const char* kGroupNames[kGroups] = {"Link's Abilities", "Special Items", "Weapons", "Bows and Arrows", "Shields", "Armor", "Food and Materials"};
+    static constexpr const char* kGroupNames[kGroups] = {"Link's Abilities", "Special Items", "Weapons",           "Bows and Arrows",
+                                                         "Shields",          "Armor",         "Food and Materials"};
     static constexpr unsigned kMaxGifts = kAllItems + GearTable::kRowCount + 8, kMany = 10;
 
     // ---- the world --------------------------------------------------------
@@ -192,13 +193,15 @@ private:
                     .Add(kChests[ChestPlaces::kRows[place].chest].flags & kMaster ? ", Master Mode" : "");
         if (place == kOldManPlace) return s.Add("The Old Man's reward");
         if (place >= kFirstLoose)
-            return s.Add(Plain([&](Spoiler::Text& t) { Spoiler::LoosePlace(t, *m_W.names, Lying(place)); }).s).Add(place < kFirstWild ? ", loose" : ", growing");
+            return s.Add(Plain([&](Spoiler::Text& t) { Spoiler::LoosePlace(t, *m_W.names, Lying(place)); }).s)
+                .Add(place < kFirstWild ? ", loose" : ", growing");
         const unsigned i = place - kChestCount;
         if (MonkShrine(i) >= 0) return s.Add("Monk, ").Add(ShrineName(static_cast<unsigned>(MonkShrine(i))).s);
         if (IsQuest(i)) return s.Add("Quest: ").Add(QuestTable::kQuests[i - kFirstQuest].title);
         if (i < kFirstChampion) return s.Add("Goddess Statue, trade ").Num(i - kFirstStatue + 1);
         if (i < kFirstHeart) return s.Add(kChampionNames[i - kFirstChampion]).Add("'s gift");
-        if (i >= kFirstKorok) return s.Add("Korok near ").Add(Plain([&](Spoiler::Text& t) { Spoiler::Landmark(t, *m_W.names, KorokTable::kKoroks[i - kFirstKorok].place); }).s);
+        if (i >= kFirstKorok)
+            return s.Add("Korok near ").Add(Plain([&](Spoiler::Text& t) { Spoiler::Landmark(t, *m_W.names, KorokTable::kKoroks[i - kFirstKorok].place); }).s);
         return s.Add("Heart of ").Add(Spoiler::BeastName(i - kFirstHeart));
     }
 
@@ -331,15 +334,18 @@ private:
                                                    "Weapon_Spear_080", "Weapon_Bow_080", "Weapon_Sword_080", "Weapon_Sword_081", "Armor_140_Lower"};
         static constexpr const char* kArrowNames[][2] = {{"NormalArrow", "Arrow"}, {"FireArrow", "Fire Arrow"}, {"IceArrow", "Ice Arrow"},
                                                          {"ElectricArrow", "Shock Arrow"}, {"BombArrow_A", "Bomb Arrow"}, {"AncientArrow", "Ancient Arrow"}};
-        static constexpr uint16_t kSpecialOrder[] = {kParagliderItem, kOrbItem, kHeartItem, kStaminaItem, kSeedItem, kHintItem, kFirstSlot, kFirstSlot + 1, kFirstSlot + 2,
-                                                     kSpecials[3], kSpecials[4], kSpecials[5], kSpecials[6], kBoosts[0], kBoosts[1], kBoosts[2], kBoosts[3],
-                                                     kFirstSoul, kFirstSoul + 1, kFirstSoul + 2, kFirstSoul + 3};
+        static constexpr uint16_t kSpecialOrder[] = {kParagliderItem, kOrbItem,       kHeartItem,     kStaminaItem, kSeedItem,    kHintItem,
+                                                     kFirstSlot,      kFirstSlot + 1, kFirstSlot + 2, kSpecials[3], kSpecials[4], kSpecials[5],
+                                                     kSpecials[6],    kBoosts[0],     kBoosts[1],     kBoosts[2],   kBoosts[3],   kFirstSoul,
+                                                     kFirstSoul + 1,  kFirstSoul + 2, kFirstSoul + 3};
         const Run& run = *m_W.run;
         const Spoiler::Names& names = *m_W.names;
         m_GiftAll = 0; m_Ask = m_Waiting = false;
         for (unsigned a = 0; a < kAbilityCount; ++a)           // the others he can do anyway
-            if (IsAbilityIn(run.values[Id::LinkAbilities], static_cast<Ability>(a), run.logic)) AddGift(kAbilities, kItemNames[kFirstAbility + a], kFirstAbility + a, m_Name[kFirstAbility + a].s);
-        for (uint16_t i : kSpecialOrder) if (i != kHintItem || run.values[Id::HintCurrency] == Val::HintsShards) AddGift(kSpecial, kItemNames[i], i, m_Name[i].s);
+            if (IsAbilityIn(run.values[Id::LinkAbilities], static_cast<Ability>(a), run.logic))
+                AddGift(kAbilities, kItemNames[kFirstAbility + a], kFirstAbility + a, m_Name[kFirstAbility + a].s);
+        for (uint16_t i : kSpecialOrder)
+            if (i != kHintItem || run.values[Id::HintCurrency] == Val::HintsShards) AddGift(kSpecial, kItemNames[i], i, m_Name[i].s);
         for (unsigned i = 0; i < kItemCount; ++i) if (StartsWith(kItemNames[i], "PutRupee_")) AddGift(kSpecial, kItemNames[i], i, m_Name[i].s);
         const unsigned sorted = m_GiftAll;                     // up to here in this order
         AddGift(kWeapons, "Weapon_Sword_502", ItemNamed("Weapon_Sword_502"), m_Name[ItemNamed("Weapon_Sword_502")].s);
@@ -349,12 +355,16 @@ private:
             bool real = !row.level && (names.ok ? names.stats[r].n > 0 : !StartsWith(row.name, "Armor_Default"));
             for (const char* n : kNotReal) real &= !Eq(row.name, n);
             if (!real || Eq(row.name + Len(row.name) - 2, "_B")) continue;                     // _B: a hood, worn down
-            const Group group = row.kind <= GearTable::Spear ? kWeapons : row.kind == GearTable::Bow ? kBows : row.kind == GearTable::Shield ? kShields : kArmor;
+            const Group group = row.kind <= GearTable::Spear    ? kWeapons
+                                : row.kind == GearTable::Bow    ? kBows
+                                : row.kind == GearTable::Shield ? kShields
+                                                                : kArmor;
             AddGift(group, row.name, kNoItem, Plain([&](Spoiler::Text& t) { if (names.stats[r].n) t.Game(names.stats[r]); else t.Add(row.name); }).s);
         }
         for (unsigned i = 0; i < kItemCount; ++i) if (StartsWith(kItemNames[i], "Item_")) AddGift(kStuff, kItemNames[i], i, m_Name[i].s);
         for (unsigned t = 0; t < Loose::kThingCount; ++t)
-            if (m_ThingItem[t] == kItemCount + t && StartsWith(Loose::ThingName(t), "Item_")) AddGift(kStuff, Loose::ThingName(t), kNoItem, m_Name[kItemCount + t].s);
+            if (m_ThingItem[t] == kItemCount + t && StartsWith(Loose::ThingName(t), "Item_"))
+                AddGift(kStuff, Loose::ThingName(t), kNoItem, m_Name[kItemCount + t].s);
         for (unsigned i = 0; i < m_GiftAll; ++i) m_GiftOrder[i] = static_cast<uint16_t>(i);
         Sort(m_GiftOrder + sorted, m_GiftAll - sorted, [&](uint16_t a, uint16_t b) {
             if (m_Gift[a].group != m_Gift[b].group) return m_Gift[a].group < m_Gift[b].group;
@@ -590,8 +600,12 @@ private:
         const char* how = "";
         Str<200> way;
         switch (WayTo(place, to, gate)) {
-            case Way::Direct: how = place < kChestCount ? "A warp puts you on top of the chest." : place < kOldManPlace ? "A warp puts you where the Korok hides." :
-                                    place < kFirstWild ? "A warp puts you right where it lies." : "A warp takes you to one of them. The others are close by."; break;
+            case Way::Direct:
+                how = place < kChestCount    ? "A warp puts you on top of the chest."
+                      : place < kOldManPlace ? "A warp puts you where the Korok hides."
+                      : place < kFirstWild   ? "A warp puts you right where it lies."
+                                             : "A warp takes you to one of them. The others are close by.";
+                break;
             case Way::Entrance:
                 if (m_Gates.to[gate] == gate) way.Add("A warp takes you to the shrine's entrance. ");
                 else way.Add("The way in is ").Add(ShrineName(gate).s).Add("'s entrance. A warp takes you there. ");
@@ -666,7 +680,8 @@ private:
         else if (g.item == kHeartItem) about.Add("One more heart, up to 30.");
         else if (g.item == kStaminaItem) about.Add("A fifth of a stamina wheel, up to three wheels.");
         if (about.n) c.Wrapped(f, 764, y + 4, 23, 422, 29, about.s, Pal::kText);
-        c.Wrapped(f, 764, kTop + 290, 22, 422, 28, "It comes without a scene. Chests and rewards stay as they are, so you can find it a second time.", Pal::kDim);
+        c.Wrapped(f, 764, kTop + 290, 22, 422, 28, "It comes without a scene. Chests and rewards stay as they are, so you can find it a second time.",
+                  Pal::kDim);
     }
 
     void DrawFooter(Canvas& c) {

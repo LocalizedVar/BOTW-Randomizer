@@ -139,7 +139,11 @@ inline void OnHandleEventSkip(void* player) {
     static unsigned s_Skips = 0, s_Logged = 0;
     if (p != s_Player || ev != s_Event) {
         s_Player = p; s_Event = ev; s_LastState = state;
-        __atomic_store_n(&g_Scene, static_cast<uint8_t>(IsNamed(ev, "Demo102_0") ? kWakesUp : IsNamed(ev, "Demo147_0") ? kGanonFalls : kOther), __ATOMIC_RELAXED);
+        __atomic_store_n(&g_Scene,
+                         static_cast<uint8_t>(IsNamed(ev, "Demo102_0")   ? kWakesUp
+                                              : IsNamed(ev, "Demo147_0") ? kGanonFalls
+                                                                         : kOther),
+                         __ATOMIC_RELAXED);
         if (s_Logged++ < 150) LogEventStrings(ev, "start", state, flags);
     } else if (state != s_LastState) {
         if (s_Logged++ < 150) base::Log("Cutscene: state %u -> %u", s_LastState, state);

@@ -32,7 +32,9 @@ inline RunClock g_Clock;
 inline State g_State;
 inline bool g_StateNew = false;            // of the current run
 
-inline bool GanonDefeated() { return Skip::impl::LastScene() == Skip::impl::kGanonFalls || Entrances::impl::Flag("IsPlayed_Demo147_0") || Entrances::impl::Flag("GameClear"); }
+inline bool GanonDefeated() {
+    return Skip::impl::LastScene() == Skip::impl::kGanonFalls || Entrances::impl::Flag("IsPlayed_Demo147_0") || Entrances::impl::Flag("GameClear");
+}
 inline void WatchEnd(const Run& r) {
     if (!r.active) return;
     const bool over = GanonDefeated();
@@ -159,7 +161,8 @@ inline void OnRun() {
     impl::g_StateNew = false;
     if (!r.active) return;
     impl::g_Clock.Begin(r.id, r.seed, r.playedMs, r.done);
-    base::Log("Timer: run %08x goes on at %s, %s in the save%s", r.id, ClockText(impl::g_Clock.Ms()).s, ClockText(r.playedMs).s, impl::g_Clock.Done() ? ", final" : "");
+    base::Log("Timer: run %08x goes on at %s, %s in the save%s", r.id, ClockText(impl::g_Clock.Ms()).s, ClockText(r.playedMs).s,
+              impl::g_Clock.Done() ? ", final" : "");
 }
 inline void BeforeSave() {
     Run& r = CurrentRun();

@@ -150,7 +150,8 @@ inline void Ambient(PlainSafeString& name, int count) {
     name.top = now;
 #endif
 }
-inline base::Hook<bool(void* request, PlainSafeString* name, float* mtx, PlainSafeString* arms, int* type, int* a, bool* b, int* count, bool* c, int* d)> AmbientHook;
+inline base::Hook<bool(void* request, PlainSafeString* name, float* mtx, PlainSafeString* arms, int* type, int* a, bool* b, int* count, bool* c, int* d)>
+    AmbientHook;
 inline bool OnAmbient(void* request, PlainSafeString* name, float* mtx, PlainSafeString* arms, int* type, int* a, bool* b, int* count, bool* c, int* d) {
     const bool found = AmbientHook.original(request, name, mtx, arms, type, a, b, count, c, d);
     if (found && name) Ambient(*name, count ? *count : 0);
@@ -183,7 +184,10 @@ inline void OnWeaponEnter(uintptr_t ai, void* params) {
         mtx[7] += 0.4f;
         reinterpret_cast<void (*)(uintptr_t, const float*, bool, bool)>(setMtx)(actor, mtx, true, false);
         static unsigned s_Logged = 0;
-        if (s_Logged < 40) { ++s_Logged; base::Log("Wild: %u starts at %d %d %d", MapId(actor), static_cast<int>(mtx[3]), static_cast<int>(mtx[7]), static_cast<int>(mtx[11])); }
+        if (s_Logged < 40) {
+            ++s_Logged;
+            base::Log("Wild: %u starts at %d %d %d", MapId(actor), static_cast<int>(mtx[3]), static_cast<int>(mtx[7]), static_cast<int>(mtx[11]));
+        }
     }
     WeaponEnterHook.original(ai, params);
 }

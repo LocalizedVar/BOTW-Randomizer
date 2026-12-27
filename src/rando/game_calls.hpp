@@ -73,14 +73,16 @@ inline void SetBool(const char* name, bool value) {
     if (Has(game::setBoolByKey)) { base::Call<bool(bool, const PlainSafeString*, bool)>(game::setBoolByKey)(value, &key, false); return; }
     const impl::Flags f = impl::TheFlags();
     for (unsigned n = 0; n < (f.both ? 2u : 1u) && !f.locked; ++n)
-        if (const uintptr_t set = impl::Set(f, n)) base::Call<bool(uintptr_t, bool, const PlainSafeString*, bool, bool)>(game::TriggerParam_setBool)(set, value, &key, f.how, false);
+        if (const uintptr_t set = impl::Set(f, n))
+            base::Call<bool(uintptr_t, bool, const PlainSafeString*, bool, bool)>(game::TriggerParam_setBool)(set, value, &key, f.how, false);
 }
 inline void SetS32(const char* name, int value) {
     const PlainSafeString key = String(name);
     if (Has(game::setS32ByKey)) { base::Call<bool(int, const PlainSafeString*, bool)>(game::setS32ByKey)(value, &key, false); return; }
     const impl::Flags f = impl::TheFlags();
     for (unsigned n = 0; n < (f.both ? 2u : 1u) && !f.locked; ++n)
-        if (const uintptr_t set = impl::Set(f, n)) base::Call<bool(uintptr_t, int, const PlainSafeString*, bool)>(game::TriggerParam_setS32)(set, value, &key, f.how);
+        if (const uintptr_t set = impl::Set(f, n))
+            base::Call<bool(uintptr_t, int, const PlainSafeString*, bool)>(game::TriggerParam_setS32)(set, value, &key, f.how);
 }
 
 // ---- where Link is --------------------------------------------------------

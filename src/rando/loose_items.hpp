@@ -105,7 +105,9 @@ inline unsigned Now(const Values& v, uint64_t seed, const Spot& s) {
 // Ores and food stay where the map put them, whatever they are now.
 inline bool Falls(const Values& v, uint64_t seed, const Spot& s) {
     const int t = Pick(v, seed, s);
-    const unsigned was = kGear[s.was].kind, now = t < 0 ? was : t < static_cast<int>(kGearCount) ? static_cast<unsigned>(kGear[t].kind) : static_cast<unsigned>(kStuff);
+    const unsigned was = kGear[s.was].kind, now = t < 0                              ? was
+                                                  : t < static_cast<int>(kGearCount) ? static_cast<unsigned>(kGear[t].kind)
+                                                                                     : static_cast<unsigned>(kStuff);
     return was != kStuff && now != was;
 }
 // A weapon isn't pinned like a plant. In a tree it hangs from the fruit's own

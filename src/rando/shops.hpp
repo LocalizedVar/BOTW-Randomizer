@@ -57,7 +57,11 @@ inline void Fill(uint64_t seed, Stock& out) {
     static uint16_t s_Good[kGoodCount], s_Ware[kGoodCount];
     for (unsigned k = kHead; k < kKindCount; ++k) {
         unsigned n = 0;
-        for (unsigned g = 0; g < kGoodCount; ++g) if (kGoods[g].kind == k) { s_Good[n] = static_cast<uint16_t>(g); s_Ware[n++] = static_cast<uint16_t>(FindWare(kGoods[g].was)); }
+        for (unsigned g = 0; g < kGoodCount; ++g)
+            if (kGoods[g].kind == k) {
+                s_Good[n] = static_cast<uint16_t>(g);
+                s_Ware[n++] = static_cast<uint16_t>(FindWare(kGoods[g].was));
+            }
         shuffle(s_Ware, n);
         for (unsigned i = 0; i < n; ++i) out.ware[s_Good[i]] = s_Ware[i];
     }
