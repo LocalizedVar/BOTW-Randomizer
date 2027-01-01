@@ -64,8 +64,7 @@ inline constexpr Number data{0x28, 0x28, 0x28, 0x28, 0x1c};            // a Mubi
 
 namespace player {  // uking::act::Player
 inline constexpr Number setMatrix{0x2a8, 0x2a8, 0x2a8, 0x2a8, 0xe802ac}; // vtable: setMtx
-inline constexpr Number inWater{0x68f, 0x68f, 0x68f, 0x68f, 0x437};    // a byte
-inline constexpr Number waterSurface{0x6f0, 0x6f0, 0x6f0, 0x6f0, 0x474}; // its height
+inline constexpr Number waterHeight{0x20d4, 0x20d4, 0x20d4, 0x1fa8, 0x1afc}; // of the water he is in, -10000 without
 inline constexpr Number guard{0xc40, 0xc40, 0xc40, 0xb30, 0x83c};      // bit 3: he guards; bit 25: he crouches
 inline constexpr Number ground{0xcfc, 0xcfc, 0xcfc, 0xbec, 0x8ec};     // bit 3: he stands in a bog
 inline constexpr Number flurryAsked{0x1278, 0x1278, 0x1278, 0x1168, 0xdc8}; // a byte: an enemy attacks

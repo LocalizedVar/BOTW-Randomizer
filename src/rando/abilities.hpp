@@ -199,9 +199,10 @@ inline bool OnWhistle(uintptr_t ai) {
 inline base::Hook<void(uintptr_t player)> GroundHook;
 inline void OnGround(uintptr_t player) {
     GroundHook.original(player);
-    if (!Locked(Ability::Swim) || !*reinterpret_cast<const uint8_t*>(player + game::in::player::inWater)) return;     // in water
+    if (!Locked(Ability::Swim)) return;
+    // The game works the height out from his body or, where that doesn't tell, from the map. Only the second sets a flag: not in lakes.
     const float deep =
-        *reinterpret_cast<const float*>(player + game::in::player::waterSurface) - *reinterpret_cast<const float*>(player + game::in::actor::matrix + 0x1c);
+        *reinterpret_cast<const float*>(player + game::in::player::waterHeight) - *reinterpret_cast<const float*>(player + game::in::actor::matrix + 0x1c);
     if (!(deep > 0.6f)) return;
     *reinterpret_cast<uint32_t*>(player + game::in::player::ground) |= 8;
     if (deep > 1.1f) Tell(Ability::Swim, 3);
