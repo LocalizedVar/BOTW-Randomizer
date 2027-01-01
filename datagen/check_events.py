@@ -106,7 +106,7 @@ def check_talk(romfs):
     text = open(os.path.join(os.path.dirname(HEADER), 'talk_table_100.hpp' if version == '1.0.0' else 'talk_table.hpp'), encoding='utf-8').read()
     rows = [(r[0],) + tuple(int(v) for v in r[1:7]) + (r[7],)
             for r in re.findall(r'\{"(\w+)", (\d+), (\d+), (\d+), (\d+), (\d+), (\d+), (kTalk|kRide)\}', text)]
-    if version == '1.6.0':                    # talk.hpp knows this one, too
+    if version in ('1.5.0', '1.6.0'):                    # talk.hpp knows this one, too
         rows = [r[:5] + (262,) + r[6:] if r[0] == 'MiniGame_HorseRace' else r for r in rows]
     entries = [(int(a), int(b)) for a, b in re.findall(r'\{(\d+), (\d+)\}', text)]
     assert [r[0] for r in rows] == sorted(r[0] for r in rows) and sum(r[4] for r in rows) == len(entries)

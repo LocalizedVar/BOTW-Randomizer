@@ -85,7 +85,7 @@ inline bool LoadNames(Names& out, const View& pack, const char* archive, uint8_t
     const View packed = Ui::impl::SarcFile(pack, archive);
     const uint32_t n = packed.n ? Ui::impl::Yaz0(packed.p, packed.n, scratch, cap) : 0;
     if (!n) return false;
-    const View msg{scratch, n};
+    const View msg = Ui::impl::Archive(scratch, n);
     const View places = Ui::impl::SarcFile(msg, "StaticMsg/LocationMarker.msbt");
     const View shrines = Ui::impl::SarcFile(msg, "StaticMsg/Dungeon.msbt");       // those of the DLC
     for (unsigned i = 0; i < ChestPlaces::kPlaceCount; ++i) {

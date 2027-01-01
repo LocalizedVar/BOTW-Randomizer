@@ -33,11 +33,13 @@ struct PcFiles {
         return ok;
     }
 };
+static bool g_WiiU = false;
 static bool Choose(const std::string& version) {    // the one of the dump the test reads
     if (version == "1.9.0") game::g_Column = game::k190;
     else if (version == "1.8.2" || version == "1.8.1") game::g_Column = game::k182;
     else if (version == "1.6.0") game::g_Column = game::k160;
     else if (version == "1.0.0") game::g_Column = game::k100;
+    else if (version == "1.5.0") g_WiiU = true;
     else return false;
     return true;
 }
@@ -90,7 +92,7 @@ int main(int argc, char** argv) {
         const bool known = Choose(std::string(version.begin(), version.end()));
         CHECK(known);
         if (!known) return 1;
-        const Icons::Places places = {{game::in::symbols::orb, game::in::symbols::beasts}};
+        const Icons::Places places = g_WiiU ? Icons::kPlacesWiiU : Icons::Places{{game::in::symbols::orb, game::in::symbols::beasts}};
         static Icons::Loader none;    // no files at all: gives up, breaks nothing
         for (steps = 0; !none.Finished() && steps < 100; ++steps) none.Step(PcFiles{"no such folder", &reads}, PutCell, {});
         CHECK(none.Finished() && none.Count() == 0);
@@ -124,7 +126,8 @@ int main(int argc, char** argv) {
         for (unsigned piece : {1u, 7u, 1000u, 100000u}) {
             st.Start(keep, places);
             for (size_t i = 0; i < icon.size(); i += piece) st.Feed(icon.data() + i, (uint32_t)(icon.size() - i < piece ? icon.size() - i : piece));
-            CHECK(!st.Bad() && st.Out() >= 159920 && st.Out() < 159920 + 300);
+            const uint32_t size = g_WiiU ? 38912 : 159920;
+            CHECK(!st.Bad() && st.Out() >= size && st.Out() < size + 300);
         }
         srand(3);
         for (int i = 0; i < 300; ++i) {

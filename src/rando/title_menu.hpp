@@ -118,7 +118,7 @@ inline void EnsureNames() {
     for (const auto& p : Spoiler::kPacks) {
         size_t n = 0;
         if (!ReadGameFile(p[0], pack, Spoiler::kPackMax, n) || n <= 16 || n >= Spoiler::kPackMax) continue;
-        if (Spoiler::LoadNames(g_Names, {pack, static_cast<uint32_t>(n)}, p[1], pack + Spoiler::kPackMax, Spoiler::kMessageMax)) break;
+        if (Spoiler::LoadNames(g_Names, Ui::impl::Archive(pack, static_cast<uint32_t>(n)), p[1], pack + Spoiler::kPackMax, Spoiler::kMessageMax)) break;
     }
 }
 

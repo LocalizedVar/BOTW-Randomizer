@@ -15,6 +15,7 @@
 #include "base/hook.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
+#include "game_calls.hpp"
 #endif
 
 namespace Rando::Champions {
@@ -35,12 +36,20 @@ inline bool IsElsewhere(const Run& r, const char* item) {
 
 namespace impl {
 
-constexpr uintptr_t kMainMost = 0x3000000;     // no version's `main` is bigger
+// Is it a text of the game's own program?
+inline bool IsBuiltIn(const char* text) {
+    const uintptr_t at = reinterpret_cast<uintptr_t>(text);
+#if WIIU_BUILD
+    return at - 0x10000000 < 0x462bc0;         // its constants
+#else
+    return at - base::g_Main < 0x3000000;      // no version's `main` is bigger
+#endif
+}
 
-inline base::Hook<void(uintptr_t pouch, const uintptr_t* name, int type, void* lists, int value, int worn, const void* bonus, int loading)> AddHook;
-inline void OnAdd(uintptr_t pouch, const uintptr_t* name, int type, void* lists, int value, int worn, const void* bonus, int loading) {
-    if ((loading & 1) && name && name[1] - base::g_Main < kMainMost) {
-        const char* item = reinterpret_cast<const char*>(name[1]);
+inline base::Hook<void(uintptr_t pouch, const GameCalls::PlainSafeString* name, int type, void* lists, int value, int worn, const void* bonus, int loading)> AddHook;
+inline void OnAdd(uintptr_t pouch, const GameCalls::PlainSafeString* name, int type, void* lists, int value, int worn, const void* bonus, int loading) {
+    if ((loading & 1) && name && IsBuiltIn(name->top)) {
+        const char* item = name->top;
         if (IsElsewhere(CurrentRun(), item)) {
             base::Log("Champions: the game wanted to add %s while loading: it is still to be found", item);
             return;

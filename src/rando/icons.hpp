@@ -3,7 +3,7 @@
 //
 // They come from the player's own game files, as the letters do (the SDK's ui/font.hpp):
 //   content:/UI/StockItem/<item>.sbitemico   an item's icon: a Yaz0 file with one texture
-//                                            of 144 x 144, r g b a
+//                                            of 144 x 144, r g b a; on the Wii U 96 x 96
 //   content:/Pack/Bootup.pack                in it Layout/Common.sblarc, 6.3 MB of Yaz0 that
 //                                            unpack to 33 MB. All the symbols of the menus and
 //                                            the map are there, the Divine Beasts and the Spirit
@@ -48,6 +48,7 @@ inline const char* ItemOf(unsigned pic) {
 
 using ui::impl::Bc4;
 using ui::impl::BlockAt;
+using ui::impl::BlockAtWiiU;
 
 struct Pixel { uint32_t r, g, b, a; };
 
@@ -83,7 +84,22 @@ inline void Shrink(uint8_t* cell, uint32_t w, Get&& get) {
 
 // The unpacked .sbitemico: its texture's data starts at 0x2000.
 inline constexpr uint32_t kIconWidth = 144, kIconData = 0x2000, kIconBytes = 147456;
+// The Wii U's: its texture is described at 0x94, and its data starts at 0x800.
+inline constexpr uint32_t kTextureWiiU = 0x94;
+inline bool ItemIconWiiU(const uint8_t* file, uint32_t n, uint8_t* cell) {
+    constexpr uint32_t kAt = kTextureWiiU, kData = 0x800, kWidth = 96;
+    const Ui::impl::View v{file, n, true};
+    if (v.U32(kAt + 8) != kWidth || v.U32(kAt + 0xc) != kWidth || (v.U32(kAt + 0x18) & 0x3f) != 0x1a ||
+        v.U32(kAt + 0x34) != 4 || !v.Has(kData, kWidth * kWidth * 4)) return false;
+    const uint32_t turn = v.U32(kAt + 0x38) >> 8 & 7;
+    Shrink(cell, kWidth, [&](uint32_t x, uint32_t y) {
+        const uint8_t* p = file + kData + BlockAtWiiU(x, y, kWidth, turn, 4);
+        return Pixel{p[0], p[1], p[2], p[3]};
+    });
+    return true;
+}
 inline bool ItemIcon(const uint8_t* file, uint32_t n, uint8_t* cell) {
+    if (Ui::impl::View{file, n}.Tag(kTextureWiiU, "FTEX")) return ItemIconWiiU(file, n, cell);
     const Ui::impl::View v{file, n};
     const int64_t bntx = v.Find(0, "BNTX"), t = bntx < 0 ? -1 : v.Find(static_cast<uint64_t>(bntx), "BRTI");
     if (t < 0 || v.U32(t + 0x1c) >> 8 != 0x0b || v.U32(t + 0x24) != kIconWidth || v.U32(t + 0x28) != kIconWidth) return false;     // r g b a, 8 bits each
@@ -104,23 +120,43 @@ inline constexpr Wanted kWanted[2] = {
     {0x1000, 0x671214dc},                                // Nt_FadeIconKokufuku_00^d: 64 x 64, a byte a pixel
     {0x8000, 0x77e19cfa},                                // Nt_IconSinJuNewMapL_00^s - 03: 120 x 120, BC4
 };
-struct Places { uint32_t at[2]; };                       // in the unpacked Common.sblarc, the later one last
-inline constexpr uint32_t kSymbolBytes = 0x9000;
+inline constexpr Wanted kWantedWiiU[5] = {               // the same pictures, the beasts one by one
+    {0x2000, 0x55567fc8}, {0x2000, 0x14263d07}, {0x2000, 0x976fae5c}, {0x2000, 0x2405c0e8}, {0x2000, 0x06824ddd}};
+struct Places {                                          // in the unpacked Common.sblarc
+    uint32_t at[5];
+    bool wiiU = false;
+    unsigned Count() const { return wiiU ? 5 : 2; }
+    const Wanted& What(unsigned i) const { return wiiU ? kWantedWiiU[i] : kWanted[i]; }
+    uint32_t Kept(unsigned i) const { uint32_t at = 0; while (i) at += What(--i).size; return at; }      // where it is put
+    uint32_t End() const { uint32_t end = 0; for (unsigned i = 0; i < Count(); ++i) if (at[i] + What(i).size > end) end = at[i] + What(i).size; return end; }
+};
+inline constexpr Places kPlacesWiiU = {{0x63c800, 0x16c7000, 0x4f000, 0x84a000, 0xe51000}, true};
+inline constexpr uint32_t kSymbolBytes = 0xa000;
 inline constexpr uint8_t kSymbolOf[4] = {2, 1, 0, 3};    // Medoh, Ruta, Rudania, Naboris
 
+inline void SymbolWiiU(const uint8_t* got, unsigned pic, uint8_t* cell) {
+    if (pic == kOrb) return Shrink(cell, 64, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, got[BlockAtWiiU(x, y, 128, 6, 1)]}; });
+    const uint32_t i = kSymbolOf[pic - kBeast0];
+    const uint8_t* t = got + 0x2000u * (1 + i);
+    Shrink(cell, 120, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, Bc4(t + BlockAtWiiU(x / 4, y / 4, 32, 6 + i), y % 4 * 4 + x % 4)}; });
+}
 inline void Symbol(const uint8_t* got, unsigned pic, uint8_t* cell) {        // white, to be coloured when drawn
     if (pic == kOrb) return Shrink(cell, 64, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, got[BlockAt(x, y, 64, 1, 8)]}; });
     const uint8_t* t = got + kWanted[0].size + 0x2000u * kSymbolOf[pic - kBeast0];
     Shrink(cell, 120, [&](uint32_t x, uint32_t y) { return Pixel{255, 255, 255, Bc4(t + BlockAt(x / 4, y / 4, 30 * 8, 8, 4), y % 4 * 4 + x % 4)}; });
 }
 
-// Unpacks Yaz0 piece by piece and keeps only what is in kWanted, one after the other.
+// Unpacks Yaz0 piece by piece and keeps only what is wanted, one after the other.
 class Stream {
 public:
-    void Start(uint8_t* keep, const Places& places) { *this = Stream(); m_Keep = keep; m_Places = places; }
+    void Start(uint8_t* keep, const Places& places) {
+        *this = Stream();
+        m_Keep = keep; m_Places = places; m_End = places.End(); m_Count = places.Count();
+        for (unsigned i = 0; i < m_Count; ++i) { m_Size[i] = places.What(i).size; m_To[i] = places.Kept(i); }
+    }
     uint32_t Out() const { return m_Out; }
     bool Bad() const { return m_Bad; }
-    bool Done() const { return m_Bad || m_Out >= m_Places.at[1] + kWanted[1].size; }
+    bool Done() const { return m_Bad || m_Out >= m_End; }
     void Feed(const uint8_t* p, uint32_t n) {
         for (uint32_t i = 0; i < n && !Done(); ++i) {
             const uint8_t c = p[i];
@@ -151,8 +187,7 @@ private:
     }
     void Emit(uint8_t c) {
         m_Window[m_Out & 4095] = c;
-        uint32_t to = 0;
-        for (int i = 0; i < 2; ++i) { const uint32_t at = m_Out - m_Places.at[i]; if (at < kWanted[i].size) m_Keep[to + at] = c; to += kWanted[i].size; }
+        for (unsigned i = 0; i < m_Count; ++i) if (const uint32_t at = m_Out - m_Places.at[i]; at < m_Size[i]) m_Keep[m_To[i] + at] = c;
         ++m_Out;
     }
     void Copy(uint32_t n) {
@@ -162,7 +197,8 @@ private:
     }
     uint8_t* m_Keep = nullptr;
     Places m_Places = {};
-    uint32_t m_Out = 0, m_Back = 0;
+    uint32_t m_Out = 0, m_Back = 0, m_End = 0, m_Size[5] = {}, m_To[5] = {};
+    unsigned m_Count = 0;
     At m_At = Head;
     uint8_t m_Head = 0, m_Bits = 0, m_Left = 0, m_Pair = 0;
     bool m_Bad = false;
@@ -171,7 +207,7 @@ private:
 
 // Where a file is in a SARC archive, from the archive's first bytes.
 inline bool InArchive(const uint8_t* head, uint32_t n, const char* name, uint32_t& at, uint32_t& size) {
-    const Ui::impl::View s{head, n};
+    const Ui::impl::View s = Ui::impl::Archive(head, n);
     if (!s.Tag(0, "SARC") || !s.Tag(0x14, "SFAT")) return false;
     const uint32_t count = s.U16(0x1a), mult = s.U32(0x1c);
     uint32_t h = 0;
@@ -222,9 +258,9 @@ public:
             if (!m_Size) m_Size = 1;
             return;
         }
-        const Wanted& w = kWanted[m_Next == kOrb ? 0 : 1];
-        const bool ok = Crc32(m_Raw + (m_Next == kOrb ? 0 : kWanted[0].size), w.size) == w.crc;
-        if (ok) Symbol(m_Raw, m_Next, m_Cell);
+        const unsigned i = m_Next == kOrb ? 0 : places.wiiU ? 1u + kSymbolOf[m_Next - kBeast0] : 1;
+        const bool ok = Crc32(m_Raw + places.Kept(i), places.What(i).size) == places.What(i).crc;
+        if (ok) (places.wiiU ? SymbolWiiU : Symbol)(m_Raw, m_Next, m_Cell);
         Finish(ok, put);
     }
 

@@ -156,7 +156,7 @@ inline bool StartEvent(uintptr_t mgr, const char* flow) {
         base::Call<void(void*)>(game::EventMetadata_construct)(meta);
         base::Call<void(void*, const char*, const char*, const char*)>(game::EventMetadata_setNames)(meta, flow, flow, "");
         const bool ok = base::Call<bool(uintptr_t, void*, void*, void*)>(game::EventMgr_start)(mgr, meta, nullptr, nullptr);
-        base::Call<void(void*)>(game::EventMetadata_destruct)(meta);
+        base::Call<void(void*, int)>(game::EventMetadata_destruct)(meta, 0);      // (the Wii U's asks: was it allocated?)
         return ok;
     }
     // 1.6.0 0x4b1ab0

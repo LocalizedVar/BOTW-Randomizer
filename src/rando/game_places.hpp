@@ -66,24 +66,28 @@ namespace player {  // uking::act::Player
 inline constexpr Number setMatrix{0x2a8, 0x2a8, 0x2a8, 0x2a8, 0xe802ac}; // vtable: setMtx
 inline constexpr Number inWater{0x68f, 0x68f, 0x68f, 0x68f, 0x437};    // a byte
 inline constexpr Number waterSurface{0x6f0, 0x6f0, 0x6f0, 0x6f0, 0x474}; // its height
-inline constexpr Number guard{0xc40, 0xc40, 0xc40, 0xb30};             // bit 3: he guards; bit 25: he crouches
-inline constexpr Number ground{0xcfc, 0xcfc, 0xcfc, 0xbec};            // bit 3: he stands in a bog
-inline constexpr Number flurryAsked{0x1278, 0x1278, 0x1278, 0x1168};   // a byte: an enemy attacks
-inline constexpr Number controller{0x17d0, 0x17d0, 0x17d0, 0x16c0};
-inline constexpr Number body{0x1870, 0x1870, 0x1870, 0x1760};
-inline constexpr Number command{0x1cb0, 0x1cb0, 0x1cb0, 0x1b98};       // what A would do
-inline constexpr Number noCommand{0x54, 0x54, 0x54, 0x52};             // its number for nothing
-inline constexpr Number stick{0x209c, 0x209c, 0x209c, 0x1f70};         // how far it is pushed
-inline constexpr Number rideInfo{0x26b0, 0x26b0, 0x26b0, 0x2580};      // HorseRideInfo
+inline constexpr Number guard{0xc40, 0xc40, 0xc40, 0xb30, 0x83c};      // bit 3: he guards; bit 25: he crouches
+inline constexpr Number ground{0xcfc, 0xcfc, 0xcfc, 0xbec, 0x8ec};     // bit 3: he stands in a bog
+inline constexpr Number flurryAsked{0x1278, 0x1278, 0x1278, 0x1168, 0xdc8}; // a byte: an enemy attacks
+inline constexpr Number controller{0x17d0, 0x17d0, 0x17d0, 0x16c0, 0x1298};
+inline constexpr Number body{0x1870, 0x1870, 0x1870, 0x1760, 0x1328};
+inline constexpr Number command{0x1cb0, 0x1cb0, 0x1cb0, 0x1b98, 0x16dc}; // what A would do
+inline constexpr Number noCommand{0x54, 0x54, 0x54, 0x52, 0x54};       // its number for nothing
+inline constexpr Number stick{0x209c, 0x209c, 0x209c, 0x1f70, 0x1ac4}; // how far it is pushed
+inline constexpr Number rideInfo{0x26b0, 0x26b0, 0x26b0, 0x2580, 0x1f74}; // HorseRideInfo
+}
+
+namespace motions {  // what his body does
+inline constexpr Number nameOf{kAbsent, kAbsent, kAbsent, kAbsent, 0x370e458}; // address: the function for it. The others' code for that is in abilities.hpp
 }
 
 namespace body {  // what Link touches
-inline constexpr Number wall{0xc8, 0xc8, 0xc8, 0xc8};
-inline constexpr Number wallFlags{0x1f0, 0x1f0, 0x1f0, 0x1f0};         // of the wall; bit 4: it can be climbed
+inline constexpr Number wall{0xc8, 0xc8, 0xc8, 0xc8, 0x74};
+inline constexpr Number wallFlags{0x1f0, 0x1f0, 0x1f0, 0x1f0, 0x1b8};  // of the wall; bit 4: it can be climbed
 }
 
 namespace whistle {  // uking::act::PlayerNormal
-inline constexpr Number left{0x50, 0x50, 0x50, 0x50};                  // time until he whistles
+inline constexpr Number left{0x50, 0x50, 0x50, 0x50, 0x38};            // time until he whistles
 }
 
 namespace playerInfo {  // uking::act::PlayerInfo
@@ -92,7 +96,7 @@ inline constexpr Number maxStamina{0xa8, 0xa8, 0xa8, 0xa8, 0x6c};      // 1000 f
 }
 
 namespace message {  // ksys::Message
-inline constexpr Number type{0x20, 0x20, 0x20, 0x20};                  // vtable: getType
+inline constexpr Number type{0x20, 0x20, 0x20, 0x20, 0x24};            // vtable: getType
 }
 
 namespace drops {  // uking::act::DropData
@@ -156,7 +160,7 @@ inline constexpr Number state{0xfe, 0xfe, 0xfe, 0xfe, 0x96};                 // 
 }
 
 namespace button {  // eui::ButtonBase
-inline constexpr Number setGrey{0x120, 0x120, 0x120, 0x120};           // vtable
+inline constexpr Number setGrey{0x120, 0x120, 0x120, 0x120, 0x100124}; // vtable
 }
 
 namespace dungeonMessage {  // the screen that says what a monk says
@@ -176,13 +180,13 @@ inline constexpr Number stepToo{kAbsent, kAbsent, 0x3680, 0x3650};
 }
 
 namespace window {  // uking::ui::ScreenSystemWindow00
-inline constexpr Number firstOfTwo{0x36b0, 0x3698, 0x3698, 0x3698};    // a button
-inline constexpr Number firstOfThree{0x36b8, 0x36a0, 0x36a0, 0x36a0};  // a button
+inline constexpr Number firstOfTwo{0x36b0, 0x3698, 0x3698, 0x3698, 0x1bac}; // a button
+inline constexpr Number firstOfThree{0x36b8, 0x36a0, 0x36a0, 0x36a0, 0x1bb0}; // a button
 inline constexpr Number layout{kAbsent, kAbsent, 0x36c4, kAbsent};     // which one it shows, 0x5c: two buttons. Only without an InfoData_hasTag
 }
 
 namespace pauseMenu {  // uking::ui::ScreenPauseMenu
-inline constexpr Number selected{0x3648, 0x3630, 0x3630, 0x3630};      // the PouchItem
+inline constexpr Number selected{0x3648, 0x3630, 0x3630, 0x3630, 0x1b80}; // the PouchItem
 }
 
 namespace pouchItem {  // uking::ui::PouchItem
@@ -215,11 +219,11 @@ inline constexpr Number player{0x40, 0x40, 0x40, 0x40, 0x20};
 }
 
 namespace mapMenu {  // uking::ui::MapAppDataMgr
-inline constexpr Number ready{0x28, 0x28, 0x28, 0x28};
-inline constexpr Number stampCount{0x610, 0x610, 0x610, 0x4c8};
-inline constexpr Number stamps{0x618, 0x618, 0x618, 0x4d0};            // the list
-inline constexpr Number freeStamp{0x650, 0x650, 0x650, 0x508};         // the next one
-inline constexpr Number stampFlags{0x3c, 0x3c, 0x3c, 0x3c};            // in a stamp; bit 4: in use
+inline constexpr Number ready{0x28, 0x28, 0x28, 0x28, 0x14};
+inline constexpr Number stampCount{0x610, 0x610, 0x610, 0x4c8, 0x468};
+inline constexpr Number stamps{0x618, 0x618, 0x618, 0x4d0, 0x470};     // the list
+inline constexpr Number freeStamp{0x650, 0x650, 0x650, 0x508, 0x48c};  // the next one
+inline constexpr Number stampFlags{0x3c, 0x3c, 0x3c, 0x3c, 0x2c};      // in a stamp; bit 4: in use
 }
 
 namespace shopList {  // uking::act::NpcShopData

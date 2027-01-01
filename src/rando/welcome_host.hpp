@@ -37,6 +37,7 @@ namespace impl {
 
 using Events::impl::ResStrEq;
 using Events::impl::U64;
+using Events::impl::Wide;
 using Talk::impl::kEventSize;
 
 inline constexpr char kFlow[] = "Demo007_1";
@@ -75,19 +76,19 @@ inline bool Expected() {                       // is it the flow this was writte
 inline bool Change(Topic topic) {
     if (g_Changed || !Expected()) return false;
     for (unsigned t = 0; t < 2; ++t) {
-        const uintptr_t box = Box(kTalks[t]);
+        const uintptr_t box = U64(Event(kTalks[t]) + 0x10);
         const int text = Talk::impl::ParamIndex(box, "MessageId");
         if (text < 0) return false;
         Said& s = g_Said[t];
         const char (&message)[32] = kMessages[topic == kGreeting ? t : CurrentRun().values[Id::AbilityStart] == Val::StartExtreme ? 3 : 2];
         s.message.len = static_cast<uint16_t>(Len(message));
         __builtin_memcpy(s.message.s, message, sizeof(message));
-        s.text = {5, 0, 1, 0, 0, reinterpret_cast<uintptr_t>(&s.message)};
+        s.text = {5, 0, 1, 0, 0, Wide(reinterpret_cast<uintptr_t>(&s.message))};
         __builtin_memcpy(s.box, reinterpret_cast<const void*>(box), 0x10 + 8u * *reinterpret_cast<const uint16_t*>(box + 2));
-        s.box[2 + text] = reinterpret_cast<uintptr_t>(&s.text);
-        g_WasBox[t] = box;
+        s.box[2 + text] = Wide(reinterpret_cast<uintptr_t>(&s.text));
+        g_WasBox[t] = Box(kTalks[t]);
     }
-    for (unsigned t = 0; t < 2; ++t) Box(kTalks[t]) = reinterpret_cast<uintptr_t>(g_Said[t].box);
+    for (unsigned t = 0; t < 2; ++t) Box(kTalks[t]) = Wide(reinterpret_cast<uintptr_t>(g_Said[t].box));
     for (unsigned i = 0; i < 3; ++i) { g_WasNext[i] = Next(kNexts[i].event); Next(kNexts[i].event) = kNexts[i].now; }
     if (topic == kStart) Next(kNexts[0].event) = kTalks[1];
     for (unsigned i = 0; i < 4; ++i) { g_WasCase[i] = Case(i); Case(i) = kEnd; }

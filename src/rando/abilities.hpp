@@ -84,7 +84,7 @@ inline bool Refuse(int action, bool trig) {
         case 0x05:                             // held, it is for shield surfing
             if (!trig || !Locked(Ability::Parry)) break;
             // Asked on every press of A; it is a parry only while he guards.
-            if (const uintptr_t p = PosHud::impl::g_Player; p && (*reinterpret_cast<const uint8_t*>(p + game::in::player::guard) & 8)) Tell(Ability::Parry);
+            if (const uintptr_t p = PosHud::impl::g_Player; p && (*reinterpret_cast<const uint32_t*>(p + game::in::player::guard) & 8)) Tell(Ability::Parry);
             return true;
         default: break;
     }
@@ -114,7 +114,7 @@ inline bool Down(uintptr_t player, Key key, bool pressed) {
 inline bool AtWall(uintptr_t player) {
     const uintptr_t body = *reinterpret_cast<const uintptr_t*>(player + game::in::player::body);
     const uintptr_t wall = Plausible(body) ? *reinterpret_cast<const uintptr_t*>(body + game::in::body::wall) : 0;
-    return Plausible(wall) && (*reinterpret_cast<const uint8_t*>(wall + game::in::body::wallFlags) & 0x10);
+    return Plausible(wall) && (*reinterpret_cast<const uint32_t*>(wall + game::in::body::wallFlags) & 0x10);
 }
 inline base::Hook<bool(uintptr_t player)> ClimbHook;
 inline bool OnClimb(uintptr_t player) {
@@ -129,6 +129,11 @@ inline const char* Motion(uintptr_t player) {
     auto at = [](uintptr_t p) { return Plausible(p) ? *reinterpret_cast<const uintptr_t*>(p) : 0; };
     auto count = [](uintptr_t p) { return *reinterpret_cast<const int32_t*>(p); };
     const uintptr_t list = at(player + game::in::actor::motions);
+    if (game::Has(game::in::motions::nameOf)) {
+        const uintptr_t text = Plausible(list) ? base::Call<uintptr_t(uintptr_t, int, int)>(game::in::motions::nameOf)(list, 0, 0) : 0;
+        const char* now = Plausible(text) ? GameCalls::TextOf(text) : nullptr;
+        return now ? now : "";
+    }
     if (!Plausible(list) || count(list + 0xb8) < 1) return "";
     const uintptr_t slot = at(list + 0xc0);
     if (!Plausible(slot) || count(slot + 0x20) < 1) return "";
@@ -156,6 +161,10 @@ inline base::Hook<void(uintptr_t player)> CommandHook;
 inline void OnCommand(uintptr_t player) {
     CommandHook.original(player);
     int32_t& command = *reinterpret_cast<int32_t*>(player + game::in::player::command);
+#if SELF_TEST == 2
+    static int32_t s_Command = -1;
+    if (command != s_Command) { s_Command = command; base::Log("test: A does %x", static_cast<unsigned>(command)); }
+#endif
     if (command != 0x24 || !Locked(Ability::Ride)) return;
     command = static_cast<int32_t>(game::in::player::noCommand);
     if (Down(player, Key::A, true)) Tell(Ability::Ride);
@@ -214,8 +223,7 @@ inline void Refused(Ability a) { __atomic_fetch_or(&g_Refused, 1u << static_cast
 inline void GreyOut(uintptr_t window, unsigned at, Ability a) {
     const uintptr_t button = *reinterpret_cast<const uintptr_t*>(window + at);
     if (!Plausible(button)) return;
-    const uintptr_t table = *reinterpret_cast<const uintptr_t*>(button);
-    reinterpret_cast<void (*)(uintptr_t, bool)>(*reinterpret_cast<const uintptr_t*>(table + game::in::button::setGrey))(button, true);
+    base::Virtual<void(uintptr_t, bool)>(button, game::in::button::setGrey)(button, true);
     g_Grey = button;
     g_GreyFor = a;
 }
@@ -334,8 +342,7 @@ inline void OnEatMotion(uintptr_t mgr, const void* item) {
 inline base::Hook<bool(uintptr_t pot, uintptr_t message)> CookHook;
 inline bool OnCook(uintptr_t pot, uintptr_t message) {
     if (!Locked(Ability::Cook)) return CookHook.original(pot, message);
-    const uintptr_t table = *reinterpret_cast<const uintptr_t*>(message);
-    const uint32_t* type = reinterpret_cast<const uint32_t* (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in::message::type))(message);
+    const uint32_t* type = base::Virtual<const uint32_t*(uintptr_t)>(message, game::in::message::type)(message);
     if (*type != 0x180001b) return CookHook.original(pot, message);
     Refused(Ability::Cook);
     return true;                           // as the game does while a menu is open

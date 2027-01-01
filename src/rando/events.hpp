@@ -154,6 +154,14 @@ inline bool ResStrEq(uintptr_t res, const char* s) {
 }
 
 inline uintptr_t U64(uintptr_t p) { return *reinterpret_cast<const uintptr_t*>(p); }
+// A pointer, number or truth value as the 8 bytes it has in such a file once that is loaded. The Wii U's are 4 bytes long and come first, then 4 unused ones.
+inline constexpr uint64_t Wide(uintptr_t v) {
+#if WIIU_BUILD
+    return static_cast<uint64_t>(v) << 32;
+#else
+    return v;
+#endif
+}
 
 // Which parameter of a container `key` is, -1: none.
 inline int ParamIndex(uintptr_t container, const char* key) {

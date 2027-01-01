@@ -388,7 +388,7 @@ int main(int argc, char** argv) {
     BuildAtlas(g_Fonts, g_Atlas, z.data(), (uint32_t)z.size(), scratch.data(), (uint32_t)scratch.size());
     const std::vector<uint8_t> pack = argc > 2 ? Load(argv[2]) : std::vector<uint8_t>();
     static std::vector<uint8_t> text(Spoiler::kMessageMax);
-    if (!pack.empty()) CHECK(Spoiler::LoadNames(g_Names, {pack.data(), (uint32_t)pack.size()}, Spoiler::kPacks[0][1], text.data(), (uint32_t)text.size()));
+    if (!pack.empty()) CHECK(Spoiler::LoadNames(g_Names, Ui::impl::Archive(pack.data(), (uint32_t)pack.size()), Spoiler::kPacks[0][1], text.data(), (uint32_t)text.size()));
     BuildRun(g_Run, DefaultValues(), "Zelda");
 
     if (!only && !fuzz) Gifts();

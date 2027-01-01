@@ -191,14 +191,17 @@ void ReadAutopilot() {
             Rando::Store(D::g_OrderAsked, 1);
         }
     }
-    // "sd:/give.txt": items Link gets, by name, one each
-    static bool s_Given = false;
-    if (!s_Given && Rando::CurrentRun().active && Rando::PosHud::impl::g_Player) {
-        s_Given = true;
-        static char some[512] = {};
+    // "sd:/give.txt": a sign, then items Link gets, by name, one each. Another sign: again
+    static char s_Sign = 0;
+    static unsigned s_Look = 0;
+    if (Rando::CurrentRun().active && Rando::PosHud::impl::g_Player && s_Look++ % 16 == 0) {
+        static char read[512] = {}, some[512] = {};
         size_t m = 0;
         namespace D = Rando::DebugHost::impl;
-        if (base::ReadWhole("sd:/give.txt", some, sizeof(some) - 1, m) && m) {
+        if (base::ReadWhole("sd:/give.txt", read, sizeof(read) - 1, m) && m > 2 && read[0] != s_Sign) {
+            s_Sign = read[0];
+            read[m] = 0;
+            __builtin_memcpy(some, read + 2, sizeof(some) - 2);
             D::g_Order.names = 0;
             for (char* at = some; *at && D::g_Order.names < sizeof(D::g_Order.name) / sizeof(D::g_Order.name[0]);) {
                 D::g_Order.name[D::g_Order.names++] = at;

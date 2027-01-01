@@ -24,7 +24,7 @@ static std::vector<uint8_t> g_Scratch(Spoiler::kMessageMax);
 static std::vector<char> g_Text(Spoiler::kPackMax);
 
 static bool Names(const std::vector<uint8_t>& pack) {
-    return Spoiler::LoadNames(g_Names, {pack.data(), (uint32_t)pack.size()}, Spoiler::kPacks[0][1], g_Scratch.data(), (uint32_t)g_Scratch.size());
+    return Spoiler::LoadNames(g_Names, Ui::impl::Archive(pack.data(), (uint32_t)pack.size()), Spoiler::kPacks[0][1], g_Scratch.data(), (uint32_t)g_Scratch.size());
 }
 // The text as any tool would read it: part -> rows of trimmed cells, the first row being the names of the columns.
 using Parts = std::map<std::string, std::vector<std::vector<std::string>>>;

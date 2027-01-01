@@ -34,6 +34,7 @@ namespace impl {
 
 using Events::impl::ResStrEq;
 using Events::impl::U64;
+using Events::impl::Wide;
 
 inline constexpr unsigned kEventSize = 0x28, kEntrySize = 0x20, kMaxParams = 16, kMaxSlots = 256;
 
@@ -93,7 +94,12 @@ inline bool Prepare(Slot& s, uintptr_t fc, unsigned row) {
     s.entries = U64(fc + 0x40);
     s.row = static_cast<uint16_t>(row);
     // Of the flows in the table, 1.6.0 has one with an event less at its end, and is the same otherwise.
-    const uint16_t events = game::g_Column == game::k160 && Eq(r.flow, "MiniGame_HorseRace") ? 262 : r.events;
+#if WIIU_BUILD
+    constexpr bool older = true;
+#else
+    const bool older = game::g_Column == game::k160;
+#endif
+    const uint16_t events = older && Eq(r.flow, "MiniGame_HorseRace") ? 262 : r.events;
     if (*reinterpret_cast<const uint16_t*>(fc + 0x16) != events || !InMemory(s.events) || !InMemory(s.entries)) return false;
     const uint16_t entries = *reinterpret_cast<const uint16_t*>(fc + 0x18);
     for (unsigned i = 0; i < r.count; ++i) {
@@ -128,20 +134,20 @@ inline bool Prepare(Slot& s, uintptr_t fc, unsigned row) {
     s.message.s[k] = '\0';
     s.message.len = static_cast<uint16_t>(k);
 
-    s.text = {5, 0, 1, 0, 0, reinterpret_cast<uintptr_t>(&s.message)};
-    s.yes = {3, 0, 1, 0, 0, 0x80000001u};
+    s.text = {5, 0, 1, 0, 0, Wide(reinterpret_cast<uintptr_t>(&s.message))};
+    s.yes = {3, 0, 1, 0, 0, Wide(0x80000001u)};
     s.no = {3, 0, 1, 0, 0, 0};
     const uint16_t count = *reinterpret_cast<const uint16_t*>(box + 2);
     __builtin_memcpy(s.box, reinterpret_cast<const void*>(box), 0x10 + 8u * count);
-    s.box[2 + text] = reinterpret_cast<uintptr_t>(&s.text);
-    s.box[2 + close] = reinterpret_cast<uintptr_t>(&s.yes);
-    if (const int i = ParamIndex(box, "IsWaitFinish"); i >= 0) s.box[2 + i] = reinterpret_cast<uintptr_t>(&s.yes);
-    if (const int i = ParamIndex(box, "IsOverWriteLabelActorName"); i >= 0) s.box[2 + i] = reinterpret_cast<uintptr_t>(&s.no);
+    s.box[2 + text] = Wide(reinterpret_cast<uintptr_t>(&s.text));
+    s.box[2 + close] = Wide(reinterpret_cast<uintptr_t>(&s.yes));
+    if (const int i = ParamIndex(box, "IsWaitFinish"); i >= 0) s.box[2 + i] = Wide(reinterpret_cast<uintptr_t>(&s.yes));
+    if (const int i = ParamIndex(box, "IsOverWriteLabelActorName"); i >= 0) s.box[2 + i] = Wide(reinterpret_cast<uintptr_t>(&s.no));
 
     __builtin_memcpy(s.now, reinterpret_cast<const void*>(line), kEventSize);
     __builtin_memcpy(s.now, s.was, 8);                                          // its own name
     __builtin_memcpy(s.now + 0x0a, &r.next, 2);
-    const uint64_t mine = reinterpret_cast<uintptr_t>(s.box);
+    const uint64_t mine = Wide(reinterpret_cast<uintptr_t>(s.box));
     __builtin_memcpy(s.now + 0x10, &mine, 8);
     return true;
 }
@@ -180,11 +186,12 @@ inline void OnUnload(uintptr_t file) {
 
 // The builder starts with the first and the last+1 of the flowcharts it looks at.
 inline unsigned Hold(uintptr_t builder, int by) {
-    const uintptr_t first = U64(builder), last = U64(builder + 8);
-    if (!InMemory(first) || last <= first || last - first > 8 * 64) return 0;
+    constexpr uint32_t kSize = sizeof(uintptr_t);                                // (a list of the program's own, not in the file)
+    const uintptr_t first = U64(builder), last = U64(builder + kSize);
+    if (!InMemory(first) || last <= first || last - first > kSize * 64) return 0;
     unsigned n = 0;
     Events::impl::Lock lock;
-    for (uintptr_t p = first; p < last; p += 8)
+    for (uintptr_t p = first; p < last; p += kSize)
         for (Slot& s : g_Slots) if (s.file && s.flow == U64(p) && (by > 0 || s.held)) { s.held = static_cast<uint8_t>(s.held + by); ++n; }
     if (n) Settle();
     return n;

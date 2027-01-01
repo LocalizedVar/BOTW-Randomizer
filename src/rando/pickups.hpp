@@ -75,7 +75,7 @@ inline void StartGetItem(uintptr_t events, uintptr_t item, bool b) {
     base::Call<void(void*)>(game::EventMetadata_construct)(meta);
     base::Call<void(void*, uintptr_t, bool, bool, void*)>(game::EventMetadata_setGetItem)(meta, item, true, b, nullptr);
     base::Call<bool(uintptr_t, void*, uintptr_t, void*)>(game::EventMgr_start)(events, meta, item, nullptr);
-    base::Call<void(void*)>(game::EventMetadata_destruct)(meta);
+    base::Call<void(void*, int)>(game::EventMetadata_destruct)(meta, 0);
 }
 // Version 1.6.0 starts the event in there itself, once it knows that this item has one (inlined.hpp).
 inline bool g_HasEvent = false;
