@@ -4,6 +4,7 @@
 #include "game/version.hpp"
 #include "abilities.hpp"
 #include "challenges.hpp"
+#include "champions.hpp"
 #include "chests.hpp"
 #include "enemy_hooks.hpp"
 #include "debug_host.hpp"
@@ -42,6 +43,7 @@ inline void Init() {
     ShopHooks::Init();
     Pickups::Init();
     Events::Init();
+    Champions::Init();
     Entrances::Init();
     IntroText::Init();
     Skip::Init();

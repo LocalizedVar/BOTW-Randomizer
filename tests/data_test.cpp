@@ -13,6 +13,7 @@
 #include <vector>
 #include "check.hpp"
 #include "play.hpp"
+#include "rando/champions.hpp"
 #include "rando/effects.hpp"
 #include "rando/run_state.hpp"
 #include "rando/presets.hpp"
@@ -805,6 +806,23 @@ int main(int argc, char** argv) {
         CHECK(!third.Add(4, "four") && third.Has(4) && third.disk.f == second.disk.f);
         third.disk.full = false;
         CHECK(third.Has(4) && third.disk.f != second.disk.f);
+    }
+    // A Champion's ability that is somewhere else isn't the game's to hand out (champions.hpp).
+    {
+        static const char* const kSouls[] = {"Obj_HeroSoul_Rito", "Obj_HeroSoul_Zora", "Obj_HeroSoul_Goron", "Obj_HeroSoul_Gerudo"};
+        Values v = DefaultValues();
+        v[Id::Progression] = Val::FromAll;
+        BuildRun(a, v, "champions");
+        for (unsigned i = 0; i < 4; ++i) {
+            CHECK(Eq(kItemNames[SpotVanilla(kFirstChampion + i)], kSouls[i]) && Champions::Of(kSouls[i]) == (int)i);
+            CHECK(Champions::IsElsewhere(a, kSouls[i]) == (a.placement.spot[kFirstChampion + i] < kItemCount));
+        }
+        CHECK(Champions::IsElsewhere(a, kSouls[0]) && !Champions::IsElsewhere(a, "Obj_KorokNuts") && !Champions::IsElsewhere(a, ""));
+        a.active = false;
+        CHECK(!Champions::IsElsewhere(a, kSouls[0]));
+        v[Id::Progression] = Val::FromAll & ~Val::FromBeasts;
+        BuildRun(a, v, "champions");
+        for (const char* s : kSouls) CHECK(!Champions::IsElsewhere(a, s));      // they give their own: the game may
     }
     // A save slot's file: what this build can't use or read isn't lost with the next save.
     {
