@@ -173,6 +173,9 @@ inline bool StartEvent(uintptr_t mgr, const char* flow) {
 
 struct SoundHandle { void* event; uint32_t id; ~SoundHandle() {} };   // returned through x8, as the game's is
 inline bool EmitSound(uintptr_t user, const char* name) {
+#if WIIU_BUILD                                                                             // there both come back in registers
+    return base::Call<uint64_t(uintptr_t, const char*)>(game::emitUiSound)(user, name) >> 32 != 0;
+#endif
     if (Has(game::UiSoundMgr_playSound)) return base::Call<SoundHandle(uintptr_t, const char*)>(game::emitUiSound)(user, name).event != nullptr;
     uintptr_t handle[2] = {};
     base::Call<void(uintptr_t, const char*, void*)>(game::emitUiSound)(user, name, handle);

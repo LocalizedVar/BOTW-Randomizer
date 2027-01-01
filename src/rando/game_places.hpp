@@ -54,7 +54,7 @@ inline constexpr Number masterSword{0x13, 0x13, 0x13, 0x13, 0x13};
 inline constexpr Number masterSwordPower{0x70, 0x70, 0x70, 0x70, 0x3c}; // while it glows
 }
 
-namespace armorLink {  // a link to an actor (BaseProcLink), as the defence of armor is asked with
+namespace actorLink {  // a link to an actor (BaseProcLink)
 inline constexpr Number actor{0x8, 0x8, 0x8, 0x8, 0x4};
 }
 
@@ -104,12 +104,12 @@ inline constexpr Number entryItem{0x10, 0x10, 0x10, 0x10, 0x4};        // the te
 }
 
 namespace changeScene {  // uking::action::ChangeScene and ChangeSceneBase
-inline constexpr Number startType{0x20, 0x20, 0x20, 0x20};             // pointer to it
-inline constexpr Number event{0x28, 0x28, 0x28, 0x28};
-inline constexpr Number entry{0x38, 0x38, 0x38, 0x38};
-inline constexpr Number startTypeNow{0x48, 0x48, 0x48, 0x48};          // the number itself
-inline constexpr Number map{0x58, 0x58, 0x58, 0x58};
-inline constexpr Number position{0x68, 0x68, 0x68, 0x68};
+inline constexpr Number startType{0x20, 0x20, 0x20, 0x20, 0x10};       // pointer to it
+inline constexpr Number event{0x28, 0x28, 0x28, 0x28, 0x14};
+inline constexpr Number entry{0x38, 0x38, 0x38, 0x38, 0x1c};
+inline constexpr Number startTypeNow{0x48, 0x48, 0x48, 0x48, 0x24};    // the number itself
+inline constexpr Number map{0x58, 0x58, 0x58, 0x58, 0x2c};
+inline constexpr Number position{0x68, 0x68, 0x68, 0x68, 0x34};
 }
 
 namespace eventMgr {  // ksys::evt::Manager
@@ -144,14 +144,14 @@ inline constexpr Number hash{0x1c, 0x1c, 0x1c, 0x1c};                  // in a f
 namespace screenMgr {  // eui::ScreenMgr
 inline constexpr Number count{0x28, 0x28, 0x28, 0x28, 0x14};
 inline constexpr Number screens{0x30, 0x30, 0x30, 0x30, 0x18};               // the list
-inline constexpr Number dungeonMessage{0x26, 0x26, 0x26, 0x24};        // number of ScreenDungeonTitleOrMessage
+inline constexpr Number dungeonMessage{0x26, 0x26, 0x26, 0x24, 0x26};  // number of ScreenDungeonTitleOrMessage
 inline constexpr Number masterMode{0x31, 0x31, 0x31, kAbsent, 0x31};         // number of ScreenHardMode
 inline constexpr Number window{0x39, 0x39, 0x39, 0x36, 0x3a};                // number of ScreenSystemWindow00
 }
 
 namespace screen {  // eui::Screen
 inline constexpr Number close{0x30, 0x30, 0x30, 0x30, 0xc0034};                 // vtable
-inline constexpr Number sound{0xf0, 0xf0, 0xf0, 0xf0};                 // link to where its sounds are played
+inline constexpr Number sound{0xf0, 0xf0, 0xf0, 0xf0, 0x8c};           // link to where its sounds are played
 inline constexpr Number state{0xfe, 0xfe, 0xfe, 0xfe, 0x96};                 // 0 closed, 1 opening, 2 open, 3 closing
 }
 
@@ -160,7 +160,7 @@ inline constexpr Number setGrey{0x120, 0x120, 0x120, 0x120};           // vtable
 }
 
 namespace dungeonMessage {  // the screen that says what a monk says
-inline constexpr Number state{0x314, 0x2fc, 0x2fc, 0x2fc};             // 3: silent
+inline constexpr Number state{0x314, 0x2fc, 0x2fc, 0x2fc, 0x1c0};      // 3: silent
 }
 
 namespace masterMode {  // uking::ui::ScreenHardMode
@@ -203,15 +203,15 @@ inline constexpr Number speed{0x60, 0x60, 0x60, 0x60, 0x40};
 }
 
 namespace textSearcher {  // eui::TextSearcher
-inline constexpr Number messages{0x8, 0x8, 0x8, 0x8};                  // the MessageSet it looks in
+inline constexpr Number messages{0x8, 0x8, 0x8, 0x8, 0x4};             // the MessageSet it looks in
 }
 
 namespace textBox {  // nn::ui2d::TextBox
-inline constexpr Number name{0xb8, 0xb8, 0xb8, 0xb8};
+inline constexpr Number name{0xb8, 0xb8, 0xb8, 0xb8, 0x80};
 }
 
 namespace soundMgr {  // ksys::snd::UiSoundMgr
-inline constexpr Number player{0x40, 0x40, 0x40, 0x40};
+inline constexpr Number player{0x40, 0x40, 0x40, 0x40, 0x20};
 }
 
 namespace mapMenu {  // uking::ui::MapAppDataMgr
@@ -223,10 +223,10 @@ inline constexpr Number stampFlags{0x3c, 0x3c, 0x3c, 0x3c};            // in a s
 }
 
 namespace shopList {  // uking::act::NpcShopData
-inline constexpr Number count{0x8, 0x8, 0x8, 0x8};
-inline constexpr Number entries{0x10, 0x10, 0x10, 0x10};               // the list
-inline constexpr Number entry{0x48, 0x48, 0x48, 0x48};                 // size of an entry; it begins with the name
-inline constexpr Number entryPrice{0x38, 0x38, 0x38, 0x38};
+inline constexpr Number count{0x8, 0x8, 0x8, 0x8, 0x0};
+inline constexpr Number entries{0x10, 0x10, 0x10, 0x10, 0x4};          // the list
+inline constexpr Number entry{0x48, 0x48, 0x48, 0x48, 0x3c};           // size of an entry; it begins with the name
+inline constexpr Number entryPrice{0x38, 0x38, 0x38, 0x38, 0x2c};
 }
 
 namespace saves {  // uking::SaveSystem

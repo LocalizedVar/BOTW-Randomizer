@@ -191,6 +191,25 @@ void ReadAutopilot() {
             Rando::Store(D::g_OrderAsked, 1);
         }
     }
+    // "sd:/give.txt": items Link gets, by name, one each
+    static bool s_Given = false;
+    if (!s_Given && Rando::CurrentRun().active && Rando::PosHud::impl::g_Player) {
+        s_Given = true;
+        static char some[512] = {};
+        size_t m = 0;
+        namespace D = Rando::DebugHost::impl;
+        if (base::ReadWhole("sd:/give.txt", some, sizeof(some) - 1, m) && m) {
+            D::g_Order.names = 0;
+            for (char* at = some; *at && D::g_Order.names < sizeof(D::g_Order.name) / sizeof(D::g_Order.name[0]);) {
+                D::g_Order.name[D::g_Order.names++] = at;
+                while (*at > ' ') ++at;
+                while (*at && *at <= ' ') *at++ = 0;
+            }
+            D::g_Order.times = 1;
+            D::g_OrderRun = Rando::CurrentRun().id;
+            Rando::Store(D::g_OrderAsked, 1);
+        }
+    }
     static unsigned s_Turn = 0;
     if (char over[4] = {}; !Rando::Tracker::impl::g_Over && s_Turn++ % 32 == 0) {
         size_t m = 0;

@@ -5,6 +5,7 @@
 // The inventory and the save know them by their own names, so they never mix with Korok Seeds. On always: such an item in the inventory must work
 // in any save. A save that holds one needs the mod; without it the name means nothing.
 #include <cstdint>
+#include <new>
 #include "common.hpp"
 #include "placement.hpp"
 #if CONSOLE_BUILD
@@ -98,11 +99,21 @@ inline const char16_t* Say(const void* set, const char* label, bool found, int l
 }
 // TEXT. Every text is looked up here by its label. "<item>_Name" and "_Desc" are answered, what people say while Link can't talk (talk.hpp), and the
 // notices (notice.hpp).
+#if WIIU_BUILD                                                                             // there the pointer to the answer is the second argument
+inline base::Hook<void(const void* set, MessageString* out, const char* label)> FindMessageHook, FindMessageTooHook;
+inline MessageString FindMessage(const void* set, const char* label) {
+    MessageString found{nullptr, 0};
+    FindMessageHook.original(set, &found, label);
+    return found;
+}
+#else
 inline base::Hook<MessageString(const void* set, const char* label)> FindMessageHook, FindMessageTooHook;
-inline MessageString OnFindMessage(const void* set, const char* label) {
+inline MessageString FindMessage(const void* set, const char* label) { return FindMessageHook.original(set, label); }    // (its copy does the same)
+#endif
+inline MessageString Answer(const void* set, const char* label) {
     const char16_t* text = FindText(label);
     if (!text && !Notice::FindText(label) && !Welcome::FindText(label)) {
-        const MessageString found = FindMessageHook.original(set, label);        // (its copy does the same)
+        const MessageString found = FindMessage(set, label);
         text = Say(set, label, found.text != nullptr, found.length);
         if (!text) return found;
     } else {
@@ -112,6 +123,11 @@ inline MessageString OnFindMessage(const void* set, const char* label) {
     while (text[n]) ++n;
     return MessageString(text, n);
 }
+#if WIIU_BUILD
+inline void OnFindMessage(const void* set, MessageString* out, const char* label) { new (out) MessageString(Answer(set, label)); }
+#else
+inline MessageString OnFindMessage(const void* set, const char* label) { return Answer(set, label); }
+#endif
 
 // ICON. Both get another item's name instead.
 // makeItemIconPath(name, out, number), makePouchItemIconPath(item, out). An

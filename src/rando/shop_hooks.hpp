@@ -75,7 +75,7 @@ inline int OnMon(uintptr_t info, const char* name) {
 // Of the thing on the counter that is looked at. 0: what the game says.
 inline int PriceOnCounter(uintptr_t accessor) {
     __atomic_store_n(&Tracker::impl::g_PriceShown, PosHud::impl::g_TickSeq, __ATOMIC_RELAXED);
-    const uintptr_t actor = Active() && Plausible(accessor) ? *reinterpret_cast<const uintptr_t*>(accessor + game::in::ai::actor) : 0;
+    const uintptr_t actor = Active() && Plausible(accessor) ? *reinterpret_cast<const uintptr_t*>(accessor + game::in::actorLink::actor) : 0;
     const char* name = Plausible(actor) ? GameCalls::TextOf(actor + game::in::actor::name) : nullptr;
     const Run& r = CurrentRun();
     return name ? Shops::Price(r.values, r.seed, name, false) : 0;

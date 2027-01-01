@@ -226,9 +226,9 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
     if (!i || i >= sizeof(kNames) / sizeof(kNames[0])) return;
     static bool s_Logged[sizeof(kNames) / sizeof(kNames[0])] = {};
     bool ui = false, sys = false;
-    // eui::Screen::invokeSoundLink2Event_: user = *(*(screen+0xf0) + 8).
+    // eui::Screen::invokeSoundLink2Event_: user = the second pointer of what screen::sound leads to.
     const uintptr_t link = screen && game::Has(game::in::screen::sound) ? *reinterpret_cast<const uintptr_t*>(screen + game::in::screen::sound) : 0;
-    const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + 8) : 0;
+    const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + GameCalls::kPointer) : 0;
     if (Plausible(user)) ui = GameCalls::EmitSound(user, kNames[i].ui);
     if (!ui && game::Has(game::var_UiSoundMgr)) sys = GameCalls::SystemSound(kNames[i].system);
     if (!s_Logged[i]) {

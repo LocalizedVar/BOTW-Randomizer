@@ -119,7 +119,7 @@ inline base::Hook<int(uintptr_t link)> ArmorHook;
 inline int OnArmor(uintptr_t link) {
     const int was = ArmorHook.original(link);
     if (was <= 0 || !Now().on) return was;  // 0 also if the actor is gone
-    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + game::in::armorLink::actor);
+    const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + game::in::actorLink::actor);
     return Plausible(actor) ? Shown(GameCalls::TextOf(actor + game::in::actor::name), "armorDefenceAddLevel", was) : was;
 }
 
