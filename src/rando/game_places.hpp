@@ -39,19 +39,23 @@ inline constexpr Number mapData{0x648, 0x648, 0x648, 0x648, 0x40c};    // a Mubi
 }
 
 namespace params {  // ksys::act::ActorParam, and what is in the parameter objects of a weapon
-inline constexpr Number list{0xa8, 0xa8, 0xa8, 0xa8};                  // to the general parameters
+inline constexpr Number list{0xa8, 0xa8, 0xa8, 0xa8, 0x78};            // to the general parameters
 inline constexpr Number count{0x2b0, 0x2b0, 0x2b0, 0x2b0, 0x240};      // how many objects
 inline constexpr Number objects{0x2b8, 0x2b8, 0x2b8, 0x2b8, 0x244};    // the list of them
-inline constexpr Number general{0x1, 0x1, 0x1, 0x1};                   // number of the object
-inline constexpr Number generalLife{0x70, 0x70, 0x70, 0x70};           // place in it
-inline constexpr Number attack{0x8, 0x8, 0x8, 0x8};
-inline constexpr Number attackPower{0x50, 0x50, 0x50, 0x50};
-inline constexpr Number guard{0x9, 0x9, 0x9, 0x9};
-inline constexpr Number guardPower{0x90, 0x90, 0x90, 0x90};
-inline constexpr Number armorEffect{0x19, 0x19, 0x19, 0x19};
-inline constexpr Number armorEffectType{0x58, 0x58, 0x58, 0x58};       // a text
-inline constexpr Number masterSword{0x13, 0x13, 0x13, 0x13};
-inline constexpr Number masterSwordPower{0x70, 0x70, 0x70, 0x70};      // while it glows
+inline constexpr Number general{0x1, 0x1, 0x1, 0x1, 0x1};              // number of the object
+inline constexpr Number generalLife{0x70, 0x70, 0x70, 0x70, 0x3c};     // place in it
+inline constexpr Number attack{0x8, 0x8, 0x8, 0x8, 0x8};
+inline constexpr Number attackPower{0x50, 0x50, 0x50, 0x50, 0x2c};
+inline constexpr Number guard{0x9, 0x9, 0x9, 0x9, 0x9};
+inline constexpr Number guardPower{0x90, 0x90, 0x90, 0x90, 0x4c};
+inline constexpr Number armorEffect{0x19, 0x19, 0x19, 0x19, 0x19};
+inline constexpr Number armorEffectType{0x58, 0x58, 0x58, 0x58, 0x2c}; // a text
+inline constexpr Number masterSword{0x13, 0x13, 0x13, 0x13, 0x13};
+inline constexpr Number masterSwordPower{0x70, 0x70, 0x70, 0x70, 0x3c}; // while it glows
+}
+
+namespace armorLink {  // a link to an actor (BaseProcLink), as the defence of armor is asked with
+inline constexpr Number actor{0x8, 0x8, 0x8, 0x8, 0x4};
 }
 
 namespace mapObject {  // ksys::map::Object, PreActor
@@ -92,11 +96,11 @@ inline constexpr Number type{0x20, 0x20, 0x20, 0x20};                  // vtable
 }
 
 namespace drops {  // uking::act::DropData
-inline constexpr Number flags{0xc, 0xc, 0xc, 0xc};
-inline constexpr Number tables{0xe, 0xe, 0xe, 0xe};                    // which there are
-inline constexpr Number first{0x10, 0x10, 0x10, 0x10};                 // the first table
-inline constexpr Number entry{0x18, 0x18, 0x18, 0x18};                 // size of an entry
-inline constexpr Number entryItem{0x10, 0x10, 0x10, 0x10};             // the text of its name
+inline constexpr Number flags{0xc, 0xc, 0xc, 0xc, 0x8};
+inline constexpr Number tables{0xe, 0xe, 0xe, 0xe, 0xa};               // which there are
+inline constexpr Number first{0x10, 0x10, 0x10, 0x10, 0xc};            // the first table
+inline constexpr Number entry{0x18, 0x18, 0x18, 0x18, 0xc};            // size of an entry
+inline constexpr Number entryItem{0x10, 0x10, 0x10, 0x10, 0x4};        // the text of its name
 }
 
 namespace changeScene {  // uking::action::ChangeScene and ChangeSceneBase
@@ -114,13 +118,13 @@ inline constexpr Number state{kAbsent, kAbsent, 0x1d2f4, kAbsent};     // bit 8:
 }
 
 namespace eventPlayer {  // uking::event::EventPlayer
-inline constexpr Number event{0x8, 0x8, 0x8, 0x8};
-inline constexpr Number skipState{0x10, 0x10, 0x10, 0x10};
+inline constexpr Number event{0x8, 0x8, 0x8, 0x8, 0x0};
+inline constexpr Number skipState{0x10, 0x10, 0x10, 0x10, 0x8};
 }
 
 namespace event {  // ksys::evt::Event
-inline constexpr Number name{0x18, 0x18, 0x18, 0x18};                  // the text or a pointer to it
-inline constexpr Number flags{0x340, 0x340, 0x340, 0x340};             // bit 37: it is being skipped
+inline constexpr Number name{0x18, 0x18, 0x18, 0x18, 0x8};             // the text or a pointer to it
+inline constexpr Number flags{0x340, 0x340, 0x340, 0x340, 0x278};      // bit 37: it is being skipped
 }
 
 namespace gdt {  // ksys::gdt::Manager
@@ -188,14 +192,14 @@ inline constexpr Number worn{0x24, 0x24, 0x24, kAbsent, 0x14};         // a byte
 }
 
 namespace dialog {  // uking::ui::ScreenMessageDialog
-inline constexpr Number choices{0x318, 0x300, 0x300, 0x300};
-inline constexpr Number choiceCount{0x61, 0x61, 0x61, 0x61};           // in what that leads to
-inline constexpr Number state{0x368, 0x350, 0x350, 0x350};             // 1 typing, 2 waiting
+inline constexpr Number choices{0x318, 0x300, 0x300, 0x300, 0x1c0};
+inline constexpr Number choiceCount{0x61, 0x61, 0x61, 0x61, 0x41};     // in what that leads to
+inline constexpr Number state{0x368, 0x350, 0x350, 0x350, 0x1e8};      // 1 typing, 2 waiting
 }
 
 namespace letters {  // eui::LetterAnimControl
-inline constexpr Number typing{0x5e, 0x5e, 0x5e, 0x5e};
-inline constexpr Number speed{0x60, 0x60, 0x60, 0x60};
+inline constexpr Number typing{0x5e, 0x5e, 0x5e, 0x5e, 0x3e};
+inline constexpr Number speed{0x60, 0x60, 0x60, 0x60, 0x40};
 }
 
 namespace textSearcher {  // eui::TextSearcher

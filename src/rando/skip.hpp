@@ -44,7 +44,7 @@ inline void AppendHex(char* out, unsigned& o, unsigned cap, unsigned v) {
 inline void LogEventStrings(uintptr_t ev, const char* tag, uint32_t state, uint64_t flags) {
     char out[240]; unsigned o = 0; unsigned found = 0;
     const uint64_t span = base::Readable(ev, 0x600);
-    for (uintptr_t off = 0; off + 8 <= span && found < 5; off += 8) {
+    for (uintptr_t off = 0; off + 8 <= span && found < 5; off += sizeof(uintptr_t)) {
         const char* inl = reinterpret_cast<const char*>(ev + off);
         unsigned len = 0;
         const char* str = nullptr;
