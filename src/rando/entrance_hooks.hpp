@@ -30,7 +30,7 @@ namespace impl {
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;
 
-inline const char*& Text(uintptr_t object, unsigned off) { return *reinterpret_cast<const char**>(object + off + 8); }
+inline const char*& Text(uintptr_t object, unsigned off) { return GameCalls::TextOf(object + off); }
 inline const char* Safe(const char* s) { return s ? s : ""; }
 
 inline bool On() { const Run& r = CurrentRun(); return r.active && Shuffled(r.values); }
@@ -181,11 +181,11 @@ inline void OnWarpEvent(uintptr_t action, PlainSafeString* map, PlainSafeString*
     WarpEventHook.original(action, map, pos);
 }
 
-// Writes to a string the caller owns, {vtable, char*, int capacity}.
+// Writes to a string the caller owns, a SafeString and how long it may get.
 inline void Put(uintptr_t out, const char* s) {
     if (!out) return;
-    char* to = *reinterpret_cast<char* const*>(out + 8);
-    const int cap = *reinterpret_cast<const int*>(out + 0x10);
+    char* to = const_cast<char*>(GameCalls::TextOf(out));
+    const int cap = *reinterpret_cast<const int*>(out + 2 * GameCalls::kPointer);
     int i = 0;
     for (; to && s[i] && i + 1 < cap; ++i) to[i] = s[i];
     if (to && cap > 0) to[i] = '\0';

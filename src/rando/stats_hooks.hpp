@@ -89,7 +89,7 @@ inline void Set(uintptr_t params, uint32_t object, uint32_t offset, int was, int
 // are always set, to the original numbers too, and only if what is there is known to us.
 inline base::Hook<bool(uintptr_t weapon, void* heap, void* x2)> WeaponInitHook;
 inline bool OnWeaponInit(uintptr_t weapon, void* heap, void* x2) {
-    const char* name = *reinterpret_cast<const char* const*>(weapon + game::in::actor::name + 8);
+    const char* name = GameCalls::TextOf(weapon + game::in::actor::name);
     const int row = g_Rows.Find(name);
     const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(weapon + game::in::actor::params);
     const uintptr_t params = Plausible(actor) ? *reinterpret_cast<const uintptr_t*>(actor + game::in::params::list) : 0;
@@ -120,7 +120,7 @@ inline int OnArmor(uintptr_t link) {
     const int was = ArmorHook.original(link);
     if (was <= 0 || !Now().on) return was;  // 0 also if the actor is gone
     const uintptr_t actor = *reinterpret_cast<const uintptr_t*>(link + game::in::ai::actor);
-    return Plausible(actor) ? Shown(*reinterpret_cast<const char* const*>(actor + game::in::actor::name + 8), "armorDefenceAddLevel", was) : was;
+    return Plausible(actor) ? Shown(GameCalls::TextOf(actor + game::in::actor::name), "armorDefenceAddLevel", was) : was;
 }
 
 }  // namespace impl

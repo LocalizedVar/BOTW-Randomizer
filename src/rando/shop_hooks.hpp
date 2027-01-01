@@ -76,7 +76,7 @@ inline int OnMon(uintptr_t info, const char* name) {
 inline int PriceOnCounter(uintptr_t accessor) {
     __atomic_store_n(&Tracker::impl::g_PriceShown, PosHud::impl::g_TickSeq, __ATOMIC_RELAXED);
     const uintptr_t actor = Active() && Plausible(accessor) ? *reinterpret_cast<const uintptr_t*>(accessor + game::in::ai::actor) : 0;
-    const char* name = Plausible(actor) ? *reinterpret_cast<const char* const*>(actor + game::in::actor::name + 8) : nullptr;
+    const char* name = Plausible(actor) ? GameCalls::TextOf(actor + game::in::actor::name) : nullptr;
     const Run& r = CurrentRun();
     return name ? Shops::Price(r.values, r.seed, name, false) : 0;
 }
@@ -96,7 +96,7 @@ inline void Swap(uintptr_t list, const PlainSafeString* seller, bool there, bool
     const uint32_t n = *reinterpret_cast<const uint32_t*>(list + game::in::shopList::count);
     for (uint32_t i = 0; i < n && i < 64; ++i) {
         const uintptr_t e = entries + game::in::shopList::entry * i;
-        const char* name = *reinterpret_cast<const char* const*>(e + 8);
+        const char* name = GameCalls::TextOf(e);
         if (!name) continue;
         const int ware = there ? Shops::Instead(stock, static_cast<unsigned>(who), name) : -1;
         const char* now = there ? ware >= 0 ? Shops::kWares[ware].actor : nullptr : Shops::Was(stock, static_cast<unsigned>(who), name);

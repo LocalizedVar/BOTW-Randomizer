@@ -42,7 +42,7 @@ inline int Find(uintptr_t numbers, const Pouch::PlainSafeString& key, uint32_t h
     for (int i = 0; i < count; ++i) {
         const uintptr_t flag = reinterpret_cast<const uintptr_t*>(list)[i], table = Plausible(flag) ? *reinterpret_cast<const uintptr_t*>(flag) : 0;
         if (Plausible(table) &&
-            reinterpret_cast<uint32_t (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + game::in::flagSet::getHash))(flag) == hash)
+            base::Virtual<uint32_t(uintptr_t)>(flag, game::in::flagSet::getHash)(flag) == hash)
             return i;
     }
     return -1;
@@ -58,13 +58,13 @@ inline void AllowFrom(unsigned kind, int least) {
     const Pouch::PlainSafeString key = Pouch::MakeString(kFlags[kind]);
     const uintptr_t mgr = *reinterpret_cast<const uintptr_t*>(base::At(game::var_GdtManager));
     for (unsigned set = 0; set < 2; ++set) {
-        const uintptr_t flags = ptr(ptr(mgr + game::in::gdt::sets + 8 * set));
+        const uintptr_t flags = ptr(ptr(mgr + game::in::gdt::sets + GameCalls::kPointer * set));
         if (!Plausible(flags)) continue;
         const int i = Find(flags + game::in::flagSet::numbers, key, kHash[kind]);
         if (i < 0 || i >= *reinterpret_cast<const int*>(flags + game::in::flagSet::numbers)) continue;
-        const uintptr_t flag = ptr(ptr(flags + game::in::flagSet::numbers + 8) + 8 * static_cast<uintptr_t>(i));
-        for (const uintptr_t at : {flag, ptr(flag + 8)}) {
-            if (!Plausible(at) || at % 8 || *reinterpret_cast<const uint32_t*>(at + game::in::flagSet::hash) != kHash[kind]) continue;
+        const uintptr_t flag = ptr(ptr(flags + game::in::flagSet::numbers + 8) + GameCalls::kPointer * static_cast<uintptr_t>(i));
+        for (const uintptr_t at : {flag, ptr(flag + GameCalls::kPointer)}) {
+            if (!Plausible(at) || at % GameCalls::kPointer || *reinterpret_cast<const uint32_t*>(at + game::in::flagSet::hash) != kHash[kind]) continue;
             int* range = reinterpret_cast<int*>(at + game::in::flagSet::least);
             if (range[1] == kGreatest[kind] && (range[0] == kSlotKinds[kind].usual || range[0] == 1)) range[0] = least;
             break;

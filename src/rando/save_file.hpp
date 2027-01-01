@@ -128,8 +128,8 @@ inline bool OnOpenSaveFile(void* mgr, const void* device, const void* path, int 
     if (!ok || s_Depth || (mode != 0 && mode != 1)) return ok;
     const uintptr_t d = reinterpret_cast<uintptr_t>(device), p = reinterpret_cast<uintptr_t>(path);
     if (!Plausible(d) || !Plausible(p)) return ok;
-    const char* dev = *reinterpret_cast<const char* const*>(d + 8);
-    const char* file = *reinterpret_cast<const char* const*>(p + 8);
+    const char* dev = GameCalls::TextOf(d);
+    const char* file = GameCalls::TextOf(p);
     if (!dev || !file) return ok;
     static unsigned s_Logged = 0;
     if (s_Logged < 60) { ++s_Logged; base::Log("Save: open '%s' '%s' mode %d", dev, file, mode); }

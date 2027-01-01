@@ -100,7 +100,7 @@ inline uint32_t PlaceStar() {
     const uintptr_t list = *reinterpret_cast<const uintptr_t*>(map + game::in::mapMenu::stamps);
     if (count <= 0 || count > 1000 || !Plausible(list)) return kStarFailed;
     for (int32_t i = 0; i < count && !room; ++i) {
-        const uintptr_t mark = *reinterpret_cast<const uintptr_t*>(list + 8 * static_cast<uintptr_t>(i));
+        const uintptr_t mark = *reinterpret_cast<const uintptr_t*>(list + GameCalls::kPointer * static_cast<uintptr_t>(i));
         room = Plausible(mark) && !(*reinterpret_cast<const uint32_t*>(mark + game::in::mapMenu::stampFlags) & 0x10);
     }
     if (!room) return kStarFull;

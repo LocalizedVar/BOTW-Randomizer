@@ -31,10 +31,10 @@ namespace impl {
 
 using namespace Chests::impl;
 
-// An actor's name is a sead::FixedSafeString<64>: vtable, text, size, buffer.
+// An actor's name is a sead::FixedSafeString<64>: a SafeString, size, buffer.
 inline bool Rename(uintptr_t actor, const char* name) {
-    const uintptr_t text = actor + game::in::actor::name + 8, buffer = text + 0x0c;
-    if (*reinterpret_cast<const uintptr_t*>(text) != buffer || *reinterpret_cast<const int32_t*>(text + 8) != 64 || Len(name) >= 64) {
+    const uintptr_t text = actor + game::in::actor::name, size = text + 2 * GameCalls::kPointer, buffer = size + 4;
+    if (reinterpret_cast<uintptr_t>(TextOf(text)) != buffer || *reinterpret_cast<const int32_t*>(size) != 64 || Len(name) >= 64) {
         base::Log("Pickup: unexpected actor name layout - left alone");
         return false;
     }
@@ -44,7 +44,7 @@ inline bool Rename(uintptr_t actor, const char* name) {
     return true;
 }
 inline bool Named(uintptr_t actor, const char* name) {
-    const char* n = *reinterpret_cast<const char* const*>(actor + game::in::actor::name + 8);
+    const char* n = TextOf(actor + game::in::actor::name);
     return n && Eq(n, name);
 }
 

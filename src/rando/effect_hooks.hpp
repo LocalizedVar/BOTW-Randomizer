@@ -68,7 +68,7 @@ inline bool ReadTable() {
 
 // The piece's actor: a text and a number in its parameters. They are shared and stay loaded, also from one save to the next, so they are always set.
 inline void Wear(uintptr_t actor) {
-    const int piece = PieceOf(*reinterpret_cast<const char* const*>(actor + game::in::actor::name + 8));
+    const int piece = PieceOf(GameCalls::TextOf(actor + game::in::actor::name));
     if (piece < 0) return;
     namespace in = game::in::params;
     const uintptr_t all = *reinterpret_cast<const uintptr_t*>(actor + game::in::actor::params);

@@ -98,7 +98,11 @@ inline int OnSlotNumber(uintptr_t saves, uint32_t rank) {
     return slot;
 }
 
-struct TextBuffer { uintptr_t vtable; char* s; int32_t cap; };   // sead::BufferedSafeString
+#if WIIU_BUILD
+struct TextBuffer { char* s; uintptr_t vtable; int32_t cap; };   // sead::BufferedSafeString
+#else
+struct TextBuffer { uintptr_t vtable; char* s; int32_t cap; };
+#endif
 
 inline base::Hook<void(void* time, TextBuffer* out)> FormatDateHook;
 inline void OnFormatDate(void* time, TextBuffer* out) {

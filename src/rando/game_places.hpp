@@ -17,7 +17,7 @@
 namespace game::in {
 
 namespace string {  // sead::SafeString
-inline constexpr Number assign{0x10, 0x10, 0x10, 0x10};                // vtable: operator=
+inline constexpr Number assign{0x10, 0x10, 0x10, 0x10, 0x40014};       // vtable: operator=
 }
 
 namespace instances {  // what slot_* in Addresses are
@@ -25,23 +25,23 @@ inline constexpr Number direct{kAbsent, kAbsent, 1, kAbsent, 1};          // 1: 
 }
 
 namespace ai {  // an AI or action of an actor
-inline constexpr Number actor{0x8, 0x8, 0x8, 0x8};                     // its actor
+inline constexpr Number actor{0x8, 0x8, 0x8, 0x8, 0x0};                // its actor
 }
 
 namespace actor {  // ksys::act::Actor
-inline constexpr Number name{0x8, 0x8, 0x8, 0x8};                      // its name, a FixedSafeString<64>
-inline constexpr Number matrix{0x398, 0x398, 0x398, 0x398};            // where it is: 3 rows of 4 numbers, the last of each its place
-inline constexpr Number rootAi{0x558, 0x558, 0x558, 0x558};
-inline constexpr Number motions{0x560, 0x560, 0x560, 0x560};           // ActorSystem ASList: what his body does
-inline constexpr Number params{0x570, 0x570, 0x570, 0x570};            // ActorParam
-inline constexpr Number mapId{0x640, 0x640, 0x640, 0x640};             // HashId of its map object
-inline constexpr Number mapData{0x648, 0x648, 0x648, 0x648};           // a MubinIter on that object
+inline constexpr Number name{0x8, 0x8, 0x8, 0x8, 0x4};                 // its name, a FixedSafeString<64>
+inline constexpr Number matrix{0x398, 0x398, 0x398, 0x398, 0x1f8};     // where it is: 3 rows of 4 numbers, the last of each its place
+inline constexpr Number rootAi{0x558, 0x558, 0x558, 0x558, 0x390};
+inline constexpr Number motions{0x560, 0x560, 0x560, 0x560, 0x394};    // ActorSystem ASList: what his body does
+inline constexpr Number params{0x570, 0x570, 0x570, 0x570, 0x39c};     // ActorParam
+inline constexpr Number mapId{0x640, 0x640, 0x640, 0x640, 0x408};      // HashId of its map object
+inline constexpr Number mapData{0x648, 0x648, 0x648, 0x648, 0x40c};    // a MubinIter on that object
 }
 
 namespace params {  // ksys::act::ActorParam, and what is in the parameter objects of a weapon
 inline constexpr Number list{0xa8, 0xa8, 0xa8, 0xa8};                  // to the general parameters
-inline constexpr Number count{0x2b0, 0x2b0, 0x2b0, 0x2b0};             // how many objects
-inline constexpr Number objects{0x2b8, 0x2b8, 0x2b8, 0x2b8};           // the list of them
+inline constexpr Number count{0x2b0, 0x2b0, 0x2b0, 0x2b0, 0x240};      // how many objects
+inline constexpr Number objects{0x2b8, 0x2b8, 0x2b8, 0x2b8, 0x244};    // the list of them
 inline constexpr Number general{0x1, 0x1, 0x1, 0x1};                   // number of the object
 inline constexpr Number generalLife{0x70, 0x70, 0x70, 0x70};           // place in it
 inline constexpr Number attack{0x8, 0x8, 0x8, 0x8};
@@ -55,13 +55,13 @@ inline constexpr Number masterSwordPower{0x70, 0x70, 0x70, 0x70};      // while 
 }
 
 namespace mapObject {  // ksys::map::Object, PreActor
-inline constexpr Number data{0x28, 0x28, 0x28, 0x28};                  // a MubinIter
+inline constexpr Number data{0x28, 0x28, 0x28, 0x28, 0x1c};            // a MubinIter
 }
 
 namespace player {  // uking::act::Player
-inline constexpr Number setMatrix{0x2a8, 0x2a8, 0x2a8, 0x2a8};         // vtable: setMtx
-inline constexpr Number inWater{0x68f, 0x68f, 0x68f, 0x68f};           // a byte
-inline constexpr Number waterSurface{0x6f0, 0x6f0, 0x6f0, 0x6f0};      // its height
+inline constexpr Number setMatrix{0x2a8, 0x2a8, 0x2a8, 0x2a8, 0xe802ac}; // vtable: setMtx
+inline constexpr Number inWater{0x68f, 0x68f, 0x68f, 0x68f, 0x437};    // a byte
+inline constexpr Number waterSurface{0x6f0, 0x6f0, 0x6f0, 0x6f0, 0x474}; // its height
 inline constexpr Number guard{0xc40, 0xc40, 0xc40, 0xb30};             // bit 3: he guards; bit 25: he crouches
 inline constexpr Number ground{0xcfc, 0xcfc, 0xcfc, 0xbec};            // bit 3: he stands in a bog
 inline constexpr Number flurryAsked{0x1278, 0x1278, 0x1278, 0x1168};   // a byte: an enemy attacks
@@ -83,8 +83,8 @@ inline constexpr Number left{0x50, 0x50, 0x50, 0x50};                  // time u
 }
 
 namespace playerInfo {  // uking::act::PlayerInfo
-inline constexpr Number maxLife{0xa0, 0xa0, 0xa0, 0xa0};               // in quarters of a heart
-inline constexpr Number maxStamina{0xa8, 0xa8, 0xa8, 0xa8};            // 1000 for each wheel
+inline constexpr Number maxLife{0xa0, 0xa0, 0xa0, 0xa0, 0x64};         // in quarters of a heart
+inline constexpr Number maxStamina{0xa8, 0xa8, 0xa8, 0xa8, 0x6c};      // 1000 for each wheel
 }
 
 namespace message {  // ksys::Message
@@ -109,7 +109,7 @@ inline constexpr Number position{0x68, 0x68, 0x68, 0x68};
 }
 
 namespace eventMgr {  // ksys::evt::Manager
-inline constexpr Number running{0x1d128, 0x1d128, 0x1d128, 0x1d128};   // a byte
+inline constexpr Number running{0x1d128, 0x1d128, 0x1d128, 0x1d128, 0x174b4}; // a byte
 inline constexpr Number state{kAbsent, kAbsent, 0x1d2f4, kAbsent};     // bit 8: the last one didn't start. Only with startEvent
 }
 
@@ -124,15 +124,15 @@ inline constexpr Number flags{0x340, 0x340, 0x340, 0x340};             // bit 37
 }
 
 namespace gdt {  // ksys::gdt::Manager
-inline constexpr Number sets{0xbd8, 0xbd8, 0xbd8, 0xbd8};              // two pointers to TriggerParams
+inline constexpr Number sets{0xbd8, 0xbd8, 0xbd8, 0xbd8, 0x6fc};       // two pointers to TriggerParams
 inline constexpr Number full{kAbsent, kAbsent, 0xbe8, kAbsent};        // bytes: how to ask, both sets, locked. Only without setBoolByKey
 }
 
 namespace flagSet {  // ksys::gdt::TriggerParam
-inline constexpr Number numbers{0x18, 0x18, 0x18, 0x18};               // S32: count, then the list
-inline constexpr Number places{0x108, 0x108, 0x108, 0x108};            // lists of Vec3f: count, then the list
-inline constexpr Number getHash{0x10, 0x10, 0x10, 0x10};               // vtable of a flag
-inline constexpr Number getPlace{0x98, 0x98, 0x98, 0x98};              // vtable of a flag of a list
+inline constexpr Number numbers{0x18, 0x18, 0x18, 0x18, 0x10};         // S32: count, then the list
+inline constexpr Number places{0x108, 0x108, 0x108, 0x108, 0xc4};      // lists of Vec3f: count, then the list
+inline constexpr Number getHash{0x10, 0x10, 0x10, 0x10, 0x14};         // vtable of a flag
+inline constexpr Number getPlace{0x98, 0x98, 0x98, 0x98, 0x9c};        // vtable of a flag of a list
 inline constexpr Number least{0x10, 0x10, 0x10, 0x10};                 // in a full flag; the greatest follows
 inline constexpr Number hash{0x1c, 0x1c, 0x1c, 0x1c};                  // in a full flag
 }
@@ -182,9 +182,9 @@ inline constexpr Number selected{0x3648, 0x3630, 0x3630, 0x3630};      // the Po
 }
 
 namespace pouchItem {  // uking::ui::PouchItem
-inline constexpr Number type{0x18, 0x18, 0x18, 0x18};
-inline constexpr Number name{0x28, 0x28, 0x28, 0x28};                  // a SafeString
-inline constexpr Number worn{0x24, 0x24, 0x24, kAbsent};               // a byte. Only with putOnDefaultArmor
+inline constexpr Number type{0x18, 0x18, 0x18, 0x18, 0x8};
+inline constexpr Number name{0x28, 0x28, 0x28, 0x28, 0x18};            // a SafeString
+inline constexpr Number worn{0x24, 0x24, 0x24, kAbsent, 0x14};         // a byte. Only with putOnDefaultArmor
 }
 
 namespace dialog {  // uking::ui::ScreenMessageDialog
@@ -226,13 +226,13 @@ inline constexpr Number entryPrice{0x38, 0x38, 0x38, 0x38};
 }
 
 namespace saves {  // uking::SaveSystem
-inline constexpr Number slots{0x40, 0x40, 0x40, 0x40};
-inline constexpr Number slotSize{0x308, 0x308, 0x308, 0x310};
+inline constexpr Number slots{0x40, 0x40, 0x40, 0x40, 0x30};
+inline constexpr Number slotSize{0x308, 0x308, 0x308, 0x310, 0x2f0};
 inline constexpr Number next{kAbsent, kAbsent, kAbsent, 0x30};         // what it does next. Only without a resetSaveSystemForNewGame of the title's
 }
 
 namespace dlc {  // ksys::aoc::Manager
-inline constexpr Number version{0xd8, 0xd8, 0xd0, kAbsent};            // 0x300 is 3.0
+inline constexpr Number version{0xd8, 0xd8, 0xd0, kAbsent, 0x78};      // 0x300 is 3.0
 }
 
 namespace symbols {  // Layout/Common.sblarc in Pack/Bootup.pack, unpacked (rando/icons.hpp)

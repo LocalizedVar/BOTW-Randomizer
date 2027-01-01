@@ -22,6 +22,10 @@ struct PlainSafeString { const char* top; uintptr_t vtable; };
 struct PlainSafeString { uintptr_t vtable; const char* top; };
 #endif
 
+// The text of a sead::SafeString, and of one that is a member of something.
+inline const char*& TextOf(uintptr_t string) { return *reinterpret_cast<const char**>(string + game::kTextAt); }
+inline constexpr uint32_t kPointer = sizeof(uintptr_t);                // in the game's lists, too
+
 // The instance a slot_* of the SDK leads to, 0: not made yet.
 inline uintptr_t Instance(uint32_t slot) {
     uintptr_t at = base::At(slot);
@@ -96,7 +100,7 @@ inline void SetS32(const char* name, int value) {
 // ksys::StageInfo: "MainField", "CDungeon"... and "Dungeon012", "RemainsWater"... Null: unknown.
 inline const char* MapText(uint32_t function, uint32_t variable) {
     const uintptr_t s = Has(function) ? base::Call<uintptr_t()>(function)() : base::At(variable);
-    return Plausible(s) ? *reinterpret_cast<const char* const*>(s + 8) : nullptr;
+    return Plausible(s) ? TextOf(s) : nullptr;
 }
 inline const char* MapType() { return MapText(game::StageInfo_getCurrentMapType, game::text_CurrentMapType); }
 inline const char* MapName() { return MapText(game::StageInfo_getCurrentMapName, game::text_CurrentMapName); }
@@ -106,8 +110,7 @@ inline const char* MapName() { return MapText(game::StageInfo_getCurrentMapName,
 inline int* LifeOf(uintptr_t info) {               // his actor's own number
     const uintptr_t link = *reinterpret_cast<const uintptr_t*>(info + 0x60);
     if (!Plausible(link)) return nullptr;
-    const uintptr_t table = *reinterpret_cast<const uintptr_t*>(link);
-    return reinterpret_cast<int* (*)(uintptr_t)>(*reinterpret_cast<const uintptr_t*>(table + 0x2b8))(link);
+    return base::Virtual<int*(uintptr_t)>(link, game::Actor_getLife)(link);
 }
 inline int Life(uintptr_t info) {
     if (Has(game::PlayerInfo_getLifeFromPlayerActor)) return base::Call<int(uintptr_t)>(game::PlayerInfo_getLifeFromPlayerActor)(info);

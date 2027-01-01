@@ -31,16 +31,15 @@ namespace Rando::Chests {
 namespace impl {
 
 using GameCalls::PlainSafeString;
+using GameCalls::TextOf;
 
 // A sead::SafeString naming s.
 inline PlainSafeString MakeString(const char* s) { return GameCalls::String(s); }
 // *value = s, the way the game fills it: SafeString's virtual operator=.
 inline bool Assign(uintptr_t value, const char* s) {
     const PlainSafeString tmp = MakeString(s);
-    const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(value);
-    if (!Plausible(vtbl)) return false;
-    using AssignFn = void* (*)(uintptr_t, const PlainSafeString*);
-    reinterpret_cast<AssignFn>(*reinterpret_cast<const uintptr_t*>(vtbl + game::in::string::assign))(value, &tmp);
+    if (!Plausible(*reinterpret_cast<const uintptr_t*>(value + (game::in::string::assign >> 16)))) return false;
+    base::Virtual<void*(uintptr_t, const PlainSafeString*)>(value, game::in::string::assign)(value, &tmp);
     return true;
 }
 // The actor an AI belongs to, 0 if it isn't that actor's root.
@@ -70,7 +69,7 @@ inline void FillChest(uintptr_t actor, uintptr_t v) {
     if (idx < 0) return;
 
     static unsigned s_Logged = 0;
-    const char* cur = *reinterpret_cast<const char* const*>(v + 8);
+    const char* cur = TextOf(v);
     const char* vanilla = kItemNames[kChests[idx].item];
     if (!cur || !Eq(cur, vanilla)) {
         if (s_Logged++ < 200) base::Log("Rando: chest %u read '%s', table says '%s' - left alone", hash, cur ? cur : "(null)", vanilla);
@@ -82,7 +81,7 @@ inline void FillChest(uintptr_t actor, uintptr_t v) {
     if (!Assign(v, NeedsStandIn(item) ? kStandIn : kItemNames[item])) return;
 
     if (s_Logged++ < 200) {
-        const char* now = *reinterpret_cast<const char* const*>(v + 8);
+        const char* now = TextOf(v);
         base::Log("Rando: chest %u %s -> %s (now '%s')", hash, vanilla, kItemNames[item], now ? now : "(null)");
     }
 }
@@ -93,7 +92,7 @@ inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key)
                                              reinterpret_cast<uintptr_t>(key), ok); e >= 0) return e != 0;
     if (!ok || !CurrentRun().active) return ok;
     const uintptr_t k = reinterpret_cast<uintptr_t>(key);
-    const char* keyStr = Plausible(k) ? *reinterpret_cast<const char* const*>(k + 8) : nullptr;
+    const char* keyStr = Plausible(k) ? TextOf(k) : nullptr;
     if (!keyStr || !Eq(keyStr, "DropActor")) return ok;
     if (const uintptr_t actor = ActorOf(reinterpret_cast<uintptr_t>(rootAi))) FillChest(actor, reinterpret_cast<uintptr_t>(value));
     return ok;

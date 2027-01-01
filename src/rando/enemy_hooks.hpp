@@ -32,7 +32,7 @@ inline constexpr unsigned kLogAll = 0;
 #endif
 
 inline bool Wanted(Id id) { const Run& r = CurrentRun(); return r.active && r.values[id] != 0; }
-inline const char* NameAt(uintptr_t safeString) { return *reinterpret_cast<const char* const*>(safeString + 8); }
+inline const char* NameAt(uintptr_t safeString) { return TextOf(safeString); }
 
 // "HashId" from a map object's data: ksys::map::MubinIter::tryGetParamUIntByKey(
 // this, uint*, const SafeString&), as PreActor::getHashIdStringDebug reads it.
