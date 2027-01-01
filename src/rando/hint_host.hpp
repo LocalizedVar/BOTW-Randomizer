@@ -29,7 +29,7 @@
 
 namespace Rando::HintHost {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

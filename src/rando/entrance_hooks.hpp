@@ -23,7 +23,7 @@
 
 namespace Rando::Entrances {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

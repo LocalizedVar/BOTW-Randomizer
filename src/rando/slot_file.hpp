@@ -7,7 +7,7 @@
 #include <cstdint>
 #include "common.hpp"
 #include "run_state.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/files.hpp"
 #endif
 
@@ -66,7 +66,7 @@ private:
     Str<64> m_Unread;                                      // its path
 };
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 // Not base::ReadWhole and WriteWhole: those are for the SD card. This file is a part of the game's save, which the system keeps or drops as a whole
 // when the game commits it; a second file to be safe would only be in the way.
 struct SaveDisk {

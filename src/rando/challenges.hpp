@@ -22,7 +22,7 @@
 
 namespace Rando::Challenges {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

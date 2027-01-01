@@ -31,7 +31,7 @@
 
 namespace Rando::TitleMenu {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 
@@ -227,10 +227,10 @@ inline void PlaySound(uintptr_t screen, Ui::Sfx s) {
     static bool s_Logged[sizeof(kNames) / sizeof(kNames[0])] = {};
     bool ui = false, sys = false;
     // eui::Screen::invokeSoundLink2Event_: user = *(*(screen+0xf0) + 8).
-    const uintptr_t link = screen ? *reinterpret_cast<const uintptr_t*>(screen + game::in::screen::sound) : 0;
+    const uintptr_t link = screen && game::Has(game::in::screen::sound) ? *reinterpret_cast<const uintptr_t*>(screen + game::in::screen::sound) : 0;
     const uintptr_t user = Plausible(link) ? *reinterpret_cast<const uintptr_t*>(link + 8) : 0;
     if (Plausible(user)) ui = GameCalls::EmitSound(user, kNames[i].ui);
-    if (!ui) sys = GameCalls::SystemSound(kNames[i].system);
+    if (!ui && game::Has(game::var_UiSoundMgr)) sys = GameCalls::SystemSound(kNames[i].system);
     if (!s_Logged[i]) {
         s_Logged[i] = true;
         base::Log("Menu: sound '%s' %s", ui ? kNames[i].ui : kNames[i].system, ui ? "ok" : sys ? "ok (system)" : "did not resolve");
@@ -263,8 +263,7 @@ inline void CloseNewGameWindows() {
         if (state != 1 && state != 2) continue;
         if (w.result) *reinterpret_cast<int32_t*>(screen + w.result) = 7;
         if (w.mayClose) *reinterpret_cast<uint8_t*>(screen + w.mayClose) = 1;
-        using CloseFn = void (*)(uintptr_t, int);      // called with -1 as for "No"
-        reinterpret_cast<CloseFn>((*reinterpret_cast<const uintptr_t* const*>(screen))[game::in::screen::close / 8])(screen, -1);
+        base::Virtual<void(uintptr_t, int)>(screen, game::in::screen::close)(screen, -1);                // with -1 as for "No"
         base::Log("Menu: closing the %s (state %u)", w.name, state);
     }
 }

@@ -15,7 +15,7 @@
 #include <cstdint>
 #include "common.hpp"
 #include "welcome.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/files.hpp"
 #include "base/game_module.hpp"
 #include "base/log.hpp"
@@ -31,7 +31,7 @@
 
 namespace Rando::Welcome {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

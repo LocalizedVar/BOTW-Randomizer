@@ -43,7 +43,7 @@ inline bool Forbidden(const float* at) {
 
 }  // namespace Rando::Win
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/log.hpp"
 #include "base/pad.hpp"
 #include "debug_host.hpp"
@@ -52,7 +52,7 @@ inline bool Forbidden(const float* at) {
 
 namespace Rando::Win {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

@@ -29,7 +29,7 @@
 
 namespace Rando::ShopHooks {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

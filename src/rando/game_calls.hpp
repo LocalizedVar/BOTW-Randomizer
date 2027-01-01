@@ -4,10 +4,11 @@
 // Most versions have a function for each of them. Version 1.6.0's compiler put many of those into their
 // callers, so what they do is done here instead, with the functions below them that are left.
 // (What the game does by itself, and is hooked: inlined.hpp.)
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include <cstdint>
 #include "base/game_module.hpp"
 #include "game/addresses.hpp"
+#include "game/objects.hpp"
 #include "common.hpp"
 #include "game_places.hpp"
 
@@ -15,7 +16,11 @@ namespace Rando::GameCalls {
 
 using game::Has;
 
+#if WIIU_BUILD
+struct PlainSafeString { const char* top; uintptr_t vtable; };
+#else
 struct PlainSafeString { uintptr_t vtable; const char* top; };
+#endif
 
 // The instance a slot_* of the SDK leads to, 0: not made yet.
 inline uintptr_t Instance(uint32_t slot) {
@@ -24,12 +29,12 @@ inline uintptr_t Instance(uint32_t slot) {
     const uintptr_t p = Plausible(at) ? *reinterpret_cast<const uintptr_t*>(at) : 0;
     return Plausible(p) ? p : 0;
 }
-// Where the functions of a sead::SafeString are. (A vtable's functions start at +0x10.)
+// Where the functions of a sead::SafeString are.
 inline uintptr_t StringVtable() {
     const uintptr_t at = base::At(game::slot_SafeStringVtable);
-    return (Has(game::in::instances::direct) ? at : *reinterpret_cast<const uintptr_t*>(at)) + 0x10;
+    return (Has(game::in::instances::direct) ? at : *reinterpret_cast<const uintptr_t*>(at)) + game::kTableStart;
 }
-inline PlainSafeString String(const char* s) { return {StringVtable(), s}; }
+inline PlainSafeString String(const char* s) { PlainSafeString t; t.vtable = StringVtable(); t.top = s; return t; }
 
 // ---- the flags of a save (gdt) --------------------------------------------
 
@@ -47,7 +52,7 @@ inline Flags TheFlags() {
     return f;
 }
 inline uintptr_t Set(const Flags& f, unsigned n) {
-    const uintptr_t p = f.mgr ? *reinterpret_cast<const uintptr_t*>(f.mgr + game::in::gdt::sets + 8 * n) : 0;
+    const uintptr_t p = f.mgr ? *reinterpret_cast<const uintptr_t*>(f.mgr + game::in::gdt::sets + sizeof(uintptr_t) * n) : 0;
     const uintptr_t set = Plausible(p) ? *reinterpret_cast<const uintptr_t*>(p) : 0;
     return Plausible(set) ? set : 0;
 }

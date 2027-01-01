@@ -458,7 +458,7 @@ inline S& FlagNames(S& t, const SettingInfo& s, int32_t v) {
 }
 
 // Is the DLC there, all of it? dlc.hpp asks the game before a run is made or loaded.
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 inline bool g_DlcInstalled = false;
 #else
 inline bool g_DlcInstalled = true;

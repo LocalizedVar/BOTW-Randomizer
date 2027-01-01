@@ -23,13 +23,13 @@ inline void Draw(Ui::Canvas& c) {
 
 }  // namespace Rando::Watermark
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "title_menu.hpp"
 #endif
 
 namespace Rando::Watermark {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 namespace impl {
 inline void OnDraw(base::screen::Size) {
     namespace T = TitleMenu::impl;

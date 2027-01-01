@@ -3,7 +3,8 @@
 //
 //   const float x = *reinterpret_cast<const float*>(player + game::in::actor::matrix + 0x0c);
 //
-// Four values: 1.9.0, 1.8.2 and 1.8.1, 1.6.0, 1.0.0. "vtable" is a place in the object's table of virtual functions.
+// Four values: 1.9.0, 1.8.2 and 1.8.1, 1.6.0, 1.0.0. A fifth one is the Wii U's, 1.5.0; without it that one isn't known yet.
+// "vtable" is a place in the object's table of virtual functions, for base::Virtual(). The Wii U's: where the table is << 16 | the place in it.
 //
 // Taken to be the same in every version, and so written where they are used. Check them for each new one:
 //   - a SafeString is { vtable, text }, a BufferedSafeString has its size behind that
@@ -20,7 +21,7 @@ inline constexpr Number assign{0x10, 0x10, 0x10, 0x10};                // vtable
 }
 
 namespace instances {  // what slot_* in Addresses are
-inline constexpr Number direct{kAbsent, kAbsent, 1, kAbsent};          // 1: the pointer or the vtable itself is there, not its address
+inline constexpr Number direct{kAbsent, kAbsent, 1, kAbsent, 1};          // 1: the pointer or the vtable itself is there, not its address
 }
 
 namespace ai {  // an AI or action of an actor
@@ -137,17 +138,17 @@ inline constexpr Number hash{0x1c, 0x1c, 0x1c, 0x1c};                  // in a f
 }
 
 namespace screenMgr {  // eui::ScreenMgr
-inline constexpr Number count{0x28, 0x28, 0x28, 0x28};
-inline constexpr Number screens{0x30, 0x30, 0x30, 0x30};               // the list
+inline constexpr Number count{0x28, 0x28, 0x28, 0x28, 0x14};
+inline constexpr Number screens{0x30, 0x30, 0x30, 0x30, 0x18};               // the list
 inline constexpr Number dungeonMessage{0x26, 0x26, 0x26, 0x24};        // number of ScreenDungeonTitleOrMessage
-inline constexpr Number masterMode{0x31, 0x31, 0x31, kAbsent};         // number of ScreenHardMode
-inline constexpr Number window{0x39, 0x39, 0x39, 0x36};                // number of ScreenSystemWindow00
+inline constexpr Number masterMode{0x31, 0x31, 0x31, kAbsent, 0x31};         // number of ScreenHardMode
+inline constexpr Number window{0x39, 0x39, 0x39, 0x36, 0x3a};                // number of ScreenSystemWindow00
 }
 
 namespace screen {  // eui::Screen
-inline constexpr Number close{0x30, 0x30, 0x30, 0x30};                 // vtable
+inline constexpr Number close{0x30, 0x30, 0x30, 0x30, 0xc0034};                 // vtable
 inline constexpr Number sound{0xf0, 0xf0, 0xf0, 0xf0};                 // link to where its sounds are played
-inline constexpr Number state{0xfe, 0xfe, 0xfe, 0xfe};                 // 0 closed, 1 opening, 2 open, 3 closing
+inline constexpr Number state{0xfe, 0xfe, 0xfe, 0xfe, 0x96};                 // 0 closed, 1 opening, 2 open, 3 closing
 }
 
 namespace button {  // eui::ButtonBase
@@ -159,13 +160,13 @@ inline constexpr Number state{0x314, 0x2fc, 0x2fc, 0x2fc};             // 3: sil
 }
 
 namespace masterMode {  // uking::ui::ScreenHardMode
-inline constexpr Number result{0x371c, 0x3704, 0x3704, kAbsent};
-inline constexpr Number mayClose{0x3739, 0x3721, 0x3721, kAbsent};
+inline constexpr Number result{0x371c, 0x3704, 0x3704, kAbsent, 0x1c24};
+inline constexpr Number mayClose{0x3739, 0x3721, 0x3721, kAbsent, 0x1c39};
 }
 
 namespace title {  // uking::ui::ScreenTitle
-inline constexpr Number done{0x3650, 0x3638, 0x3638, 0x3620};
-inline constexpr Number slot{0x3658, 0x3640, 0x3640, 0x3628};
+inline constexpr Number done{0x3650, 0x3638, 0x3638, 0x3620, 0x1b7c};
+inline constexpr Number slot{0x3658, 0x3640, 0x3640, 0x3628, 0x1b84};
 inline constexpr Number step{kAbsent, kAbsent, 0x363c, 0x3624};        // -1: nothing chosen. Only without newGameCancelled
 inline constexpr Number stepToo{kAbsent, kAbsent, 0x3680, 0x3650};
 }

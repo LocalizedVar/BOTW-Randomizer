@@ -25,7 +25,7 @@ namespace Rando::Slots {
 inline constexpr const char* kFlags[kSlotCount] = {"WeaponPorchStockNum", "BowPorchStockNum", "ShieldPorchStockNum"};
 inline constexpr const char* kFull[kSlotCount] = {"You can't carry any more weapons.", "You can't carry any more bows.", "You can't carry any more shields."};
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

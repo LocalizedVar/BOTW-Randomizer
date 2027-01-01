@@ -9,7 +9,7 @@
 #include "game_places.hpp"
 #include "summary.hpp"
 #include "tracker.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/files.hpp"
 #include "base/log.hpp"
 #include "base/screen.hpp"
@@ -25,7 +25,7 @@
 
 namespace Rando::Tracker {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

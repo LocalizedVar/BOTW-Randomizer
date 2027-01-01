@@ -1,6 +1,6 @@
 #pragma once
 // The SD card, for what works with any disk (PresetFiles, FallenFile): the tests give them another one.
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include <cstddef>
 #include "base/files.hpp"
 

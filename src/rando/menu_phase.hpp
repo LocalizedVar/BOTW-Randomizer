@@ -6,7 +6,7 @@
 
 namespace Rando {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 inline uint32_t Load(const uint32_t& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 inline void Store(uint32_t& v, uint32_t to) { __atomic_store_n(&v, to, __ATOMIC_RELEASE); }

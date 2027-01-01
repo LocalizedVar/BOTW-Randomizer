@@ -26,7 +26,7 @@ namespace Rando::TalkTable { inline const Table* g_Table = &v190::kTable; }     
 
 namespace Rando::Talk {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 inline const void* (*g_OnFile)(const void* set, const char* name, bool talked) = nullptr;      // inlined.hpp: the file the game gets for one it asked for
 

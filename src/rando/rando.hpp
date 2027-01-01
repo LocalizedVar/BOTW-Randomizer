@@ -63,7 +63,9 @@ inline void Init() {
     Effects::Init();
     SaveFile::Init();
     SlotSeed::Init();
+#if SWITCH_BUILD
     Inlined::Init();
+#endif
     Watermark::Init();             // the last draw callback, so nothing covers it
 }
 

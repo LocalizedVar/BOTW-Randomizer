@@ -18,7 +18,7 @@
 
 namespace Rando::Events {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

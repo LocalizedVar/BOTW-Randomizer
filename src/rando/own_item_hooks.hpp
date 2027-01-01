@@ -7,7 +7,7 @@
 #include <cstdint>
 #include "common.hpp"
 #include "placement.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
 #include "base/log.hpp"
@@ -25,7 +25,7 @@ namespace Rando::OwnItems {
 // The actor whose data and files stand in for `name`; any other name stays as it is.
 inline const char* Data(const char* name) { return FindOwn(name) >= 0 ? kItemNames[kSeedItem] : name; }
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

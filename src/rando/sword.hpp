@@ -19,7 +19,7 @@ namespace Rando::Sword {
 
 inline bool g_LetGo = false;                     // abilities.hpp: no button is held down
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

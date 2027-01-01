@@ -7,7 +7,7 @@
 #include "common.hpp"
 #include "run_state.hpp"
 #include "stats.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
 #include "base/log.hpp"
@@ -18,7 +18,7 @@
 
 namespace Rando::Stats {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

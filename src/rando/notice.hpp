@@ -17,7 +17,7 @@
 #include "common.hpp"
 #include "text_util.hpp"
 #include "ui_widgets.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/game_module.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
@@ -82,7 +82,7 @@ inline void Show(const char* title, const char* text, uint32_t frames) {
     g_Shown.store(n, std::memory_order_release);
 }
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 namespace impl {
 inline uintptr_t Screen() { return GameCalls::Screen(game::in::screenMgr::dungeonMessage); }
 inline Str<64> g_Said;

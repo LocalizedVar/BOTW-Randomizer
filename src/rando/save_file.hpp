@@ -33,7 +33,7 @@
 
 namespace Rando::SaveFile {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

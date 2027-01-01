@@ -14,7 +14,7 @@
 
 namespace Rando::Pouch {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 using Chests::impl::MakeString;
 using Chests::impl::PlainSafeString;

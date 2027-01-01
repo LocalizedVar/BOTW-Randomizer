@@ -17,7 +17,7 @@
 
 namespace Rando::Skip {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

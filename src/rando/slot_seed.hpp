@@ -12,7 +12,7 @@
 #include <cstdint>
 #include "run_state.hpp"
 #include "text_util.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
 #include "base/log.hpp"
@@ -72,7 +72,7 @@ inline Str<96> Line(const char* date, unsigned n, const char* seed, unsigned mos
     return t;
 }
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

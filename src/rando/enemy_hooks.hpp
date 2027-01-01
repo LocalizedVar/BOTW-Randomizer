@@ -18,7 +18,7 @@
 
 namespace Rando::EnemyHooks {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 
@@ -45,7 +45,7 @@ inline uint32_t ReadHash(uintptr_t iter) {
 // An actor's map id, also while it is still being created: DropData::init reads
 // the same map data (+0x648) just before. 0 for one the map didn't place.
 inline uint32_t MapId(uintptr_t actor) {
-    if (const uint32_t h = HashOf(actor)) return h;
+    if (const uint32_t h = ActorHash(actor)) return h;
     return Plausible(*reinterpret_cast<const uintptr_t*>(actor + game::in::actor::mapData)) ? ReadHash(actor + game::in::actor::mapData) : 0;
 }
 

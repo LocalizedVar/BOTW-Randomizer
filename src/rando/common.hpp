@@ -2,7 +2,7 @@
 // What several parts need when they read the game's memory or meet on different threads.
 #include <atomic>
 #include <cstdint>
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/log.hpp"
 #include "base/thread.hpp"
 #else
@@ -11,9 +11,13 @@
 
 namespace Rando {
 
-// Could p lead to something of the game? Texts and files can begin anywhere, objects only at every eighth byte.
+// Could p lead to something of the game? Texts and files can begin anywhere, objects only at every eighth byte, on the Wii U at every fourth.
+#if WIIU_BUILD
+inline bool InMemory(uintptr_t p) { return p >= 0x02000000 && p < 0x50000000; }
+#else
 inline bool InMemory(uintptr_t p) { return p >= 0x1000000 && p < 0x8000000000ull; }
-inline bool Plausible(uintptr_t p) { return InMemory(p) && p % 8 == 0; }
+#endif
+inline bool Plausible(uintptr_t p) { return InMemory(p) && p % sizeof(void*) == 0; }
 
 // Only one thread at a time gets past it, as long as it lives. For each thing to guard one of its own: using Lock = OneAtATime<struct Stock>;
 template <class What> class OneAtATime {
@@ -26,7 +30,7 @@ public:
 
 private:
     // The one that holds it may be a thread that only runs while this one sleeps.
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
     static void Rest() { base::Sleep(1); }
 #else
     static void Rest() { std::this_thread::yield(); }
@@ -45,7 +49,7 @@ public:
     const Function* end() const { return m_List + m_Count; }
 
 private:
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
     static void Full() { base::Log("Callbacks: no room, a part of the randomizer will do nothing"); }
 #else
     static void Full() {}

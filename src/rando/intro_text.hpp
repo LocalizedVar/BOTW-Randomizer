@@ -26,7 +26,7 @@ inline constexpr Line kLines[] = {
     {"T_Text_02", u"Breath of the Wild Randomizer"},
 };
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

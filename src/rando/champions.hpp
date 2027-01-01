@@ -10,7 +10,7 @@
 #include <cstdint>
 #include "common.hpp"
 #include "run_state.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/game_module.hpp"
 #include "base/hook.hpp"
 #include "base/log.hpp"
@@ -31,7 +31,7 @@ inline bool IsElsewhere(const Run& r, const char* item) {
     return c >= 0 && r.active && r.placement.spot[kFirstChampion + static_cast<unsigned>(c)] < kItemCount;
 }
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

@@ -7,7 +7,7 @@
 // where the chests and enemies in our tables come from. The title screen reads it the same
 // way (Title::titleShowDlcWindowAndRecordAocVersion).
 #include "settings.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/game_module.hpp"
 #include "base/log.hpp"
 #include "game/addresses.hpp"
@@ -21,7 +21,7 @@ inline constexpr unsigned kNeeded = 0x300;
 
 // Asked before a run is made or loaded: settings.hpp's g_DlcInstalled.
 inline void Update() {
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
     unsigned version = 0;
     const uintptr_t mgr = game::Has(game::slot_AocManager) ? GameCalls::Instance(game::slot_AocManager) : 0;
     if (mgr) version = *reinterpret_cast<const uint32_t*>(mgr + game::in::dlc::version);

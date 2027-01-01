@@ -48,7 +48,7 @@ inline uintptr_t ActorOf(uintptr_t rootAi) {
     const uintptr_t actor = Plausible(rootAi) ? *reinterpret_cast<const uintptr_t*>(rootAi + game::in::ai::actor) : 0;
     return Plausible(actor) && *reinterpret_cast<const uintptr_t*>(actor + game::in::actor::rootAi) == rootAi ? actor : 0;
 }
-inline uint32_t HashOf(uintptr_t actor) { return *reinterpret_cast<const uint32_t*>(actor + game::in::actor::mapId); }
+inline uint32_t ActorHash(uintptr_t actor) { return *reinterpret_cast<const uint32_t*>(actor + game::in::actor::mapId); }
 
 // Never found in a chest and an ordinary pickup, so it works there.
 inline constexpr const char* kStandIn = "Obj_Head_024";
@@ -65,7 +65,7 @@ namespace impl {
 inline void FillChest(uintptr_t actor, uintptr_t v) {
     const Run& run = CurrentRun();
     if (!run.active || !Plausible(v)) return;
-    const uint32_t hash = HashOf(actor);
+    const uint32_t hash = ActorHash(actor);
     const int idx = FindChest(hash);
     if (idx < 0) return;
 
@@ -102,7 +102,7 @@ inline bool OnRootAiGetMapUnitString(void* rootAi, void* value, const void* key)
 }  // namespace impl
 
 inline void Init() {
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
     impl::RootAiGetMapUnitStringHook.Set(game::RootAi_getMapUnitParam_string, impl::OnRootAiGetMapUnitString);
 #endif
 }

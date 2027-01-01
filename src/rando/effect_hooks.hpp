@@ -7,7 +7,7 @@
 #include "common.hpp"
 #include "effects.hpp"
 #include "run_state.hpp"
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 #include "base/log.hpp"
 #include "botw/actors.hpp"
 #include "botw/table.hpp"
@@ -17,7 +17,7 @@
 
 namespace Rando::Effects {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 

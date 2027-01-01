@@ -25,7 +25,7 @@
 
 namespace Rando::Pickups {
 
-#if SWITCH_BUILD
+#if CONSOLE_BUILD
 
 namespace impl {
 
@@ -56,13 +56,13 @@ inline void OnChestItem(uintptr_t chest, const PlainSafeString* item, bool fits,
     const Run& run = CurrentRun();
     PlainSafeString now;
     if (run.active && fits && Plausible(chest) && Plausible(reinterpret_cast<uintptr_t>(item)) && item->top && Eq(item->top, kStandIn)) {
-        const int i = FindChest(HashOf(chest));
+        const int i = FindChest(ActorHash(chest));
         if (i >= 0 && NeedsStandIn(run.placement.item[i])) {
             now = MakeString(kItemNames[run.placement.item[i]]);
             base::Log("Pickup: chest %u gives %s", kChests[i].hash, now.top);
             item = &now;
         } else {
-            base::Log("Pickup: stand-in from an unknown chest %u", HashOf(chest));
+            base::Log("Pickup: stand-in from an unknown chest %u", ActorHash(chest));
         }
     }
     ChestItemHook.original(chest, item, fits, c, d);
@@ -84,7 +84,7 @@ inline base::Hook<bool(uintptr_t item, bool b, bool c)> ItemHook;
 inline bool OnItem(uintptr_t item, bool b, bool c) {
     const Run& run = CurrentRun();
     if (run.active && Plausible(item) && Named(item, "Obj_HeartUtuwa_A_01")) {
-        const uint32_t hash = HashOf(item);
+        const uint32_t hash = ActorHash(item);
         for (const auto& h : ChestPlaces::kHearts) {
             if (h.hash != hash) continue;
             const uint16_t now = run.placement.spot[kFirstHeart + h.beast];
