@@ -15,13 +15,16 @@
 #include "game/addresses.hpp"
 #include "common.hpp"
 #include "game_places.hpp"
+#include "base/files.hpp"
 #include "base/pad.hpp"
 #include "base/screen.hpp"
+#include "bought.hpp"
 #include "debug_host.hpp"
 #include "entrance_hooks.hpp"
 #include "hint_menu.hpp"
 #include "menu_phase.hpp"
 #include "pouch.hpp"
+#include "sd_card.hpp"
 #include "title_menu.hpp"
 
 namespace Rando::HintHost {
@@ -52,6 +55,14 @@ inline bool On() { const Run& r = CurrentRun(); return r.active && (Hints::HasPa
 // ---- paying ---------------------------------------------------------------
 
 using Hints::CurrencyItem;
+
+inline BoughtFile<SdCard> g_Bought;            // the drawing thread adds, the saving thread asks
+using BoughtLock = OneAtATime<BoughtFile<SdCard>>;
+inline void WriteDown(const Run& r) {
+    const BoughtLock lock;
+    base::MakeFolder(kFolder);
+    if (r.id && !g_Bought.Add(r.id, r.hints)) base::Log("Hints: NOT written down, loading an older save gives the price back");
+}
 
 // Takes what hints have cost since the game last ran.
 inline void PayUp() {
@@ -180,7 +191,10 @@ inline void OnDraw(base::screen::Size) {
     }
     const uint32_t spent = g_World.run->hints.spent;
     const bool stays = g_Menu.Tick(T::ReadPad());
-    if (g_World.run->hints.spent != spent) base::Log("Hints: bought one for %u", g_World.run->hints.spent - spent);
+    if (g_World.run->hints.spent != spent) {
+        base::Log("Hints: bought one for %u", g_World.run->hints.spent - spent);
+        WriteDown(*g_World.run);               // before the answer is shown
+    }
     const Ui::Sfx s = g_Menu.TakeSound();
     if (s != Ui::Sfx::None) Store(g_World.title ? T::g_Sound : g_Sound, static_cast<uint32_t>(s));
     float to[3];
@@ -196,6 +210,15 @@ inline void OnDraw(base::screen::Size) {
 
 }  // namespace impl
 
+// A save was loaded: the hints that were bought after it was made. Returns what they cost, which Link owes again.
+inline uint32_t AddBought(Run& r) {
+    const impl::BoughtLock lock;
+    const HintBook* const all = r.active ? impl::g_Bought.Find(r.id) : nullptr;
+    const uint32_t spent = r.hints.spent;
+    if (const unsigned n = all ? AddHints(r.hints, *all, r.values) : 0) base::Log("Hints: %u bought after this save, %u to pay again", n, r.hints.spent - spent);
+    return r.hints.spent - spent;
+}
+
 inline void Init() {
     PosHud::impl::g_OnTick.Add(impl::OnTick);
     base::screen::OnFrame(impl::OnDraw);
@@ -203,6 +226,7 @@ inline void Init() {
 }
 
 #else
+inline uint32_t AddBought(Run&) { return 0; }
 inline void Init() {}
 #endif
 

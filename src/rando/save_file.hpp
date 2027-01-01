@@ -24,6 +24,7 @@
 #include "dlc.hpp"
 #include "effect_hooks.hpp"
 #include "events.hpp"
+#include "hint_host.hpp"
 #include "slot_file.hpp"
 #include "slot_seed.hpp"
 #include "title_menu.hpp"
@@ -75,6 +76,7 @@ inline void OnLoad(const char* path) {
     Run& spare = SpareRun();
     const LoadResult res = g_SlotFile.Load(path, spare);
     const bool ok = res == LoadResult::Ok || res == LoadResult::OkOlder || res == LoadResult::OkNewer;
+    const uint32_t owed = ok ? HintHost::AddBought(spare) : 0;
     Enemies::Prepare(spare.values, spare.seed);
     Stats::Prepare(spare.values, spare.seed, spare.logic);
     Effects::Prepare(spare.values, spare.seed);
@@ -91,6 +93,10 @@ inline void OnLoad(const char* path) {
     if (over) {
         Toast("This run is over", "Link has fallen. Start a new game to play again.", true);
         return;
+    }
+    if (owed) {
+        Str<64> t; t.Add("Their price is due again: ").Num(static_cast<int>(owed)).Ch(' ').Add(Hints::CurrencyName(r.values[Id::HintCurrency], owed == 1));
+        Toast("You keep the hints you have read", t.s, false);
     }
     // A reload of the same run (after a game over, say) needs no message.
     if (!fromTitle && r.active == wasActive && r.seed == wasSeed) return;

@@ -13,6 +13,7 @@
 #include <vector>
 #include "check.hpp"
 #include "play.hpp"
+#include "rando/bought.hpp"
 #include "rando/champions.hpp"
 #include "rando/effects.hpp"
 #include "rando/run_state.hpp"
@@ -806,6 +807,62 @@ int main(int argc, char** argv) {
         CHECK(!third.Add(4, "four") && third.Has(4) && third.disk.f == second.disk.f);
         third.disk.full = false;
         CHECK(third.Has(4) && third.disk.f != second.disk.f);
+    }
+    // Hints stay bought, whatever save is loaded (bought.hpp).
+    {
+        using Hints::Kind;
+        Values v = DefaultValues();
+        v[Id::HintCurrency] = Val::HintsSeeds;
+        v[Id::HintShrineRegion] = 1; v[Id::HintShrineExact] = 2; v[Id::HintItemRegion] = 3; v[Id::HintItemExact] = 5; v[Id::HintRegionCheck] = 4;
+        // Saved with one hint bought and paid. Then three more, and back to that save.
+        HintBook saved{}, now;
+        Hints::Buy(saved, 7, Kind::Region, 1);
+        saved.paid = saved.spent;
+        now = saved;
+        Hints::Buy(now, 7, Kind::Exact, 2);
+        Hints::Buy(now, Hints::kFirstItem + 1, Kind::Exact, 5);
+        Hints::Buy(now, Hints::kFirstRegion + 31, Kind::Region, 4);
+        static BoughtFile<Disk> first, second, third;
+        CHECK(!first.Find(9) && first.Add(9, now) && first.disk.f.size() == 1 && first.Find(9) && !first.Find(8));
+        second.disk = first.disk;                          // the game was started again
+        const HintBook* all = second.Find(9);
+        HintBook b = saved;
+        CHECK(all && AddHints(b, *all, v) == 3 && b.spent == 12 && b.Owed() == 11 && b.paid == 1);
+        CHECK(Hints::Known(b, 7, Kind::Exact) && Hints::Known(b, Hints::kFirstItem + 1, Kind::Exact) && Hints::Known(b, Hints::kFirstRegion + 31, Kind::Region) &&
+              !Hints::Known(b, 8, Kind::Region) && !Hints::Known(b, Hints::kFirstRegion, Kind::Region));
+        const HintBook once = b;
+        CHECK(AddHints(b, *all, v) == 0 && !memcmp(&b, &once, sizeof b));                   // not twice
+        b = now;
+        CHECK(AddHints(b, *all, v) == 0 && b.spent == now.spent);                          // the newest save owes nothing new
+        // An older save goes on and buys another: the file has all of them. Runs without an id aren't in it.
+        HintBook other = saved;
+        Hints::Buy(other, 3, Kind::Region, 1);
+        CHECK(second.Add(9, other) && Hints::Known(*second.Find(9), 3, Kind::Region) && Hints::Known(*second.Find(9), 7, Kind::Exact));
+        CHECK(second.Add(0, now) && !second.Find(0));
+        // The file can't be read or written for a while.
+        third.disk = second.disk;
+        third.disk.fails = true;
+        CHECK(!third.Find(9) && !third.Add(10, now) && third.Find(10) && third.disk.f == second.disk.f);
+        third.disk.fails = false;
+        CHECK(third.Find(9) && third.Find(10) && third.disk.f != second.disk.f);
+        third.disk.full = true;
+        CHECK(!third.Add(11, now) && third.Find(11));
+        third.disk.full = false;
+        CHECK(third.Add(11, now));
+        // Full: the run that bought nothing for the longest time goes. And damaged text.
+        static BoughtList f, g;
+        static char t[kBoughtFileMax];
+        for (uint32_t n = 1; n <= kMaxBought; ++n) CHECK(f.Add(n * 0x01234567u, now));
+        CHECK(!f.Add(0x01234567u, now) && f.count == kMaxBought && f.Add(5, saved) && f.count == kMaxBought && f.Find(0x01234567u) && !f.Find(2 * 0x01234567u));
+        const unsigned m = f.Write(t, sizeof t);
+        g.Parse(t, m);
+        CHECK(m && g.count == f.count && !memcmp(g.items, f.items, sizeof(f.items[0]) * f.count) && !f.Write(t, 300));
+        for (int i = 0; i < 2000; ++i) {
+            const unsigned n = f.Write(t, sizeof t);
+            for (int k = 0; k < 30; ++k) t[rand() % n] = (char)rand();
+            g.Parse(t, n);
+            CHECK(g.count <= kMaxBought && !g.Find(0));
+        }
     }
     // A Champion's ability that is somewhere else isn't the game's to hand out (champions.hpp).
     {
