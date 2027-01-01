@@ -46,15 +46,17 @@ static bool Fits(bool all, const Spawn& s, const Species& to) {
         default: return true;
     }
 }
-static Values Rules(bool all) {
+// 0: up to 1.1.1, 1: up to 1.4.0's betas, 2: now.
+static Values Rules(int rules) {
     Values v = DefaultValues();
-    v[Id::AllEnemies] = all;
+    v[Id::AllEnemies] = rules;
     return v;
 }
 // How many spawns the rules know that can change.
-static bool Stays(bool all, const Spawn& s) { return all && (s.kind & kStays); }
+static bool Stays(bool all, const Spawn& s) { return (all && (s.kind & kStays)) || (s.kind & kIsArena); }
 
-static void Shuffles(bool all) {
+static void Shuffles(int rules) {
+    const bool all = rules != 0;
     const unsigned known = all ? kSpawnCount : kOldSpawnCount;
     for (int mode = Val::EnemiesShuffledTame; mode <= Val::EnemiesShuffledExtreme; ++mode) {
         unsigned moved = 0, bosses = 0, crossed = 0, bossMoved = 0, narrow = 0, narrowMoved = 0;
@@ -62,11 +64,11 @@ static void Shuffles(bool all) {
         for (uint64_t seed = 0; seed < 40; ++seed) {
             static uint16_t from[kSpawnCount], twice[kSpawnCount];
             static bool used[kSpawnCount];
-            Shuffle(all, any, seed, from);
-            Shuffle(all, any, seed, twice);
+            Shuffle(rules, any, seed, from);
+            Shuffle(rules, any, seed, twice);
             CHECK(!memcmp(from, twice, sizeof from));
             memset(used, 0, sizeof used);
-            Values v = Rules(all);
+            Values v = Rules(rules);
             v[Id::EnemySpawns] = (int16_t)mode;
             for (unsigned i = 0; i < kSpawnCount; ++i) {
                 CHECK(from[i] < kSpawnCount && !used[from[i]]);
@@ -75,7 +77,7 @@ static void Shuffles(bool all) {
                 const Spawn& f = kSpawns[from[i]];
                 const Who who = Pick(v, seed, s);
                 if (i >= known || Stays(all, s)) {
-                    CHECK(from[i] == i && !who);
+                    CHECK(!who && (from[i] == i || (rules < 2 && (s.kind & kIsArena))));
                     continue;
                 }
                 const Species& to = kSpecies[SpeciesOf(all, f)];
@@ -99,7 +101,7 @@ static void Shuffles(bool all) {
                 else CHECK(SpeciesOf(all, f) == SpeciesOf(all, s) && (!any || Rank(all, f) == Rank(all, s)));
             }
         }
-        printf("%s shuffle %d per seed: %.0f of %u moved, special places %.0f of %.0f, bosses %.0f of %.0f, other threat %.0f\n", all ? "new" : "old", mode,
+        printf("rules %d shuffle %d per seed: %.0f of %u moved, special places %.0f of %.0f, bosses %.0f of %.0f, other threat %.0f\n", rules, mode,
                moved / 40.0, known, narrowMoved / 40.0, narrow / 40.0, bossMoved / 40.0, bosses / 40.0, crossed / 40.0);
         CHECK(moved > 40 * known * 9 / 10 && narrowMoved > narrow * 8 / 10 && bossMoved > bosses / 2 && (!any || crossed > 40 * 500));
     }
@@ -120,8 +122,9 @@ int main() {
                     }
                 }
     // The DLC's are found, too, stay as they are without it, and never trade with the others. The new ones are unknown to older runs.
-    for (bool all : {false, true}) {
-        Values on = Rules(all), off = on;
+    for (int rules : {0, 1, 2}) {
+        const bool all = rules != 0;
+        Values on = Rules(rules), off = on;
         off[Id::Dlc] = 0;
         unsigned changed = 0;
         for (int mode = 1; mode < 5; ++mode) {
@@ -144,7 +147,7 @@ int main() {
     CHECK(!FindSpawn(0) && !FindSpawn(0xFFFFFFFF));
     // The table's species numbers, in kSpecies' order.
     {
-        unsigned hinox = 0, left = 0, last = 0;
+        unsigned hinox = 0, left = 0, last = 0, arenas = 0;
         for (unsigned i = 0; i < kOldSpawnCount; ++i) {
             const Spawn& s = kSpawns[i];
             CHECK(SpeciesOf(false, s) < kOldSpeciesCount);
@@ -160,12 +163,16 @@ int main() {
         CHECK(hinox == 23);
         static bool seen[kSpeciesCount];
         for (const Spawn& s : kSpawns) {
-            if (Stays(true, s)) {
+            if (s.kind & kStays) {
                 ++left;
                 continue;
             }
             CHECK(SpeciesOf(true, s) < kSpeciesCount);
             const Species& was = kSpecies[SpeciesOf(true, s)];
+            if (s.kind & kIsArena) {
+                ++arenas;
+                CHECK(was.arms == Arms::Scout && (s.kind & kIsInside));
+            }
             seen[SpeciesOf(true, s)] = true;
             CHECK(was.threat == Threat(true, s));
             if (s.kind & kIsArmed) CHECK(was.arms == Arms::Human);
@@ -174,7 +181,7 @@ int main() {
             if (was.flags & kOnlyNight) CHECK(s.kind & kIsNight);
             last += (s.kind & kIsInside) != 0;
         }
-        CHECK(left < 5 && last > 250);
+        CHECK(left < 5 && last > 250 && arenas == 24);     // 20 shrines, one of the DLC's, and three in the DLC's other places
         for (unsigned i = 0; i < kSpeciesCount - 3; ++i) CHECK(seen[i]);    // of the Yiga Clan only archers wait on the map itself
         CHECK(StartsWith(kSpecies[11].name[0], "Enemy_Lynel") && StartsWith(kSpecies[12].name[0], "Enemy_Giant") &&
               StartsWith(kSpecies[17].name[0], "Enemy_Octarock_Forest") && StartsWith(kSpecies[26].name[0], "Enemy_Keese_Electric"));
@@ -182,11 +189,10 @@ int main() {
         for (uint32_t h : {3564093310u, 948025218u, 1684975308u}) CHECK(!FindSpawn(h));
     }
     // The shuffles: everyone still exists, and everyone can live where they are.
-    Shuffles(false);
-    Shuffles(true);
+    for (int rules : {0, 1, 2}) Shuffles(rules);
     // Asking for a third shuffle leaves the one made last alone. The same seed under the older rules is another one.
     {
-        Values a = Rules(true);
+        Values a = Rules(2);
         a[Id::EnemySpawns] = Val::EnemiesShuffledTame;
         const int key = ShuffleKey(a);
         const Shuffled* one = Prepare(a, 1);
@@ -194,8 +200,10 @@ int main() {
         CHECK(one != two && FindShuffle(key, 1) == one && FindShuffle(key, 2) == two);
         CHECK(Prepare(a, 3) == one && FindShuffle(key, 2) == two);
         CHECK(Prepare(a, 2) == two && Prepare(a, 4) == one && FindShuffle(key, 2) == two);
-        a[Id::AllEnemies] = 0;
-        CHECK(!FindShuffle(ShuffleKey(a), 2));
+        for (int older : {1, 0}) {
+            a[Id::AllEnemies] = older;
+            CHECK(!FindShuffle(ShuffleKey(a), 2));
+        }
         a[Id::EnemySpawns] = Val::EnemiesVanilla;
         CHECK(!Prepare(a, 2));
     }
@@ -207,7 +215,7 @@ int main() {
             for (int weapons = 0; weapons < 2; ++weapons)
                 for (uint64_t seed = 0; seed < 40; ++seed) {
                     const bool all = rules != 0;
-                    Values v = Rules(all);
+                    Values v = Rules(2 * rules);
                     v[Id::EnemySpawns] = (int16_t)mode;
                     v[Id::EnemyWeapons] = (int16_t)weapons;
                     for (const Spawn& s : kSpawns) {
@@ -293,7 +301,7 @@ int main() {
         CHECK(count[1][3][i] > 0);
     }
     // Seeds differ, neighbouring spawns differ, settings don't leak into each other.
-    Values v = Rules(true), w = v;
+    Values v = Rules(2), w = v;
     w[Id::EnemyWeapons] = 0;
     w[Id::EnemyDrops] = 0;
     w[Id::Chests] = 0;
@@ -318,7 +326,7 @@ int main() {
         for (const char* n : {"Enemy_Keese", "Enemy_Keese_Fire", "Enemy_Keese_Swarm", "Enemy_Chuchu_Middle", "Enemy_Lizalfos_Bone_Junior",
                               "Enemy_Lizalfos_Fire", "Enemy_Octarock", "Enemy_Octarock_Desert", "Enemy_Golem_Little_Ice", "Enemy_Assassin_Middle",
                               "Enemy_Assassin_Shooter_Junior", "Enemy_Bokoblin_Bone_Junior"}) {
-            Values e = Rules(true), old = Rules(false);
+            Values e = Rules(2), old = Rules(0);
             e[Id::EnemySpawns] = old[Id::EnemySpawns] = (int16_t)mode;
             unsigned others = 0;
             for (uint64_t roll = 0; roll < 4000; ++roll) {
@@ -346,7 +354,7 @@ int main() {
             }
             CHECK(mode == Val::EnemiesVanilla || others > (Eq(n, "Enemy_Octarock") ? 800u : 2000u));
         }
-    for (const char* n : {"Enemy_Dragon_Fire", "Animal_Fox_A", "Enemy_Assassin_Senior", "Enemy_Ganon", ""}) CHECK(!Ambient(Rules(true), n, 1));
+    for (const char* n : {"Enemy_Dragon_Fire", "Animal_Fox_A", "Enemy_Assassin_Senior", "Enemy_Ganon", ""}) CHECK(!Ambient(Rules(2), n, 1));
     // Nothing that is only a number, an ability or a key item.
     for (const Drop& d : kDrops) {
         CHECK(StartsWith(d.name, "Item_") || StartsWith(d.name, "Animal_Insect") || StartsWith(d.name, "Obj_") || StartsWith(d.name, "PutRupee"));

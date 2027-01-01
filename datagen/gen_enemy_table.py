@@ -76,7 +76,7 @@ def species(a):
 FACE, CLIFF, WATER = 3, 4, 5
 ANY_SIZE, NOT_HUGE, TIGHT = 0, 1, 2
 DESERT = (-5000, -2700, 2300, 4000)         # the Gerudo Desert's dunes
-N_HOT, N_NIGHT, N_SAND, N_ARMED, N_INSIDE, N_STAYS = (1 << i for i in range(9, 15))
+N_HOT, N_NIGHT, N_SAND, N_ARMED, N_INSIDE, N_STAYS, N_ARENA = (1 << i for i in range(9, 16))
 # Goes on from SPECIES, in the order of kSpecies.
 MORE = ['Moriblin_Bone', 'Lizalfos_Bone', 'Giant_Bone', 'Golem', 'Golem_Fire', 'Golem_Ice', 'Sandworm', 'Octarock_Desert', 'Octarock',
         'Guardian_A', 'Guardian_A_Fixed', 'Guardian_B', 'Guardian_C', 'Guardian_Mini_Baby', 'Guardian_Mini', 'Assassin_Junior', 'Assassin_Shooter', 'Assassin_Middle']
@@ -286,7 +286,9 @@ def main():
             u = unit.split('_')[0].split('.')[0]
             label, region = (TRIAL, area_of_trial(tower)) if kind == 'trial' else ('Remains' + unit.split('Remains')[1].split('_')[0].split('.')[0], BEASTS) if kind == 'beast' else \
                 (u, GREAT_PLATEAU if u == 'FinalTrial' else shrine[u])
-            sp, group, size, threat, rank, flags = classify(a, p, 'arena' if p.get('IsAnnihilateDungeonEnemy') else kind)
+            arena = bool(p.get('IsAnnihilateDungeonEnemy'))
+            sp, group, size, threat, rank, flags = classify(a, p, 'arena' if arena else kind)
+            flags |= N_ARENA if arena else 0
             pos = place_of(o)
             now[h] = [sp, group, size, threat, rank, flags | N_INSIDE | (N_NIGHT if info[a].get('invalidTimes') else 0), a, pos, dlc, (label, region)]
     water = water_heights(romfs, [(s[0], s[6][0], s[6][2]) for s in spawns if s[2] != AIR] +
@@ -348,7 +350,8 @@ def main():
          '// What a spawn is since 1.2.0 (Spawn::kind). Place: on the ground, on a lookout, in the air, hanging from a ceiling or wall,',
          '// clinging to a cliff, in water. Size: what fits, anything, nothing huge, nothing big.',
          'enum : uint32_t { kPlaceMask = 7, kOnGround = 0, kOnLookout, kInAir, kOnFace, kOnCliff, kInWater, kThreatShift = 3, kRankShift = 5, kSizeShift = 7,',
-         f'                  kIsHot = {N_HOT}, kIsNight = {N_NIGHT}, kIsSand = {N_SAND}, kIsArmed = {N_ARMED}, kIsInside = {N_INSIDE}, kStays = {N_STAYS}, kNowSpeciesShift = 16 }};',
+         f'                  kIsHot = {N_HOT}, kIsNight = {N_NIGHT}, kIsSand = {N_SAND}, kIsArmed = {N_ARMED}, kIsInside = {N_INSIDE}, kStays = {N_STAYS}, kIsArena = {N_ARENA}, kNowSpeciesShift = 16 }};',
+         '// kIsArena: the Guardian Scout of a Test of Strength. It never changes: the scene in which it gets up (Demo026_0) asks for what only a Scout can do.',
          'enum : uint32_t { kAnySize, kNotHuge, kTight };',
          f'inline constexpr unsigned kBaseSpawnCount = {n_base}, kOldSpawnCount = {len(keep)};',
          f'inline constexpr unsigned kNewDlcAt = {len(keep) + n_more}, kSpawnCount = {len(keep) + len(more)};    // from kOldSpawnCount on: only since 1.2.0',

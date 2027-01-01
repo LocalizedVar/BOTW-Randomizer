@@ -88,7 +88,8 @@ inline constexpr Species kSpecies[] = {
 inline constexpr unsigned kSpeciesCount = sizeof(kSpecies) / sizeof(kSpecies[0]), kOldSpeciesCount = 27;
 
 // The rules of a run: `all` is Id::AllEnemies. Without it only the first two lists and the first
-// kOldSpeciesCount species exist, and a spawn is what Spawn::old says.
+// kOldSpeciesCount species exist, and a spawn is what Spawn::old says. From 2 on (since 1.4.0) the
+// Scouts of the Tests of Strength (kIsArena) take no part in the shuffles. They stay in every run: see Pick.
 
 // The lists in the table: the base game's spawns, then the DLC's, and the same again for those that only change since 1.2.0.
 inline constexpr unsigned kLists[][2] = {{0, kBaseSpawnCount}, {kBaseSpawnCount, kOldSpawnCount}, {kOldSpawnCount, kNewDlcAt}, {kNewDlcAt, kSpawnCount}};
@@ -154,8 +155,10 @@ inline bool CanBe(bool all, const Spawn& s, const Species& to, bool any) {
 // from[i]: the spawn whose enemy now stands at spawn i. Starts as it was and
 // trades random pairs, as long as both can live in their new place. The DLC's trade among
 // themselves: most of them only exist in Master Mode, and the others must not miss any.
-inline void Shuffle(bool all, bool any, uint64_t seed, uint16_t (&from)[kSpawnCount]) {
+inline void Shuffle(int rules, bool any, uint64_t seed, uint16_t (&from)[kSpawnCount]) {
     static_assert(kSpawnCount < 0xFFFF);
+    const bool all = rules != 0;
+    const uint32_t stays = !all ? 0 : rules == 1 ? kStays : kStays | kIsArena;
     auto lives = [&](unsigned at, unsigned who) {
         const Species& to = kSpecies[SpeciesOf(all, kSpawns[who])];
         return CanBe(all, kSpawns[at], to, any) && (any || to.threat == Threat(all, kSpawns[at]));
@@ -167,7 +170,7 @@ inline void Shuffle(bool all, bool any, uint64_t seed, uint16_t (&from)[kSpawnCo
     for (unsigned dlc = 0; dlc < 2; ++dlc) for (unsigned threat = 0; threat < (any ? 1u : 3u); ++threat) {
         unsigned n = 0;
         for (unsigned i = 0; i < count; ++i)
-            if (IsDlc(kSpawns[i]) == (dlc != 0) && (any || Threat(all, kSpawns[i]) == threat) && !(all && (kSpawns[i].kind & kStays)))
+            if (IsDlc(kSpawns[i]) == (dlc != 0) && (any || Threat(all, kSpawns[i]) == threat) && !(kSpawns[i].kind & stays))
                 list[n++] = static_cast<uint16_t>(i);
         for (unsigned k = 0; k < trades * n; ++k) {         // nothing if n is 0
             const unsigned a = list[k % n], b = list[rng.Below(n)];
@@ -185,7 +188,7 @@ inline const Shuffled* FindShuffle(int mode, uint64_t seed) {
     for (const Shuffled& s : g_Shuffled) if (s.mode == mode && s.seed == seed) return &s;
     return nullptr;
 }
-inline int ShuffleKey(const Values& v) { return v[Id::EnemySpawns] + (v[Id::AllEnemies] ? 16 : 0); }
+inline int ShuffleKey(const Values& v) { return v[Id::EnemySpawns] + 16 * v[Id::AllEnemies]; }
 // Null: these settings don't shuffle. It stays until two others have been asked for. Any thread may ask.
 inline const Shuffled* Prepare(const Values& v, uint64_t seed) {
     const int mode = v[Id::EnemySpawns], key = ShuffleKey(v);
@@ -197,7 +200,7 @@ inline const Shuffled* Prepare(const Values& v, uint64_t seed) {
     }
     Shuffled& s = g_Shuffled[g_NextShuffle];
     s.mode = 0;
-    Shuffle(v[Id::AllEnemies] != 0, mode == Val::EnemiesShuffledExtreme, seed, s.from);
+    Shuffle(v[Id::AllEnemies], mode == Val::EnemiesShuffledExtreme, seed, s.from);
     s.seed = seed; s.mode = key;
     g_NextShuffle ^= 1;
     return &s;
@@ -214,6 +217,7 @@ inline Who Pick(const Values& v, uint64_t seed, const Spawn& s) {
     const int mode = v[Id::EnemySpawns];
     const bool all = v[Id::AllEnemies] != 0;
     if (mode == Val::EnemiesVanilla || (IsDlc(s) && !v[Id::Dlc]) || !Exists(v, s) || (all && (s.kind & kStays))) return {};
+    if (s.kind & kIsArena) return {};      // also in runs from before 1.4.0: the scene that wakes it waits for a Scout forever
     if (const Shuffled* f = Prepare(v, seed)) {
         const Spawn& was = kSpawns[f->from[&s - kSpawns]];
         // Tame keeps each place as hard as it was; Extreme moves the rank along.

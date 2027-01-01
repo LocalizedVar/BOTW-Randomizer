@@ -156,7 +156,7 @@ static void CheckNew(const Run& r) {
         if (chests || koroks) CHECK(have >= use * 13 / 10 && have <= use * 3 / 2);
         else CHECK(!have);
     }
-    CHECK(v[Id::SlotItems] == (chests || koroks) && v[Id::AllWeapons] == 1 && v[Id::AllEnemies] == 1 && v[Id::HintCurrency] <= Val::HintsSeeds);
+    CHECK(v[Id::SlotItems] == (chests || koroks) && v[Id::AllWeapons] == 1 && v[Id::AllEnemies] == 2 && v[Id::HintCurrency] <= Val::HintsSeeds);
     for (uint16_t b : kBoosts) CHECK(n[b] == ((v[Id::Progression] & Val::FromQuests) && v[Id::Dlc] ? 1u : 0u));
 }
 // Version 1.0.0 of the game: nothing it doesn't know is ever given, what came later stays as it is, and every other rule holds.

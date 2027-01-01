@@ -159,7 +159,8 @@ void ReadAutopilot() {
         if (base::ReadWhole("sd:/enemies.txt", mode, sizeof(mode) - 1, m) && m) {
             Rando::Run& run = const_cast<Rando::Run&>(Rando::CurrentRun());
             run.values[Rando::Id::EnemySpawns] = mode[0] - '0';
-            run.values[Rando::Id::AllEnemies] = run.values[Rando::Id::EnemyWeapons] = run.values[Rando::Id::EnemyDrops] = run.values[Rando::Id::Dlc] = 1;
+            run.values[Rando::Id::AllEnemies] = 2;
+            run.values[Rando::Id::EnemyWeapons] = run.values[Rando::Id::EnemyDrops] = run.values[Rando::Id::Dlc] = 1;
             Rando::Enemies::Prepare(run.values, run.seed);
             base::Log("test: enemies %d, seed %llx", mode[0] - '0', static_cast<unsigned long long>(run.seed));
         }

@@ -12,7 +12,8 @@ enum : uint16_t { kGround = 0, kGuard = 1, kAir = 2, kGroupMask = 3, kHot = 16, 
 // What a spawn is since 1.2.0 (Spawn::kind). Place: on the ground, on a lookout, in the air, hanging from a ceiling or wall,
 // clinging to a cliff, in water. Size: what fits, anything, nothing huge, nothing big.
 enum : uint32_t { kPlaceMask = 7, kOnGround = 0, kOnLookout, kInAir, kOnFace, kOnCliff, kInWater, kThreatShift = 3, kRankShift = 5, kSizeShift = 7,
-                  kIsHot = 512, kIsNight = 1024, kIsSand = 2048, kIsArmed = 4096, kIsInside = 8192, kStays = 16384, kNowSpeciesShift = 16 };
+                  kIsHot = 512, kIsNight = 1024, kIsSand = 2048, kIsArmed = 4096, kIsInside = 8192, kStays = 16384, kIsArena = 32768, kNowSpeciesShift = 16 };
+// kIsArena: the Guardian Scout of a Test of Strength. It never changes: the scene in which it gets up (Demo026_0) asks for what only a Scout can do.
 enum : uint32_t { kAnySize, kNotHuge, kTight };
 inline constexpr unsigned kBaseSpawnCount = 2635, kOldSpawnCount = 2784;
 inline constexpr unsigned kNewDlcAt = 3842, kSpawnCount = 4162;    // from kOldSpawnCount on: only since 1.2.0
@@ -2822,7 +2823,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 55452432u, 0, 44, 9, -10, 0, -9, 2695432 },  // Guardian_Mini_Junior
     { 57785112u, 0, 95, 5, 616, 188, -755, 1704995 },  // Keese_Electric
     { 64172073u, 0, 25, 11, 3283, 513, -857, 135176 },  // Lizalfos_Junior
-    { 68391124u, 0, 94, 14, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 68391124u, 0, 94, 14, 0, 4, -8, 2728104 },  // Guardian_Mini_Middle
     { 73882430u, 0, 181, 5, -491, 126, -1010, 1900688 },  // Giant_Bone_AllDay
     { 77458986u, 0, 274, 11, 1185, 182, -147, 4136 },  // Bokoblin_Middle
     { 79011342u, 0, 148, 0, -2041, 348, -2378, 4168 },  // Bokoblin_Senior
@@ -2908,7 +2909,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 440154027u, 0, 212, 11, 3611, 544, -757, 135433 },  // Lizalfos_Guard_Junior
     { 440723203u, 0, 93, 11, 4183, 456, -530, 135208 },  // Lizalfos_Middle
     { 449976565u, 0, 65, 11, 4, 11, -102, 2629888 },  // Guardian_Mini_Baby
-    { 455548141u, 0, 89, 5, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 455548141u, 0, 89, 5, 0, 4, -8, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 458178554u, 0, 123, 10, 4736, 103, -2233, 131117 },  // Lizalfos_Middle
     { 460605536u, 0, 217, 11, 1167, 162, -42, 4136 },  // Bokoblin_Middle
     { 460718121u, 0, 123, 10, 4459, 103, -2081, 2293797 },  // Octarock
@@ -2947,12 +2948,12 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 556497332u, 0, 67, 0, -4039, 196, -2632, 1508387 },  // Keese
     { 557056845u, 0, 182, 5, -254, 304, -957, 2556114 },  // Guardian_C
     { 562690853u, 0, 63, 0, -2959, 352, -3525, 4168 },  // Bokoblin_Senior
-    { 567100857u, 0, 98, 12, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 567100857u, 0, 98, 12, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 568632014u, 0, 5, 10, 4664, 106, -2830, 2359376 },  // Guardian_A_Sand
     { 570257980u, 0, 2, 11, 3126, 532, -882, 1704994 },  // Keese_Electric
     { 573140497u, 0, 77, 13, 1561, 246, 2789, 4168 },  // Bokoblin_Senior
     { 574099397u, 0, 87, 8, 647, 162, 3174, 463880 },  // Bokoblin_Bone_Junior
-    { 587524306u, 0, 86, 11, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 587524306u, 0, 86, 11, 0, 4, -8, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 601164113u, 0, 264, 9, 2130, 386, -1490, 1573923 },  // Keese_Fire
     { 602078386u, 0, 31, 4, -1030, 209, -1715, 4168 },  // Bokoblin_Senior
     { 604932524u, 0, 182, 5, -318, 288, -969, 2490704 },  // Guardian_B
@@ -3038,7 +3039,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 955775802u, 0, 74, 14, -2516, 306, 647, 1840141 },  // Lizalfos_Bone_Junior
     { 960373588u, 0, 235, 11, 919, 198, -408, 1507363 },  // Keese_AllDay
     { 961430505u, 0, 269, 14, -1758, 255, -798, 331821 },  // Lizalfos_Electric
-    { 962960752u, 0, 97, 13, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 962960752u, 0, 97, 13, 0, 4, -8, 2728104 },  // Guardian_Mini_Middle
     { 966286228u, 0, 127, 4, -1256, 24, -2416, 2424912 },  // Guardian_A_Fixed_Moss
     { 969174750u, 0, 242, 11, 2590, 133, -334, 2293797 },  // Octarock
     { 971772811u, 0, 65, 5, 386, 146, 131, 1507363 },  // Keese_AllDay
@@ -3143,7 +3144,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 1378501193u, 0, 237, 2, -4207, 792, 689, 2230432 },  // Octarock_Desert
     { 1378881157u, 0, 267, 12, 2560, 187, 2219, 1507363 },  // Keese_AllDay
     { 1386907804u, 0, 222, 10, 4016, 160, -2356, 463880 },  // Bokoblin_Bone_Junior
-    { 1387514970u, 0, 88, 5, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 1387514970u, 0, 88, 5, 0, 4, -8, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 1388604117u, 0, 208, 10, 4715, 156, -3630, 2424912 },  // Guardian_A_Fixed_Moss
     { 1392761261u, 0, 169, 1, -3486, 288, -2085, 1639459 },  // Keese_Ice
     { 1396251553u, 0, 93, 11, 3864, 592, -603, 720912 },  // Lynel_Junior_Mountain
@@ -3178,7 +3179,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 1514696366u, 0, 127, 4, -1160, 23, -2620, 2424912 },  // Guardian_A_Fixed_Moss
     { 1516711804u, 0, 50, 3, -45, 144, 13, 2629888 },  // Guardian_Mini_Baby
     { 1519366603u, 0, 268, 13, 1302, 188, 3198, 2293797 },  // Octarock
-    { 1520705379u, 0, 102, 0, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 1520705379u, 0, 102, 0, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 1525637263u, 0, 39, 14, -2187, 311, 167, 1774600 },  // Moriblin_Bone_Junior
     { 1531013771u, 0, 26, 13, 2792, 195, 3204, 1508387 },  // Keese
     { 1532176960u, 0, 224, 15, 1, -0, -17, 2629888 },  // Guardian_Mini_Baby_Dark
@@ -3260,7 +3261,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 1847558585u, 0, 177, 5, -92, 258, -1009, 2490704 },  // Guardian_B
     { 1854848864u, 0, 74, 14, -1984, 260, 514, 463880 },  // Bokoblin_Bone_Junior
     { 1857268230u, 0, 70, 8, -25, 0, 16, 2629888 },  // Guardian_Mini_Baby
-    { 1860818910u, 0, 104, 0, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 1860818910u, 0, 104, 0, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 1866749864u, 0, 95, 5, 957, 191, -642, 1840136 },  // Lizalfos_Bone_Junior
     { 1868928329u, 0, 89, 5, -629, 129, -254, 2424912 },  // Guardian_A_Fixed_Moss
     { 1887892887u, 0, 192, 5, 171, 131, -476, 2424912 },  // Guardian_A_Fixed_Moss
@@ -3366,7 +3367,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 2300175972u, 0, 59, 7, -324, 126, 1916, 459784 },  // Bokoblin_Bone_Junior
     { 2307556360u, 0, 242, 11, 2552, 133, -315, 2293797 },  // Octarock
     { 2314194073u, 0, 48, 2, -2575, 676, 1569, 2230432 },  // Octarock_Desert
-    { 2315392512u, 0, 91, 10, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 2315392512u, 0, 91, 10, 0, 4, -8, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 2318275515u, 0, 71, 1, -2977, 315, -1695, 1508387 },  // Keese
     { 2321048357u, 0, 216, 5, -1362, 115, 766, 77 },  // Bokoblin_Senior
     { 2325055349u, 0, 220, 5, 430, 133, -1092, 2359376 },  // Guardian_A
@@ -3374,7 +3375,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 2328048419u, 0, 138, 7, 1277, 220, 1185, 2359376 },  // Guardian_A
     { 2329449824u, 0, 260, 5, -882, 133, 284, 2424912 },  // Guardian_A_Fixed_Moss
     { 2329875645u, 0, 190, 4, 808, 205, -1461, 463880 },  // Bokoblin_Bone_Junior
-    { 2352190641u, 0, 96, 8, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 2352190641u, 0, 96, 8, 0, 4, -8, 2728104 },  // Guardian_Mini_Middle
     { 2356207998u, 0, 262, 7, 971, 115, 1347, 45 },  // Bokoblin_Middle
     { 2360887076u, 0, 14, 13, 4565, 123, 3528, 459784 },  // Bokoblin_Bone_Junior
     { 2363409195u, 0, 77, 13, 1595, 212, 3189, 2293797 },  // Octarock
@@ -3514,7 +3515,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 2834749676u, 0, 77, 13, 1768, 388, 2811, 1703971 },  // Keese_Electric_AllDay
     { 2840888026u, 0, 114, 4, -268, 247, -2182, 1774600 },  // Moriblin_Bone_Junior
     { 2843540927u, 0, 213, 10, 3895, 354, -957, 4168 },  // Bokoblin_Senior
-    { 2845352289u, 0, 101, 2, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 2845352289u, 0, 101, 2, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 2851504962u, 0, 84, 8, -298, 90, 2509, 135181 },  // Lizalfos_Junior
     { 2860617295u, 0, 177, 5, -210, 294, -968, 2490704 },  // Guardian_B
     { 2864246505u, 0, 100, 10, 3835, 154, -2794, 4168 },  // Bokoblin_Senior
@@ -3610,7 +3611,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3273877672u, 0, 158, 2, -1896, 201, 2045, 1966128 },  // Golem_Middle
     { 3274665976u, 0, 181, 14, -852, 224, -1372, 4168 },  // Bokoblin_Senior
     { 3277457876u, 0, 242, 11, 2654, 323, -586, 135208 },  // Lizalfos_Middle
-    { 3285708974u, 0, 87, 8, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 3285708974u, 0, 87, 8, 0, 4, -8, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 3288645779u, 0, 179, 5, -357, 223, -862, 2490704 },  // Guardian_B
     { 3294180755u, 0, 29, 8, -853, 237, 2764, 4136 },  // Bokoblin_Middle
     { 3306807660u, 0, 153, 8, -364, 131, 3554, 1508387 },  // Keese
@@ -3618,7 +3619,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3319860032u, 0, 123, 10, 4749, 106, -2262, 4365 },  // Bokoblin_Guard_Junior
     { 3321348326u, 0, 54, 3, -3850, 394, 1468, 2818056 },  // Assassin_Shooter_Junior
     { 3322871439u, 0, 242, 11, 2624, 322, -598, 135433 },  // Lizalfos_Guard_Junior
-    { 3334538678u, 0, 99, 1, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 3334538678u, 0, 99, 1, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 3334995480u, 0, 8, 8, 997, 110, 2676, 135213 },  // Lizalfos_Middle
     { 3340033859u, 0, 74, 14, -2190, 312, 666, 463880 },  // Bokoblin_Bone_Junior
     { 3342504389u, 0, 2, 11, 3164, 533, -902, 1704994 },  // Keese_Electric
@@ -3651,7 +3652,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3458921750u, 0, 91, 10, 3681, 196, -1512, 2359376 },  // Guardian_A
     { 3464001476u, 0, 93, 11, 4188, 456, -530, 135176 },  // Lizalfos_Junior
     { 3466938473u, 0, 22, 9, -23, 0, 22, 2695432 },  // Guardian_Mini_Junior
-    { 3468909086u, 0, 93, 10, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 3468909086u, 0, 93, 10, 0, 4, -8, 2728104 },  // Guardian_Mini_Middle
     { 3477252292u, 0, 80, 9, 1932, 604, -2260, 1573411 },  // Keese_Fire_AllDay
     { 3491255872u, 0, 20, 9, 1868, 196, -859, 1507363 },  // Keese_AllDay
     { 3495747646u, 0, 210, 4, -1876, 5, -1889, 4168 },  // Bokoblin_Senior
@@ -3659,7 +3660,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3499254875u, 0, 121, 9, 1242, 435, -2293, 1508387 },  // Keese
     { 3499550191u, 0, 36, 7, 1282, 525, 1948, 463880 },  // Bokoblin_Bone_Junior
     { 3506329393u, 0, 61, 2, -2730, 623, 1422, 1639459 },  // Keese_Ice
-    { 3508831506u, 0, 95, 5, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 3508831506u, 0, 95, 5, 0, 4, -8, 2728104 },  // Guardian_Mini_Middle
     { 3512058973u, 0, 12, 5, -871, 134, 987, 1508387 },  // Keese
     { 3515525301u, 0, 70, 8, 25, 0, 38, 2695432 },  // Guardian_Mini_Junior
     { 3521477102u, 0, 227, 11, 2723, 198, -267, 131080 },  // Lizalfos_Junior
@@ -3689,7 +3690,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3624992618u, 0, 118, 3, -1860, 177, 3372, 463880 },  // Bokoblin_Bone_Junior
     { 3630970289u, 0, 156, 5, -430, 128, 1111, 459784 },  // Bokoblin_Bone_Junior
     { 3632614239u, 0, 2, 11, 3210, 528, -929, 135176 },  // Lizalfos_Junior
-    { 3632635303u, 0, 105, 5, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 3632635303u, 0, 105, 5, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 3632637867u, 0, 60, 0, -1946, 345, -2642, 4168 },  // Bokoblin_Senior
     { 3642276231u, 0, 227, 11, 2902, 271, -125, 135208 },  // Lizalfos_Middle
     { 3643210438u, 0, 55, 14, -3194, 213, -199, 4136 },  // Bokoblin_Middle
@@ -3721,7 +3722,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3768784364u, 0, 130, 0, -3708, 347, -3838, 1639459 },  // Keese_Ice
     { 3774681053u, 0, 193, 5, -515, 133, -478, 2359504 },  // Guardian_A
     { 3779129363u, 0, 266, 11, 2256, 220, -128, 131084 },  // Lizalfos_Junior
-    { 3780796169u, 0, 100, 10, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 3780796169u, 0, 100, 10, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 3785990873u, 0, 251, 13, 3023, 103, 3754, 2293797 },  // Octarock
     { 3792533217u, 0, 173, 5, -146, 247, -851, 2490704 },  // Guardian_B
     { 3792560744u, 0, 267, 12, 2571, 203, 1973, 4104 },  // Bokoblin_Junior
@@ -3731,7 +3732,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3806156227u, 0, 35, 11, 3623, 310, 308, 135176 },  // Lizalfos_Junior
     { 3807051988u, 0, 153, 8, -485, 195, 3674, 4136 },  // Bokoblin_Middle
     { 3808424870u, 0, 263, 8, -22, 191, 2933, 135213 },  // Lizalfos_Middle
-    { 3809547592u, 0, 92, 2, 0, 4, -8, 2695336 },  // Guardian_Mini_Middle
+    { 3809547592u, 0, 92, 2, 0, 4, -8, 2728104 },  // Guardian_Mini_Middle
     { 3810979949u, 0, 192, 5, 168, 133, -371, 2359376 },  // Guardian_A
     { 3812413946u, 0, 156, 5, -515, 127, 1182, 1966128 },  // Golem_Middle
     { 3816422059u, 0, 122, 4, 485, 280, -3051, 458765 },  // Bokoblin_Bone_Junior_AllDay
@@ -3797,7 +3798,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 4047310890u, 0, 37, 0, -1845, 349, -3094, 4168 },  // Bokoblin_Senior
     { 4048065864u, 0, 25, 11, 3477, 548, -715, 1840136 },  // Lizalfos_Bone_Junior
     { 4060806309u, 0, 137, 5, -703, 120, -802, 2359376 },  // Guardian_A
-    { 4062528233u, 0, 103, 0, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 4062528233u, 0, 103, 0, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 4063176549u, 0, 235, 5, 536, 171, -726, 1507363 },  // Keese_AllDay
     { 4072094124u, 0, 264, 9, 2129, 305, -1340, 1573923 },  // Keese_Fire
     { 4073879945u, 0, 61, 2, -3083, 675, 1615, 1638435 },  // Keese_Ice_AllDay
@@ -3843,7 +3844,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 4213135951u, 0, 260, 5, -839, 176, 70, 2359376 },  // Guardian_A
     { 4215773784u, 0, 51, 7, 1432, 209, 795, 4104 },  // Bokoblin_Junior
     { 4217072000u, 0, 17, 9, 2150, 239, -1284, 1573923 },  // Keese_Fire
-    { 4225218943u, 0, 90, 5, 0, 4, -8, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 4225218943u, 0, 90, 5, 0, 4, -8, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 4234397911u, 0, 262, 7, 705, 138, 1472, 1966096 },  // Golem_Junior
     { 4234851141u, 0, 95, 5, 714, 190, -918, 1573922 },  // Keese_Fire
     { 4237208898u, 0, 104, 0, -4260, 327, -3777, 1901584 },  // Giant_Bone
@@ -3878,7 +3879,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 139596165u, 0, 270, 4, -4460, 300, -2014, 2433104 },  // Guardian_A_Fixed_Moss
     { 148282207u, 0, 270, 4, -4500, 300, -2239, 729136 },  // Lynel_Middle
     { 173392836u, 0, 270, 4, -4501, 300, -2704, 1908752 },  // Giant_Bone_AllDay
-    { 188016384u, 0, 270, 4, -4500, 294, -3100, 2695368 },  // Guardian_Mini_Senior
+    { 188016384u, 0, 270, 4, -4500, 294, -3100, 2728136 },  // Guardian_Mini_Senior
     { 210614366u, 0, 270, 4, -4526, 333, -3344, 12552 },  // Bokoblin_Junior
     { 214379543u, 0, 270, 4, -4159, 300, -2739, 471304 },  // Bokoblin_Bone_Junior_AllDay
     { 221775837u, 0, 270, 4, -4510, 309, -2899, 1581347 },  // Keese_Fire_AllDay
@@ -3997,7 +3998,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 1896830638u, 0, 81, 6, -1234, 369, 2204, 589896 },  // Wizzrobe_Ice_Senior
     { 1932916481u, 0, 270, 4, -3852, 307, -3602, 143657 },  // Lizalfos_Guard_Middle
     { 1946794493u, 0, 142, 6, 10, 35, -10, 2564434 },  // Guardian_C_Clean
-    { 1967057286u, 0, 270, 4, -4209, 300, -3108, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 1967057286u, 0, 270, 4, -4209, 300, -3108, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 1968731723u, 0, 270, 4, -3599, 316, -2458, 405832 },  // Moriblin_Senior_Volcano
     { 1999865549u, 0, 270, 4, -3370, 300, -3114, 2629888 },  // Guardian_Mini_Baby
     { 2007603243u, 0, 270, 4, -3835, 299, -2472, 209196 },  // Lizalfos_Fire
@@ -4129,7 +4130,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 3516037048u, 0, 81, 6, -1239, 364, 2200, 69704 },  // Moriblin_Senior
     { 3520836035u, 0, 56, 6, -707, 172, 1545, 1048608 },  // Chuchu_Electric_Middle
     { 3541684118u, 0, 270, 4, -3445, 301, -2010, 12552 },  // Bokoblin_Junior
-    { 3544834610u, 0, 270, 4, -4191, 300, -3108, 2695304 },  // Guardian_Mini_Junior_Wipe
+    { 3544834610u, 0, 270, 4, -4191, 300, -3108, 2728072 },  // Guardian_Mini_Junior_Wipe
     { 3551161764u, 0, 270, 4, -4205, 300, -2879, 205100 },  // Lizalfos_Fire
     { 3557894572u, 0, 132, 9, -8, 6, -61, 2629888 },  // Guardian_Mini_Baby
     { 3573940731u, 0, 59, 6, -588, 192, 1899, 135433 },  // Lizalfos_Guard_Junior
@@ -4161,7 +4162,7 @@ inline constexpr Spawn kSpawns[kSpawnCount] = {
     { 4030122309u, 0, 270, 4, -3869, 302, -2917, 532808 },  // Wizzrobe_Fire_Senior
     { 4046668124u, 0, 56, 6, -964, 211, 1610, 1507362 },  // Keese_Swarm_AllDay
     { 4051681527u, 0, 270, 4, -4216, 326, -3382, 12552 },  // Bokoblin_Junior
-    { 4054545056u, 0, 133, 6, 0, 4, -8, 2695368 },  // Guardian_Mini_Senior
+    { 4054545056u, 0, 133, 6, 0, 4, -8, 2728136 },  // Guardian_Mini_Senior
     { 4060409046u, 0, 270, 4, -3418, 300, -2001, 729168 },  // Lynel_Senior
     { 4068296996u, 0, 270, 4, -4513, 309, -2901, 1581347 },  // Keese_Fire_AllDay
     { 4091604171u, 0, 270, 4, -3878, 306, -3100, 2695432 },  // Guardian_Mini_Junior

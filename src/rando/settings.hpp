@@ -393,8 +393,8 @@ inline constexpr SettingInfo kSettings[] = {
     {Section::Hidden, "slot_items", "Slot Items", "", kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
     // Enemies hold and the ground has every weapon there is, not only those from the original game's maps.
     {Section::Hidden, "all_weapons", "All Weapons", "", kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
-    // Since 1.2.0: every kind of enemy, everywhere (enemies.hpp).
-    {Section::Hidden, "all_enemies", "All Enemies", "", kOffOn, 0, 1, 1, 0, 0, "", Id::Chests, false},
+    // Since 1.2.0: every kind of enemy, everywhere (enemies.hpp). 2, since 1.4.0: but for the Tests of Strength.
+    {Section::Hidden, "all_enemies", "All Enemies", "", nullptr, 0, 2, 1, 0, 0, "", Id::Chests, false},
 };
 static_assert(sizeof(kSettings) / sizeof(kSettings[0]) == kSettingCount, "one row per Id, in order");
 
@@ -514,7 +514,8 @@ inline void Derive(Values& v) {
     v[Id::BeastGates] = 0;
     // With everything where it was, there is nowhere to find them: Hestu does what he always did.
     v[Id::SlotItems] = v[Id::Chests] != Val::ChestsVanilla || (v[Id::Progression] & Val::FromKoroks);
-    v[Id::AllWeapons] = v[Id::AllEnemies] = 1;
+    v[Id::AllWeapons] = 1;
+    v[Id::AllEnemies] = 2;
 }
 // Choices that are not offered any more, in a preset or a new run: what a new player gets.
 inline void Retire(Values& v) {
