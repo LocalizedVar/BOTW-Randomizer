@@ -51,16 +51,17 @@ class Beco:
     """Area map: rows of (value, length) runs, 1 unit per column, `div` per row."""
     def __init__(self, data):
         self.d = data
-        magic, self.rows, self.div, _ = struct.unpack_from('<IIII', data)
+        self.e = e = '<' if data[:4] == b'\x33\x22\x11\x00' else '>'        # the Switch, the Wii U
+        magic, self.rows, self.div, _ = struct.unpack_from(e + 'IIII', data)
         assert magic == 0x00112233
-        self.off = struct.unpack_from(f'<{self.rows}I', data, 0x10)
+        self.off = struct.unpack_from(f'{e}{self.rows}I', data, 0x10)
         self.base = 0x10 + 4 * self.rows
 
     def at(self, x, z):
         r = min(self.rows - 1, max(0, int((z + 4000) // self.div)))
         p, col = self.base + 2 * self.off[r], min(9999, max(0, int(x + 5000)))
         while True:
-            v, n = struct.unpack_from('<HH', self.d, p)
+            v, n = struct.unpack_from(self.e + 'HH', self.d, p)
             if col < n:
                 return v
             col -= n

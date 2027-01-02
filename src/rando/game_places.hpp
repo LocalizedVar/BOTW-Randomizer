@@ -140,8 +140,8 @@ inline constexpr Number numbers{0x18, 0x18, 0x18, 0x18, 0x10};         // S32: c
 inline constexpr Number places{0x108, 0x108, 0x108, 0x108, 0xc4};      // lists of Vec3f: count, then the list
 inline constexpr Number getHash{0x10, 0x10, 0x10, 0x10, 0x14};         // vtable of a flag
 inline constexpr Number getPlace{0x98, 0x98, 0x98, 0x98, 0x9c};        // vtable of a flag of a list
-inline constexpr Number least{0x10, 0x10, 0x10, 0x10};                 // in a full flag; the greatest follows
-inline constexpr Number hash{0x1c, 0x1c, 0x1c, 0x1c};                  // in a full flag
+inline constexpr Number least{0x10, 0x10, 0x10, 0x10, 0xc};            // in a full flag; the greatest follows
+inline constexpr Number hash{0x1c, 0x1c, 0x1c, 0x1c, 0x18};            // in a full flag
 }
 
 namespace screenMgr {  // eui::ScreenMgr

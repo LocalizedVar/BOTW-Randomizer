@@ -213,6 +213,23 @@ void ReadAutopilot() {
             Rando::Store(D::g_OrderAsked, 1);
         }
     }
+    // "sd:/flags.txt": a sign, then the names of the game's flags to set, or to clear with a '-' in front. Another sign: again
+    static char s_FlagSign = 0;
+    static unsigned s_FlagLook = 0;
+    if (char text[256] = {}; Rando::CurrentRun().active && s_FlagLook++ % 16 == 0) {
+        size_t m = 0;
+        if (base::ReadWhole("sd:/flags.txt", text, sizeof(text) - 1, m) && m > 2 && text[0] != s_FlagSign) {
+            s_FlagSign = text[0];
+            for (char* at = text + 2; *at > ' ';) {
+                char* name = at;
+                while (*at > ' ') ++at;
+                while (*at && *at <= ' ') *at++ = 0;
+                const bool on = *name != '-';
+                Rando::GameCalls::SetBool(name + !on, on);
+                base::Log("test: flag %s is now %d", name + !on, on);
+            }
+        }
+    }
     static unsigned s_Turn = 0;
     if (char over[4] = {}; !Rando::Tracker::impl::g_Over && s_Turn++ % 32 == 0) {
         size_t m = 0;

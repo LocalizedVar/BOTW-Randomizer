@@ -145,6 +145,9 @@ inline const char* Motion(uintptr_t player) {
 // Every attack of an enemy asks for it. The game then looks whether he is dodging.
 inline void NoFlurry(uintptr_t player) {
     uint8_t& asked = *reinterpret_cast<uint8_t*>(player + game::in::player::flurryAsked);
+#if SELF_TEST == 2
+    if (asked) base::Log("test: attacked while '%s'", Motion(player));
+#endif
     if (!asked || !Locked(Ability::Flurry)) return;
     asked = 0;
     if (const char* now = Motion(player); Eq(now, "Step") || Eq(now, "StepLower")) Tell(Ability::Flurry);

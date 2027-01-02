@@ -165,21 +165,22 @@ def aamp(d):
 
 def msbt(data):
     """label -> text"""
+    e = '>' if data[8:10] == b'\xfe\xff' else '<'
     p, sec = 0x20, {}
-    for _ in range(struct.unpack_from('<H', data, 0x0E)[0]):
-        tag, size = data[p:p + 4], struct.unpack_from('<I', data, p + 4)[0]
+    for _ in range(struct.unpack_from(e + 'H', data, 0x0E)[0]):
+        tag, size = data[p:p + 4], struct.unpack_from(e + 'I', data, p + 4)[0]
         sec[tag] = data[p + 0x10:p + 0x10 + size]
         p = (p + 0x10 + size + 15) & ~15
     lbl, txt = sec[b'LBL1'], sec[b'TXT2']
-    n = struct.unpack_from('<I', txt)[0]
-    offs = [struct.unpack_from('<I', txt, 4 + 4 * i)[0] for i in range(n)] + [len(txt)]
+    n = struct.unpack_from(e + 'I', txt)[0]
+    offs = [struct.unpack_from(e + 'I', txt, 4 + 4 * i)[0] for i in range(n)] + [len(txt)]
     out = {}
-    for b in range(struct.unpack_from('<I', lbl)[0]):
-        cnt, q = struct.unpack_from('<II', lbl, 4 + 8 * b)
+    for b in range(struct.unpack_from(e + 'I', lbl)[0]):
+        cnt, q = struct.unpack_from(e + 'II', lbl, 4 + 8 * b)
         for _ in range(cnt):
             ln = lbl[q]
-            i = struct.unpack_from('<I', lbl, q + 1 + ln)[0]
-            out[lbl[q + 1:q + 1 + ln].decode()] = txt[offs[i]:offs[i + 1]].decode('utf-16-le', 'replace').split('\0')[0]
+            i = struct.unpack_from(e + 'I', lbl, q + 1 + ln)[0]
+            out[lbl[q + 1:q + 1 + ln].decode()] = txt[offs[i]:offs[i + 1]].decode('utf-16-be' if e == '>' else 'utf-16-le', 'replace').split('\0')[0]
             q += 5 + ln
     return out
 
